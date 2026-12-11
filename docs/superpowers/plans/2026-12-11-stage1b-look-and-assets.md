@@ -1,0 +1,80 @@
+# Stage 1B: Look Checkpoints, Asset Pipeline and Stage-1 Roster — Implementation Plan
+
+> **For agentic workers:** This plan is executed by the controller session itself (executing-plans style), because most steps end in a visual judgment or a user checkpoint. Research and tooling steps may be delegated to subagents with a narrow brief. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Get the user's approval on the three looks the spec says must be approved before any screen is built (HUD skin, board treatment, stage-1 unit models), and produce the asset pipeline and the ~20-guest stage-1 roster that plan 1C will put on screen.
+
+**Architecture:** Mocks are throwaway pages in the scratchpad, rendered with Playwright (Chromium is pre-installed) and judged by screenshots through a render → defect list → fix → re-render loop before the user sees anything. Only approved results and the pipeline code enter the repo: `tools/assets` (Node + three.js, or headless Blender if the retarget trial says so), `assets/manifest.json`, processed `.glb` files, and the stage-1 roster in `packages/content`.
+
+**Tech Stack:** three 0.187, Node 22 + tsx, `@gltf-transform/*` for glTF processing, Playwright/Chromium for screenshots, Python 3 + Pillow for contact sheets (scratch only).
+
+**Spec:** `docs/superpowers/specs/2026-12-11-big-tavern-autochess-design.md` (§7.3 roster rules, §8 screen, §9 asset pipeline, §11 quality, §12 stage 1, §14 open items).
+
+## Global Constraints
+
+- Free assets only; login-required sources are allowed. Licences: CC0, CC-BY, CC-BY-SA, OGA-BY, CC-BY-NC. Never ND, never "no redistribution" licences (the repo is public), never Mixamo, never fan art or characters from existing works, never assets ripped from commercial games.
+- Never draw anything: no CSS-gradient panels, clip-path badges, procedural vignettes or drawn bevels. Every frame, button, icon, bar, badge and background is an asset image. Allowed processing: crop, resize, recolour, combine pieces, glow/outline/toon shaders on assets, particles from asset textures. If a slot has no asset, leave it visibly empty and say so.
+- Art bar: stylized hand-painted look at the level of a top commercial auto-battler; unified and weighty; not cute, not low-poly, not realistic scans, nothing that reads as AI-generated. Rejected before: KayKit/Quaternius-style chunky models, 2000s RTS models, realistic sculpts, the hand-made CSS HUD, Ravenmore glossy icons and card frame, JardsonJean metal frame.
+- Unit treatment (approved: "카툰렌더링 좋다"): `reference/look-prototype/unit.js` — 4-step toon ramp, inverted-hull ink outline, warm rim light — identical on every unit.
+- Shop cards and unit info panels may show renders of the toon-treated models (user answer "2a").
+- Model reuse (user answer "1b"): last resort after requesting packs; one model for at most 2 guests, only across different factions or costs, with clearly changed colour and weapon/props.
+- Unit model budget: ≤ 15,000 triangles, textures ≤ 1024², processed file ≤ 1.5 MB; required clips idle, move, attack (≥1), death; optional cast, hit, victory. Standard clip names: idle, move, attack, cast, hit, death, victory.
+- Every asset gets a manifest entry: source URL, author, licence, changes made, where used. CC-BY attribution is mandatory and feeds the credits screen.
+- Never label an asset as fitting a theme it does not visibly read as.
+- Screenshots for every screen check: PC 1920×1080 and phone landscape 844×390. The user only sees results that went through the self-improvement loop.
+- Downloads are untrusted: each in its own new directory; scripts elsewhere; Python with `-I`. User-Agent `asset-research/1.0`; no personal details in any request.
+- All user-facing text in Korean. No TFT-specific names.
+- Stage-1 factions (fixed by plan 1A, whose trait code implements them): gearworks 톱니 공방, oathbound 검은 서약, frostfang 서리 송곳니, backalley 뒷골목 노름판.
+
+## Review Focus
+
+- A HUD mock that only works at 1920×1080: the phone landscape layout (844×390) must keep the board readable and every control reachable by thumb.
+- A UI kit that covers most pieces but not all: missing pieces must be shown as gaps and reported, never drawn.
+- Models whose clips exist but are broken (foot sliding, T-pose frame, root motion drifting off the hex): check clips by playing them, not by listing names.
+- Retargeted animation on a model with non-standard proportions (very short legs, huge weapon): check silhouettes in the contact sheet, not only the skeleton mapping.
+- Licence drift: a Sketchfab model whose licence changed or whose author marks it fan art — re-check the page at download time and record the licence string in the manifest.
+
+---
+
+### Task 1: UI kit and Korean font survey
+
+- [ ] Delegate a survey of free UI kits on reachable hosts (opengameart, kenney, GitHub, Wikimedia) and manual-download candidates (itch.io etc.), scored on 18 HUD pieces, with contact sheets and licence quotes; and 3–5 OFL Korean fonts with a specimen sheet. Output: `scratchpad/1b/ui-survey/REPORT.md`.
+- [ ] Read the sheets myself; keep the 2–3 kits that can carry the whole HUD. If no reachable kit clears the bar, prepare a pack list with links for the user to download by hand (asset-sourcing rule 3a) and ask.
+
+### Task 2: HUD mock (checkpoint A)
+
+- [ ] Build the §8.2 layout once as a mock page fed by fixed sample data (round 2-3 combat, 18 s, 4 traits, 8 players, 5 shop cards with model renders, bench of 9, level 5, 37 coins), skinnable per kit.
+- [ ] Skin it with each shortlisted kit + font pair, over the same board screenshot.
+- [ ] Loop: screenshot PC and phone → defect list (alignment, number sockets centred, legibility at phone size, missing pieces, anything drawn) → fix → re-screenshot, until clean.
+- [ ] Show the user the candidates side by side (PC + phone each) with kit names, licences and gaps. Record the choice in the design doc §14 and in the manifest.
+
+### Task 3: Board treatment pair (checkpoint B)
+
+- [ ] Rebuild the prototype tavern scene (table, board, props from Poly Haven CC0) in two versions: (i) realistic PBR as in the prototype, (ii) the same assets with a light version of the unit treatment (toon ramp + thin outline).
+- [ ] Same camera, same units, same lighting; PC screenshots; loop until both are at their best.
+- [ ] Show both to the user; record the choice in §14.
+
+### Task 4: Model supply and retarget trial
+
+- [ ] Inventory the 31 downloaded Sketchfab models (re-download from `reference/look-prototype/units.json` if scratch was wiped): clips, triangle count, texture sizes, licence, which stage-1 faction each visibly reads as (or none).
+- [ ] Search Sketchfab (API, licence filter) for more animated stylized candidates per stage-1 faction until each faction has ≥ 7 candidates, ≥ 2 of them non-humanoid. Exclude fan art.
+- [ ] Retarget trial: put the CC0 Universal Animation Library clips on 2 humanoid candidates without clips, once with a Node three.js retarget and once with headless Blender (`bpy` wheel), and compare by rendered frames. Pick one; record why.
+- [ ] If a faction cannot reach 5 usable guests, prepare a pack request (links, licences) for the user before using the reuse rule.
+
+### Task 5: `tools/assets` pipeline (in repo, TDD)
+
+- [ ] `tools/assets` package: `normalize` (height class small/normal/large/huge, feet at y = 0, facing +Z), `renameClips` (per-model map from the manifest), `prune`, texture resize ≤ 1024 + compression, mesh compression, `budget` check; CLI `pnpm assets build <id>`.
+- [ ] `assets/manifest.json` schema + validation test (required fields, licence whitelist, clip map covers the 4 required clips).
+- [ ] Tests on a small CC0 sample model checked into `tools/assets/test/fixtures/`.
+
+### Task 6: Faction contact sheets (checkpoint C)
+
+- [ ] For each stage-1 faction, render one sheet: every candidate toon-treated at the same scale on a hex, idle and attack frames, name/author/licence under each.
+- [ ] My defect pass per §9.5: unity of style, weight, reads as the faction, clips healthy. Drop or replace failures, re-render.
+- [ ] Show the user the four sheets; get approval per faction (never skip — three looks were rejected before).
+
+### Task 7: Stage-1 roster
+
+- [ ] Map approved models to ~20 guests (5 per faction): Korean name, cost (each faction ≥ 3 cost tiers, front and back present), jobs (every job on ≥ 2 guests), role, one skill from the plan-1A effect primitives with Korean text showing its numbers. Apply §7.3.
+- [ ] Add the roster to `packages/content` (alongside, not replacing, the `시험-` test roster that sim tests use), with the content tests extended to it.
+- [ ] Processed `.glb` files and manifest entries for every guest committed under `assets/`.

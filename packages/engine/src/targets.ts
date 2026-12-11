@@ -8,6 +8,8 @@ export interface EffectCtx {
   host?: EntityId;
   triggerSource?: EntityId;
   cancelled?: boolean;
+  /** Board index where a dying minion stood: its death summons appear from here. */
+  summonAt?: number;
 }
 
 const CHOOSE_SPECS: readonly TargetSpec[] = [

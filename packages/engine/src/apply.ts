@@ -1,7 +1,9 @@
 import { shuffle } from './rng';
 import { WELCOME_DRINK } from './db';
 import { playCard, useHeroAbility } from './play';
-import { borrow, checkHeroDeaths, endTurn, startTurn } from './turn';
+import { attack } from './combat';
+import { resolveDeaths } from './deaths';
+import { borrow, endTurn, startTurn } from './turn';
 import type { Action, ActionResult, CardDb, EntityId, GameEvent, GameState, PlayerId } from './types';
 
 export class IllegalAction extends Error {
@@ -42,25 +44,13 @@ export function applyAction(state: GameState, action: Action, db: CardDb): Actio
       requireOwnTurn(s, action.p);
       useHeroAbility(s, action.p, action.target, events, db);
       break;
-    default:
-      throw new IllegalAction(`unsupported action: ${action.t}`);
+    case 'attack':
+      requireOwnTurn(s, action.p);
+      attack(s, action.p, action.attacker, action.target, events, db);
+      break;
   }
-  settle(s, events);
+  resolveDeaths(s, events, db);
   return { state: s, events };
-}
-
-/** Task 5 replaces this with resolveDeaths: remove minions at 0 hp, then check the heroes. */
-function settle(s: GameState, events: GameEvent[]): void {
-  for (const pl of s.players) {
-    const dead = pl.board.filter((m) => m.hp <= 0);
-    if (dead.length === 0) continue;
-    pl.board = pl.board.filter((m) => m.hp > 0);
-    for (const m of dead) {
-      pl.graveyard.push(m.cardId);
-      events.push({ e: 'death', minion: m.id, cardId: m.cardId });
-    }
-  }
-  checkHeroDeaths(s, events);
 }
 
 function requireOwnTurn(s: GameState, p: PlayerId): void {

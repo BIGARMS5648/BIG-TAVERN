@@ -1,5 +1,5 @@
-import { HERO_HEALTH } from './create';
-import { evalAmount, findMinion, heroOwner, resolveTargets } from './targets';
+import { dealDamage, heal } from './damage';
+import { evalAmount, findMinion, resolveTargets } from './targets';
 import type { EffectCtx } from './targets';
 import { addToHand, drawCard } from './turn';
 import type { Ability, CardDb, Effect, EntityId, GameEvent, GameState, PlayerId, TargetSpec } from './types';
@@ -26,39 +26,6 @@ export function summon(s: GameState, p: PlayerId, cardId: string, pos: number, e
   return id;
 }
 
-/** Task 5 replaces this with dealDamage (shield, poison, lifesteal, stealth loss). */
-function damageEntity(s: GameState, target: EntityId, n: number, source: EntityId | null, events: GameEvent[]): void {
-  if (n <= 0) return;
-  const hero = heroOwner(target);
-  if (hero !== null) {
-    const pl = s.players[hero];
-    const absorbed = Math.min(pl.armor, n);
-    pl.armor -= absorbed;
-    pl.hp -= n - absorbed;
-  } else {
-    const m = findMinion(s, target);
-    if (!m) return;
-    m.hp -= n;
-  }
-  events.push({ e: 'damage', target, n, source });
-}
-
-function healEntity(s: GameState, target: EntityId, n: number, events: GameEvent[]): void {
-  const hero = heroOwner(target);
-  let healed: number;
-  if (hero !== null) {
-    const pl = s.players[hero];
-    healed = Math.max(0, Math.min(n, HERO_HEALTH - pl.hp));
-    pl.hp += healed;
-  } else {
-    const m = findMinion(s, target);
-    if (!m) return;
-    healed = Math.max(0, Math.min(n, m.maxHp - m.hp));
-    m.hp += healed;
-  }
-  if (healed > 0) events.push({ e: 'heal', target, n: healed });
-}
-
 function runEffect(s: GameState, fx: Effect, ability: Ability, ctx: EffectCtx, events: GameEvent[], db: CardDb): void {
   const targets = (to: TargetSpec | undefined): EntityId[] => {
     const spec = to ?? ability.target;
@@ -68,12 +35,12 @@ function runEffect(s: GameState, fx: Effect, ability: Ability, ctx: EffectCtx, e
   switch (fx.k) {
     case 'damage': {
       const n = evalAmount(s, fx.n, ctx);
-      for (const t of targets(fx.to)) damageEntity(s, t, n, ctx.source, events);
+      for (const t of targets(fx.to)) dealDamage(s, t, n, ctx.source, events, db);
       break;
     }
     case 'heal': {
       const n = evalAmount(s, fx.n, ctx);
-      for (const t of targets(fx.to)) healEntity(s, t, n, events);
+      for (const t of targets(fx.to)) heal(s, t, n, events);
       break;
     }
     case 'buff':
@@ -96,7 +63,7 @@ function runEffect(s: GameState, fx: Effect, ability: Ability, ctx: EffectCtx, e
       break;
     case 'summon': {
       const src = ctx.source === null ? undefined : owner.board.findIndex((m) => m.id === ctx.source);
-      const base = src !== undefined && src >= 0 ? src + 1 : owner.board.length;
+      const base = ctx.summonAt ?? (src !== undefined && src >= 0 ? src + 1 : owner.board.length);
       for (let i = 0; i < (fx.n ?? 1); i++) summon(s, ctx.owner, fx.card, base + i, events, db);
       break;
     }

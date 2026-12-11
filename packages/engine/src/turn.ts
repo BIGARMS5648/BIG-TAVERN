@@ -1,22 +1,11 @@
 import { IllegalAction } from './apply';
+import { checkGameOver } from './deaths';
+import { dealDamage } from './damage';
+import { heroEntity } from './targets';
 import type { CardDb, GameEvent, GameState, PlayerId } from './types';
 
 export const MAX_HAND = 10;
 export const MAX_COINS = 10;
-
-/**
- * Ends the game when a hero is at 0 health (both at 0 is a draw).
- * Task 5 replaces this with the shared win check.
- */
-export function checkHeroDeaths(s: GameState, events: GameEvent[]): void {
-  if (s.phase === 'over') return;
-  const dead0 = s.players[0].hp <= 0;
-  const dead1 = s.players[1].hp <= 0;
-  if (!dead0 && !dead1) return;
-  s.phase = 'over';
-  s.winner = dead0 && dead1 ? 'draw' : dead0 ? 1 : 0;
-  events.push({ e: 'gameOver', winner: s.winner });
-}
 
 /** Put a new card in p's hand; it is burned when the hand already holds 10. */
 export function addToHand(s: GameState, p: PlayerId, cardId: string, events: GameEvent[]): void {
@@ -31,16 +20,14 @@ export function addToHand(s: GameState, p: PlayerId, cardId: string, events: Gam
 }
 
 /** Draw one card for p: burns when the hand is full, fatigue when the deck is empty. */
-export function drawCard(s: GameState, p: PlayerId, events: GameEvent[], _db: CardDb): void {
+export function drawCard(s: GameState, p: PlayerId, events: GameEvent[], db: CardDb): void {
   const pl = s.players[p];
   const card = pl.deck.shift();
   if (!card) {
     pl.fatigue += 1;
     events.push({ e: 'fatigue', p, n: pl.fatigue });
-    const absorbed = Math.min(pl.armor, pl.fatigue);
-    pl.armor -= absorbed;
-    pl.hp -= pl.fatigue - absorbed;
-    checkHeroDeaths(s, events);
+    dealDamage(s, heroEntity(p), pl.fatigue, null, events, db);
+    checkGameOver(s, events);
     return;
   }
   if (pl.hand.length >= MAX_HAND) {
@@ -72,7 +59,7 @@ export function endTurn(s: GameState, events: GameEvent[], db: CardDb): void {
   const p = s.active;
   // Task 6: turnEnd triggers
   for (const pl of s.players) for (const m of pl.board) m.tempAtk = 0;
-  // Task 5: thaw
+  for (const m of s.players[p].board) if (m.frozenOnTurn !== null && m.frozenOnTurn < s.turn) m.frozenOnTurn = null;
   events.push({ e: 'turnEnd', p });
   s.active = (1 - p) as PlayerId;
   s.turn += 1;

@@ -2,6 +2,7 @@ import { dealDamage, heal } from './damage';
 import { evalAmount, findMinion, resolveTargets } from './targets';
 import type { EffectCtx } from './targets';
 import { addHeat, windDown } from './mechanics/machine';
+import { checkCondition } from './mechanics/tavern';
 import { addToHand, drawCard } from './turn';
 import type { Ability, CardDb, Effect, EntityId, GameEvent, GameState, PlayerId, TargetSpec } from './types';
 
@@ -96,17 +97,8 @@ function runEffect(s: GameState, fx: Effect, ability: Ability, ctx: EffectCtx, e
   }
 }
 
-function conditionHolds(s: GameState, ability: Ability, ctx: EffectCtx, db: CardDb): boolean {
-  const c = ability.if;
-  if (!c) return true;
-  if (c.k === 'tribeCount') {
-    return s.players[ctx.owner].board.filter((m) => db.card(m.cardId).tribe === c.tribe).length >= c.min;
-  }
-  return false; // toast: Task 8
-}
-
 export function runAbility(s: GameState, ability: Ability, ctx: EffectCtx, events: GameEvent[], db: CardDb): void {
-  if (!conditionHolds(s, ability, ctx, db)) return;
+  if (ability.if && !checkCondition(s, ability.if, ctx, db)) return;
   for (const fx of ability.do) {
     // Once a hero is at 0 nothing more resolves, except further damage so that a mutual kill is a draw.
     if (s.phase === 'over' || (s.players.some((pl) => pl.hp <= 0) && fx.k !== 'damage')) return;

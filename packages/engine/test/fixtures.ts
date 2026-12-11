@@ -59,6 +59,10 @@ export const FIX_CARDS: CardDef[] = [
   { ...minion('t-bomb2', 2, 3, 3), tribe: 'machine', overheat: 1, abilities: [{ on: 'explode', do: [{ k: 'damage', n: 30, to: 'friendlyHero' }, { k: 'damage', n: 30, to: 'enemyHero' }] }] },
   { ...minion('t-chain', 2, 1, 3), tribe: 'machine', overheat: 1, abilities: [{ on: 'explode', do: [{ k: 'addHeat', n: 1, to: 'allOtherFriendlyMinions' }] }] },
   { id: 't-heater', name: 't-heater', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseFriendlyMachine', do: [{ k: 'addHeat', n: 1 }] }] },
+  { ...minion('t-toaster', 2, 2, 2), faction: 'tavern', abilities: [{ on: 'play', if: { k: 'toast' }, do: [{ k: 'buff', atk: 1, hp: 1, to: 'allOtherFriendlyMinions' }] }] },
+  { id: 't-tipper', name: 't-tipper', faction: 'tavern', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'tip', n: 2 }] }] },
+  { ...minion('t-brawler', 2, 2, 4), faction: 'tavern', whileDamaged: { atk: 2, keywords: ['guard'] } },
+  { ...minion('t-tribe-gate', 1, 1, 1), tribe: 'machine', abilities: [{ on: 'play', if: { k: 'tribeCount', tribe: 'machine', min: 2 }, do: [{ k: 'armor', n: 3 }] }] },
   { id: 't-vice', name: 't-vice', faction: 'neutral', type: 'equipment', rarity: 'common', cost: 0, equip: { atk: 0, hp: 0, part: true }, abilities: [{ on: 'attached', do: [{ k: 'damage', n: 5, to: 'host' }] }] },
 ];
 

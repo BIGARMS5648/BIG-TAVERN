@@ -1,4 +1,5 @@
 import { randInt } from './rng';
+import { hasKeyword } from './damage';
 import type { Amount, CardDb, EntityId, GameState, MinionState, PlayerId, TargetSpec } from './types';
 
 export interface EffectCtx {
@@ -33,14 +34,14 @@ export function findMinion(s: GameState, id: EntityId): MinionState | undefined 
 const opp = (p: PlayerId): PlayerId => (1 - p) as PlayerId;
 
 /** Minions a player may pick: enemy stealthed minions are never choosable. */
-function pickable(s: GameState, owner: PlayerId, who: 'friendly' | 'enemy' | 'both'): MinionState[] {
+function pickable(s: GameState, owner: PlayerId, who: 'friendly' | 'enemy' | 'both', db: CardDb): MinionState[] {
   const out: MinionState[] = [];
   for (const p of [owner, opp(owner)] as PlayerId[]) {
     if (who === 'friendly' && p !== owner) continue;
     if (who === 'enemy' && p === owner) continue;
     for (const m of s.players[p].board) {
       if (m.hp <= 0) continue;
-      if (p !== owner && m.keywords.includes('stealth')) continue;
+      if (p !== owner && hasKeyword(s, m, 'stealth', db)) continue;
       out.push(m);
     }
   }
@@ -50,13 +51,13 @@ function pickable(s: GameState, owner: PlayerId, who: 'friendly' | 'enemy' | 'bo
 function chooseCandidates(s: GameState, spec: TargetSpec, owner: PlayerId, db: CardDb): EntityId[] {
   const ids = (ms: MinionState[]): EntityId[] => ms.map((m) => m.id);
   switch (spec) {
-    case 'chooseAny': return [heroEntity(owner), heroEntity(opp(owner)), ...ids(pickable(s, owner, 'both'))];
-    case 'chooseEnemy': return [heroEntity(opp(owner)), ...ids(pickable(s, owner, 'enemy'))];
-    case 'chooseMinion': return ids(pickable(s, owner, 'both'));
-    case 'chooseEnemyMinion': return ids(pickable(s, owner, 'enemy'));
-    case 'chooseFriendlyMinion': return ids(pickable(s, owner, 'friendly'));
+    case 'chooseAny': return [heroEntity(owner), heroEntity(opp(owner)), ...ids(pickable(s, owner, 'both', db))];
+    case 'chooseEnemy': return [heroEntity(opp(owner)), ...ids(pickable(s, owner, 'enemy', db))];
+    case 'chooseMinion': return ids(pickable(s, owner, 'both', db));
+    case 'chooseEnemyMinion': return ids(pickable(s, owner, 'enemy', db));
+    case 'chooseFriendlyMinion': return ids(pickable(s, owner, 'friendly', db));
     case 'chooseFriendlyMachine':
-      return ids(pickable(s, owner, 'friendly').filter((m) => db.card(m.cardId).tribe === 'machine'));
+      return ids(pickable(s, owner, 'friendly', db).filter((m) => db.card(m.cardId).tribe === 'machine'));
     default: return [];
   }
 }

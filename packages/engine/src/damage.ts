@@ -1,15 +1,20 @@
 import { HERO_HEALTH } from './create';
 import { findMinion, heroEntity, heroOwner } from './targets';
-import type { CardDb, EntityId, GameEvent, GameState, Keyword, MinionState } from './types';
+import type { CardDb, CardDef, EntityId, GameEvent, GameState, Keyword, MinionState } from './types';
 
-/** A minion's current attack. Task 8 adds the whileDamaged bonus here. */
-export function attackOf(m: MinionState, _db: CardDb): number {
-  return m.atk + m.tempAtk;
+/** Tipsy (취기): a minion below its max health gets its whileDamaged bonuses. Derived, never stored. */
+function tipsy(m: MinionState, db: CardDb): CardDef['whileDamaged'] {
+  return m.hp < m.maxHp ? db.card(m.cardId).whileDamaged : undefined;
 }
 
-/** Whether a minion has a keyword. Task 8 extends this with whileDamaged keywords. */
-export function hasKeyword(_s: GameState, m: MinionState, k: Keyword, _db: CardDb): boolean {
-  return m.keywords.includes(k);
+/** A minion's current attack, including the whileDamaged bonus. */
+export function attackOf(m: MinionState, db: CardDb): number {
+  return m.atk + m.tempAtk + (tipsy(m, db)?.atk ?? 0);
+}
+
+/** Whether a minion has a keyword, its own or from whileDamaged. Every keyword read goes through here. */
+export function hasKeyword(_s: GameState, m: MinionState, k: Keyword, db: CardDb): boolean {
+  return m.keywords.includes(k) || (tipsy(m, db)?.keywords?.includes(k) ?? false);
 }
 
 function removeKeyword(m: MinionState, k: Keyword): void {

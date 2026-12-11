@@ -1,0 +1,107 @@
+// Tunable rules values. All numbers are integers; percentages are basis points.
+
+// Battle timing and combat
+export const TICKS_PER_SECOND = 20;
+export const BATTLE_TICKS = 600;
+export const OVERTIME_TICKS = 300;
+export const OVERTIME_AMP_BP_PER_SECOND = 2000;
+export const MOVE_TICKS_PER_HEX = 10;
+export const MELEE_WINDUP_TICKS = 4;
+export const PROJECTILE_TICKS_PER_HEX = 2;
+export const CAST_LOCK_TICKS = 10;
+export const MIN_ATTACK_INTERVAL_TICKS = 4;
+export const ATTACK_INTERVAL_NUMERATOR = 20000;
+export const MANA_PER_ATTACK = 10;
+export const MANA_FROM_DAMAGE_BP = 500;
+export const MANA_FROM_DAMAGE_CAP = 10;
+export const DEFAULT_CRIT_BP = 2500;
+export const DEFAULT_CRIT_DMG_BP = 14000;
+export const STAR_MULT_BP: readonly number[] = [10000, 18000, 32400];
+export const SUMMON_STAGE_SCALING_BP = 1500;
+export const SUMMON_SCALING_BASE_STAGE = 2;
+
+// Player, board and shop
+export const START_HP = 100;
+export const START_GOLD = 0;
+export const START_LEVEL = 1;
+export const BENCH_SLOTS = 9;
+export const SHOP_SLOTS = 5;
+export const INVENTORY_LOOT_CAP = 10;
+export const MAX_ITEMS_PER_UNIT = 3;
+export const BOARD_ROWS = 4;
+export const BOARD_COLS = 7;
+export const BATTLE_ROWS = 8;
+export const BATTLE_COLS = 7;
+export const REFRESH_COST = 2;
+export const XP_COST = 4;
+export const XP_PER_BUY = 4;
+export const AUTO_XP = 2;
+export const MAX_LEVEL = 10;
+export const XP_TO_NEXT: readonly number[] = [2, 2, 6, 10, 20, 36, 56, 80, 100];
+export const POOL_COPIES: readonly number[] = [24, 18, 15, 11, 8];
+/** Indexed [level - 1][cost - 1]. */
+export const SHOP_ODDS_BP: readonly (readonly number[])[] = [
+  [10000, 0, 0, 0, 0],
+  [10000, 0, 0, 0, 0],
+  [7500, 2500, 0, 0, 0],
+  [5500, 3000, 1500, 0, 0],
+  [4500, 3300, 2000, 200, 0],
+  [3000, 4000, 2500, 500, 0],
+  [1900, 3000, 3500, 1500, 100],
+  [1500, 2000, 3500, 2500, 500],
+  [1000, 1500, 3000, 3000, 1500],
+  [500, 1000, 2000, 4000, 2500],
+];
+
+// Economy
+export const INTEREST_CAP = 5;
+export const INTEREST_STEP = 10;
+export const WIN_BONUS = 1;
+
+/** Gold at the start of prep for the given stage and round. */
+export function BASE_INCOME(stage: number, round: number): number {
+  if (stage >= 2) return 5;
+  if (round <= 1) return 0;
+  return round === 4 ? 3 : 2;
+}
+
+/** Streak bonus by absolute streak length (stage 2 onward). */
+export function streakBonus(streak: number): number {
+  const s = Math.abs(streak);
+  if (s <= 1) return 0;
+  if (s <= 3) return 1;
+  if (s === 4) return 2;
+  return 3;
+}
+
+export function sellValue(cost: number, star: 1 | 2 | 3): number {
+  if (star === 1) return cost;
+  const penalty = cost > 1 ? 1 : 0;
+  return star === 2 ? cost * 3 - penalty : cost * 9 - penalty;
+}
+
+// Damage and schedule
+const STAGE_DAMAGE_TABLE: Readonly<Record<number, number>> = { 2: 2, 3: 5, 4: 8, 5: 10, 6: 12 };
+export const STAGE_DAMAGE_LATE = 15;
+
+export function STAGE_DAMAGE(stage: number): number {
+  if (stage >= 7) return STAGE_DAMAGE_LATE;
+  return STAGE_DAMAGE_TABLE[stage] ?? 0;
+}
+
+export const STAGE1_ROUNDS = 4;
+export const STAGE_ROUNDS = 7;
+export const CREEP_ROUND = 7;
+export const SAFETY_CAP_STAGE = 10;
+
+// Creep loot (per player, independent of the result)
+export const CREEP_LOOT_OVERFLOW_GOLD = 2;
+export const CREEP_LOOT_STAGE1: readonly { components: number; gold: number }[] = [
+  { components: 1, gold: 0 }, // 1-2
+  { components: 1, gold: 2 }, // 1-3
+  { components: 1, gold: 3 }, // 1-4
+];
+export const CREEP_LOOT_LATE_COMPONENTS = 2;
+export const CREEP_LOOT_MID_GOLD = 3; // stages 2-3
+export const CREEP_LOOT_LATE_GOLD = 5; // stage 4 and later
+export const CREEP_LOOT_LATE_STAGE = 4;

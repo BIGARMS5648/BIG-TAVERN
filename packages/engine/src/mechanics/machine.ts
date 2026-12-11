@@ -14,8 +14,11 @@ export function attachPart(s: GameState, hostId: EntityId, partCardId: string, e
   host.maxHp += part.equip?.hp ?? 0;
   host.parts.push(partCardId);
   events.push({ e: 'attach', minion: hostId, partCardId });
+  const hostGone = (): boolean => host.hp <= 0 || !s.players[host.owner].board.includes(host);
   for (const ab of part.abilities ?? []) {
-    if (ab.on === 'attached') resolveAbility(s, ab, { owner: host.owner, source: hostId, host: hostId }, events, db);
+    if (ab.on !== 'attached') continue;
+    resolveAbility(s, ab, { owner: host.owner, source: hostId, host: hostId }, events, db);
+    if (hostGone()) return; // the host died mid-ability: no more part effects, no complete
   }
   if (host.parts.length === MAX_PARTS) {
     events.push({ e: 'complete', minion: hostId });

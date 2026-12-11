@@ -55,6 +55,11 @@ export const FIX_CARDS: CardDef[] = [
   { id: 't-key', name: 't-key', faction: 'neutral', type: 'spell', rarity: 'common', cost: 1, abilities: [{ on: 'cast', target: 'chooseFriendlyMachine', do: [{ k: 'windDown', n: 2 }] }] },
   { ...minion('t-boiler', 2, 3, 3), tribe: 'machine', overheat: 2, abilities: [{ on: 'explode', do: [{ k: 'damage', n: 2, to: 'allEnemies' }] }] },
   { ...minion('t-cog', 1, 1, 1), tribe: 'machine' },
+  { ...minion('t-bomb', 2, 3, 3), tribe: 'machine', overheat: 1, abilities: [{ on: 'explode', do: [{ k: 'damage', n: 30, to: 'friendlyHero' }] }] },
+  { ...minion('t-bomb2', 2, 3, 3), tribe: 'machine', overheat: 1, abilities: [{ on: 'explode', do: [{ k: 'damage', n: 30, to: 'friendlyHero' }, { k: 'damage', n: 30, to: 'enemyHero' }] }] },
+  { ...minion('t-chain', 2, 1, 3), tribe: 'machine', overheat: 1, abilities: [{ on: 'explode', do: [{ k: 'addHeat', n: 1, to: 'allOtherFriendlyMinions' }] }] },
+  { id: 't-heater', name: 't-heater', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseFriendlyMachine', do: [{ k: 'addHeat', n: 1 }] }] },
+  { id: 't-vice', name: 't-vice', faction: 'neutral', type: 'equipment', rarity: 'common', cost: 0, equip: { atk: 0, hp: 0, part: true }, abilities: [{ on: 'attached', do: [{ k: 'damage', n: 5, to: 'host' }] }] },
 ];
 
 export const FIX_HEROES: HeroDef[] = [

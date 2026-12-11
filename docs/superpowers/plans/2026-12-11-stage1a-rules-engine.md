@@ -267,11 +267,11 @@ tools/balance/
 
 Factions:
 - Ids: gearworks 톱니 공방, oathbound 검은 서약, frostfang 서리 송곳니, dragonvault 용의 금고, starspire 성좌 마탑, backalley 뒷골목 노름판, stormfleet 해일 함대, sunsanctum 태양 성소, elderwood 천년 숲, thunderpeak 벼락 봉우리.
-- `implemented: true` only for the four in `STAGE1_FACTIONS`. The other six have `implemented: false` and a Korean `text` taken from spec §7.1; oathbound keeps its params for a later stage, the other five have `params: {}`.
+- `implemented: true` only for the four in `STAGE1_FACTIONS`. The other six have `implemented: false` and a Korean `text` taken from spec §7.1; all six have `params: {}` (oathbound included: its stage-1 values are parked below for a later stage).
 - Params:
   - gearworks: partsPerBattle [1,2,3], partStepBp [800,1000,1200]
   - elderwood: spirits [2,3,5], spiritPowerBp [10000,13000,17000]
-  - oathbound (not implemented in stage 1, params kept): soulsNeeded [8,6,5], knightPowerBp [10000,15000,22000]
+  - (parked, not in content) oathbound for a later stage: soulsNeeded [8,6,5], knightPowerBp [10000,15000,22000]
   - frostfang: stacksToFreeze [5,4,3], freezeTicks [20,30,40], shatterBp [1000,1500,2000]
   - backalley: diceBp [15000,25000,40000], lootBp [2000,3500,5000]
 
@@ -533,7 +533,7 @@ Tests:
     - tier 2: +4000 asBp
     - tier 3: range 2
     - Emit `trait {detail: 'parts:<n>|tier:<k>'}`.
-  - **elderwood** (R16): at battleStart, summon `spirits[level]` `tree-spirit` units. Placement: go round-robin over the side's non-summoned elderwood units in id order; each spirit goes to `nearestEmptyHex(guest.hex, side)`. powerBp = `spiritPowerBp[level]` times the stage scaling. Emit `trait {detail: 'spirits:<n>'}` with the number actually placed.
+  - **elderwood** (R16): at battleStart, summon `spirits[level]` `tree-spirit` units. Placement: go round-robin over the side's non-summoned elderwood units in ascending `BattleUnit.id` order; each spirit goes to `nearestEmptyHex(guest.hex, side)`. powerBp = `spiritPowerBp[level]` times the stage scaling. Emit `trait {detail: 'spirits:<n>'}` with the number actually placed.
   - **frostfang:** each basic hit by a job unit adds 1 frost (emit `status frost`). At `stacksToFreeze`, `applyStun(frozen, freezeTicks)` and frost goes to 0. In `afterDamage`, and at freeze start: if the target is frozen and `hp × 10000 ≤ maxHp × shatterBp`, it dies at once (emit `status shatter`).
   - **backalley:** at battleStart, each job unit leaps to `nearestEmptyHex(farthest enemy's hex)`, choosing the farthest enemy from that unit (ties → lowest id). Every 4th basic attack of a job unit rolls `ctx.rng.int(6)`; on 5 (a six), add true damage `mulBp(ad, diceBp)` to that hit. `lootBp` is used by the match layer (Task 14), not here.
 - A summon with no empty hex: return `null` and emit `trait {detail: 'summonFailed'}`.

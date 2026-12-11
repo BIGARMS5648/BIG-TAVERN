@@ -1,0 +1,55 @@
+import { shuffle } from './rng';
+import { WELCOME_DRINK } from './db';
+import { startTurn } from './turn';
+import type { Action, ActionResult, CardDb, EntityId, GameEvent, GameState, PlayerId } from './types';
+
+export class IllegalAction extends Error {
+  reason: string;
+  constructor(reason: string) {
+    super(`illegal action: ${reason}`);
+    this.name = 'IllegalAction';
+    this.reason = reason;
+  }
+}
+
+export function applyAction(state: GameState, action: Action, db: CardDb): ActionResult {
+  if (state.phase === 'over') throw new IllegalAction('game is over');
+  const s = structuredClone(state);
+  const events: GameEvent[] = [];
+  switch (action.t) {
+    case 'mulligan':
+      mulligan(s, action.p, action.replace, db, events);
+      break;
+    case 'concede':
+      s.phase = 'over';
+      s.winner = (1 - action.p) as PlayerId;
+      events.push({ e: 'gameOver', winner: s.winner });
+      break;
+    default:
+      throw new IllegalAction(`unsupported action: ${action.t}`);
+  }
+  return { state: s, events };
+}
+
+function mulligan(s: GameState, p: PlayerId, replace: EntityId[], db: CardDb, events: GameEvent[]): void {
+  if (s.phase !== 'mulligan') throw new IllegalAction('not in mulligan phase');
+  const pl = s.players[p];
+  if (pl.mulliganDone) throw new IllegalAction('mulligan already done');
+  const ids = new Set(replace);
+  if (ids.size !== replace.length) throw new IllegalAction('duplicate cards in mulligan');
+  const out = pl.hand.filter((c) => ids.has(c.id));
+  if (out.length !== ids.size) throw new IllegalAction('mulligan card not in hand');
+  pl.hand = pl.hand.filter((c) => !ids.has(c.id));
+  pl.hand.push(...pl.deck.splice(0, out.length));
+  const [deck, rng] = shuffle([...pl.deck, ...out], s.rng);
+  pl.deck = deck;
+  s.rng = rng;
+  pl.mulliganDone = true;
+  if (!s.players.every((x) => x.mulliganDone)) return;
+
+  const second = (1 - s.first) as PlayerId;
+  s.players[second].hand.push({ id: s.nextId++, cardId: WELCOME_DRINK });
+  s.phase = 'main';
+  s.turn = 1;
+  startTurn(s, s.first, db, events);
+}

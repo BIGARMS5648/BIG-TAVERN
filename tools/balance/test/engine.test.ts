@@ -8,8 +8,8 @@ import {
   createMatch,
   createRng,
   deriveSeed,
+  FILL_COLS,
   finishBattles,
-  hashJson,
   MAX_ITEMS_PER_UNIT,
   MAX_LEVEL,
   poolInvariant,
@@ -23,7 +23,6 @@ const db = testContent();
 const BASE_SEED = 0xf022;
 const SAFETY_STAGE = 10;
 const TEAM_SIZE = 9;
-const FILL_COLS = [3, 2, 4, 1, 5, 0, 6];
 
 // ---------------------------------------------------------------- fuzz helpers
 
@@ -125,7 +124,11 @@ describe('golden determinism', () => {
     const summary = runBotMatch({ seed: 7, seats: 8, db });
     const again = runBotMatch({ seed: 7, seats: 8, db });
     expect(again).toStrictEqual(summary);
-    expect({ placements: summary.placements, rounds: summary.rounds, hash: hashJson(summary) }).toMatchSnapshot();
+    expect({
+      placements: summary.placements,
+      rounds: summary.rounds,
+      finalHash: summary.finalHash,
+    }).toMatchSnapshot();
   });
 });
 
@@ -198,7 +201,10 @@ function gatherInputs(want: number): BattleInput[] {
     .map((f, i) => ({ ...f, i }))
     .sort((a, b) => b.size - a.size || a.i - b.i)
     .slice(0, want)
-    .map((f) => f.input);
+    .map((f) => {
+      for (const side of f.input.sides) expect(side.units, 'every collected side has a full team').toHaveLength(TEAM_SIZE);
+      return f.input;
+    });
 }
 
 describe('performance', () => {

@@ -53,6 +53,18 @@ describe('runBotMatch', () => {
     expect(new Set(all.map((m) => JSON.stringify(m))).size).toBe(20);
   }, 300_000);
 
+  it('reports winnerUnits from the last real battle of the winner and a hash of the final state (R34, R36)', () => {
+    // The match-end board can differ from the last battle's board only when the last seats fall together (the
+    // pool release clears the winner's board); the 20 matches never do, so there the two agree and the snapshot
+    // is the independent reference's. Either way the winner's units are never lost.
+    for (const m of twentyMatches()) {
+      expect(m.winnerUnits.length).toBeGreaterThan(0);
+      expect(m.finalHash).toMatch(/^[0-9a-f]{8}$/);
+    }
+    expect(new Set(twentyMatches().map((m) => m.finalHash)).size).toBe(20);
+    expect(twentyMatches()[6]).toEqual(playReference(7, 8, db));
+  }, 300_000);
+
   it('has a median game clock between 900 and 2400 seconds over those 20 matches', () => {
     const clock = median(twentyMatches().map((m) => m.gameClockSeconds));
     expect(clock).toBeGreaterThanOrEqual(900);

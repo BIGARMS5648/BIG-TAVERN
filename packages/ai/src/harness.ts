@@ -7,6 +7,7 @@ import {
   createRng,
   deriveSeed,
   finishBattles,
+  hashJson,
   simulateBattle,
   startBattles,
   TICKS_PER_SECOND,
@@ -22,8 +23,13 @@ export type MatchSummary = {
   gameClockSeconds: number;
   /** Per seat: the trait levels of its own side in its last real battle (a ghost copy's don't count); {} if none. */
   finalTraits: Record<string, number>[];
-  /** Unit ids on placement 1's board in row-major order. */
+  /**
+   * Unit ids on placement 1's board in row-major order, as it stood in that seat's last real battle (R34): the
+   * match-end board can be empty when the last seats fall together.
+   */
   winnerUnits: string[];
+  /** hashJson of the final MatchState (R36). */
+  finalHash: string;
 };
 
 /** Tag for the per-seat bot rng streams: createRng(deriveSeed(seed, BOT_RNG_TAG, seat)). */
@@ -59,6 +65,8 @@ export function runBotMatch(opts: { seed: number; seats: number; db: ContentDb }
   let clock = OPENING_SECONDS + ROUND_OVERHEAD_SECONDS;
   let rounds = 0;
   const finalTraits: Record<string, number>[] = s.players.map(() => ({}));
+  /** Per seat: the unit ids on its board in row-major order at its last real battle (R34). */
+  const lastBoards: string[][] = s.players.map(() => []);
   while (s.phase !== 'ended') {
     const prepSeconds = s.stage === 1 ? STAGE1_PREP_SECONDS : PREP_SECONDS;
     for (const p of s.players) {
@@ -66,6 +74,13 @@ export function runBotMatch(opts: { seed: number; seats: number; db: ContentDb }
       for (const intent of planPrep(s, p.seat, db, rngOf(p.seat))) applyIntent(s, p.seat, intent, db);
     }
     const jobs = startBattles(s, db);
+    // A ghost battle is not its owner's battle: only seats on the real side of a job are recorded.
+    for (const job of jobs) {
+      for (const seat of typeof job.b === 'number' ? [job.a, job.b] : [job.a]) {
+        const p = s.players[seat];
+        if (p !== undefined) lastBoards[seat] = p.board.flat().flatMap((u) => (u === null ? [] : [u.unitId]));
+      }
+    }
     const results = jobs.map((job) => simulateBattle(job.input, db));
     let longest = 0;
     jobs.forEach((job, i) => {
@@ -85,6 +100,6 @@ export function runBotMatch(opts: { seed: number; seats: number; db: ContentDb }
     return p.placement;
   });
   const winner = s.players.find((p) => p.placement === 1);
-  const winnerUnits = winner === undefined ? [] : winner.board.flat().flatMap((u) => (u === null ? [] : [u.unitId]));
-  return { placements, rounds, gameClockSeconds: clock, finalTraits, winnerUnits };
+  const winnerUnits = winner === undefined ? [] : (lastBoards[winner.seat] ?? []);
+  return { placements, rounds, gameClockSeconds: clock, finalTraits, winnerUnits, finalHash: hashJson(s) };
 }

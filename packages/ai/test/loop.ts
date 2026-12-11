@@ -7,6 +7,7 @@ import {
   createRng,
   deriveSeed,
   finishBattles,
+  hashJson,
   simulateBattle,
   startBattles,
 } from '@big-tavern/sim';
@@ -35,6 +36,7 @@ export function playReference(
   let clock = 15 + 3;
   let rounds = 0;
   const finalTraits: Record<string, number>[] = s.players.map(() => ({}));
+  const lastBoards: string[][] = s.players.map(() => []);
   while (s.phase !== 'ended') {
     const prepSeconds = s.stage === 1 ? 20 : 30;
     for (const p of s.players) {
@@ -43,6 +45,12 @@ export function playReference(
       for (const intent of planPrep(s, p.seat, db, rngOf(p.seat))) applyIntent(s, p.seat, intent, db);
     }
     const jobs = startBattles(s, db);
+    for (const job of jobs) {
+      const real = typeof job.b === 'number' ? [job.a, job.b] : [job.a];
+      for (const seat of real) {
+        lastBoards[seat] = s.players[seat]!.board.flat().flatMap((u) => (u === null ? [] : [u.unitId]));
+      }
+    }
     const results = jobs.map((job) => simulateBattle(job.input, db));
     const longest = Math.max(...results.map((r) => r.ticks));
     jobs.forEach((job, i) => {
@@ -61,6 +69,7 @@ export function playReference(
     rounds,
     gameClockSeconds: clock,
     finalTraits,
-    winnerUnits: winner.board.flat().flatMap((u) => (u === null ? [] : [u.unitId])),
+    winnerUnits: lastBoards[winner.seat]!,
+    finalHash: hashJson(s),
   };
 }

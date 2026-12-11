@@ -2,6 +2,7 @@
 import type { ContentDb } from '../content/types';
 import { MAX_LEVEL, REFRESH_COST, SHOP_SLOTS, XP_COST, XP_PER_BUY, XP_TO_NEXT, sellValue } from '../rules';
 import { guestCost, returnCopies, starCopies } from './pool';
+import { equip } from './items';
 import { rollShop } from './shop';
 import type { Intent, IntentError, IntentResult, Loc, MatchState, PlayerState } from './types';
 import { acquireUnit, canAcquire, countBoard, isValidLoc, sameLoc, setAt, unitAt } from './units';
@@ -36,7 +37,7 @@ function buy(s: MatchState, p: PlayerState, slot: number, db: ContentDb): Intent
   if (!canAcquire(p, id)) return fail('benchFull');
   p.gold -= cost;
   p.shop[slot] = null;
-  acquireUnit(s, p, id);
+  acquireUnit(s, p, id, db);
   return ok();
 }
 
@@ -79,7 +80,7 @@ function buyXp(p: PlayerState): IntentResult {
   return ok();
 }
 
-function pickOpening(s: MatchState, p: PlayerState, index: number): IntentResult {
+function pickOpening(s: MatchState, p: PlayerState, index: number, db: ContentDb): IntentResult {
   const offer = p.opening;
   if (offer === null || !Number.isInteger(index) || index < 0 || index >= offer.length) return fail('badLoc');
   const id = offer[index] as string;
@@ -88,7 +89,7 @@ function pickOpening(s: MatchState, p: PlayerState, index: number): IntentResult
     if (i !== index) returnCopies(s, other, 1);
   });
   p.opening = null;
-  acquireUnit(s, p, id);
+  acquireUnit(s, p, id, db);
   return ok();
 }
 
@@ -120,12 +121,14 @@ export function applyIntent(s: MatchState, seat: number, intent: Intent, db: Con
     case 'buyXp':
       return buyXp(p);
     case 'lock':
+      if (typeof intent.locked !== 'boolean') throw new Error('lock: locked must be a boolean');
       p.locked = intent.locked;
       return ok();
     case 'equip':
-      // Equipping is not implemented yet.
-      return fail('noSuchItem');
+      return equip(p, intent.item, intent.to, db);
     case 'pickOpening':
-      return pickOpening(s, p, intent.index);
+      return pickOpening(s, p, intent.index, db);
+    default:
+      throw new Error(`unknown intent kind ${(intent as { kind: string }).kind}`);
   }
 }

@@ -1,5 +1,7 @@
 // Unit placement, acquisition and star-ups.
-import { BENCH_SLOTS, BOARD_COLS, BOARD_ROWS, MAX_ITEMS_PER_UNIT } from '../rules';
+import type { ContentDb } from '../content/types';
+import { BENCH_SLOTS, BOARD_COLS, BOARD_ROWS } from '../rules';
+import { addItem } from './items';
 import { starCopies } from './pool';
 import type { Loc, MatchState, PlayerState, UnitInstance } from './types';
 
@@ -76,9 +78,10 @@ export function canAcquire(p: PlayerState, unitId: string): boolean {
  * Merges three (unitId, star) copies, then checks the next star. `incoming` is a just-acquired copy
  * that holds no slot (full bench). The result keeps the iid and location of the first board copy in
  * row-major order, else of the lowest bench slot among the merged copies. Items of the three copies
- * are joined in ascending iid order; the first MAX_ITEMS_PER_UNIT stay, the rest go to `p.items`.
+ * are added to the merged unit in ascending iid order through addItem (so loose components combine);
+ * whatever it refuses goes to `p.items`.
  */
-export function combineUnits(p: PlayerState, unitId: string, incoming: UnitInstance | null = null): void {
+export function combineUnits(p: PlayerState, unitId: string, db: ContentDb, incoming: UnitInstance | null = null): void {
   let floating = incoming;
   for (const star of [1, 2] as const) {
     const withFloating = floating !== null && floating.star === star;
@@ -88,10 +91,12 @@ export function combineUnits(p: PlayerState, unitId: string, incoming: UnitInsta
     const parts = locs.map((l) => unitAt(p, l) as UnitInstance);
     if (withFloating && floating !== null) parts.push(floating);
     const keeper = parts[0] as UnitInstance;
-    const items = [...parts].sort((x, y) => x.iid - y.iid).flatMap((u) => u.items);
+    const merged: UnitInstance = { iid: keeper.iid, unitId, star: star === 1 ? 2 : 3, items: [] };
+    for (const id of [...parts].sort((x, y) => x.iid - y.iid).flatMap((u) => u.items)) {
+      if (addItem(merged, id, db) !== null) p.items.push(id);
+    }
     for (const l of locs) setAt(p, l, null);
-    setAt(p, locs[0] as Loc, { iid: keeper.iid, unitId, star: star === 1 ? 2 : 3, items: items.slice(0, MAX_ITEMS_PER_UNIT) });
-    p.items.push(...items.slice(MAX_ITEMS_PER_UNIT));
+    setAt(p, locs[0] as Loc, merged);
     if (withFloating) floating = null;
   }
   if (floating !== null) throw new Error(`combineUnits: no room for ${unitId}`);
@@ -101,15 +106,15 @@ export function combineUnits(p: PlayerState, unitId: string, incoming: UnitInsta
  * Gives the seat a new 1-star copy (the caller has taken it out of the shop or offer): it takes the
  * first empty bench slot, then merges. With a full bench it must complete a combine (see canAcquire).
  */
-export function acquireUnit(s: MatchState, p: PlayerState, unitId: string): void {
+export function acquireUnit(s: MatchState, p: PlayerState, unitId: string, db: ContentDb): void {
   if (!canAcquire(p, unitId)) throw new Error(`acquireUnit: no room for ${unitId}`);
   const u: UnitInstance = { iid: s.nextIid, unitId, star: 1, items: [] };
   s.nextIid += 1;
   const slot = firstEmptyBench(p);
   if (slot >= 0) {
     p.bench[slot] = u;
-    combineUnits(p, unitId);
+    combineUnits(p, unitId, db);
   } else {
-    combineUnits(p, unitId, u);
+    combineUnits(p, unitId, db, u);
   }
 }

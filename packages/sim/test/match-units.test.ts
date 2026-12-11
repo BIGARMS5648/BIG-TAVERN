@@ -198,15 +198,6 @@ describe('applyIntent phases and checks', () => {
     expect(apply(s, 1, { kind: 'lock', locked: true }, db)).toEqual({ ok: false, error: 'notAlive' });
     expect(player(s, 1).locked).toBe(false);
   });
-
-  it('answers equip with noSuchItem until items are implemented', () => {
-    const { s, db } = prepMatch();
-    give(s, 0, 'g2', 1, bench(0));
-    player(s, 0).items = ['a'];
-    const before = structuredClone(s);
-    expect(apply(s, 0, { kind: 'equip', item: 0, to: bench(0) }, db)).toEqual({ ok: false, error: 'noSuchItem' });
-    expect(s).toEqual(before);
-  });
 });
 
 // ---------------------------------------------------------------- opening
@@ -301,18 +292,19 @@ describe('buy', () => {
     expect(poolInvariant(s, db)).toBe(true);
   });
 
-  it('Review Focus 1: copies split board/bench at the level cap -> the 2-star takes the board hex; extra items overflow', () => {
+  it('Review Focus 1: copies split board/bench at the level cap -> the 2-star takes the board hex; loose components combine', () => {
     const { s, db } = prepMatch();
     const p = player(s, 0);
     // The bench copy has the lower iid, so its items come first even though the board copy keeps its place.
+    // Items go through the equip routine: a, ab, ab fill three slots, then b combines with the lone a into ab.
     const benchCopy = give(s, 0, 'g1a', 1, bench(4), ['a', 'ab']);
     const boardCopy = give(s, 0, 'g1a', 1, board(2, 5), ['ab', 'b']);
     expect(countBoard(p)).toBe(p.level);
     setShop(s, 0, ['g1a', null, null, null, null]);
     p.gold = 1;
     expect(apply(s, 0, { kind: 'buy', slot: 0 }, db)).toEqual({ ok: true });
-    expect(p.board[2]![5]).toEqual({ iid: boardCopy.iid, unitId: 'g1a', star: 2, items: ['a', 'ab', 'ab'] });
-    expect(p.items).toEqual(['b']);
+    expect(p.board[2]![5]).toEqual({ iid: boardCopy.iid, unitId: 'g1a', star: 2, items: ['ab', 'ab', 'ab'] });
+    expect(p.items).toEqual([]);
     expect(p.bench).toEqual(Array(9).fill(null));
     expect(countBoard(p)).toBe(1);
     expect(benchCopy.iid).toBeLessThan(boardCopy.iid);

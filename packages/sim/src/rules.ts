@@ -43,6 +43,8 @@ export const START_LEVEL = 1;
 export const BENCH_SLOTS = 9;
 export const SHOP_SLOTS = 5;
 export const INVENTORY_LOOT_CAP = 10;
+/** Gold paid for each loot item that does not fit under INVENTORY_LOOT_CAP. */
+export const LOOT_OVERFLOW_GOLD = 2;
 export const MAX_ITEMS_PER_UNIT = 3;
 export const BOARD_ROWS = 4;
 export const BOARD_COLS = 7;

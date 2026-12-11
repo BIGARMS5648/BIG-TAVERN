@@ -15,3 +15,4 @@ export { applyIntent } from './match/intents';
 export { poolInvariant } from './match/pool';
 export { rollShop } from './match/shop';
 export { copiesOwned, countBoard } from './match/units';
+export { addLoot } from './match/items';

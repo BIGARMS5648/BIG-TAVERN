@@ -3,10 +3,9 @@ import { summon, MAX_BOARD } from './effects';
 import { attachPart, heatOthersOnPlay, MAX_PARTS } from './mechanics/machine';
 import { resolveDeaths } from './deaths';
 import { resolveAbility } from './triggers';
-import { setTrap, springTraps } from './traps';
-import { findMinion, heroEntity, isChooseSpec, isValidChoice, validChoices } from './targets';
-import type { EffectCtx } from './targets';
-import type { Ability, CardDb, EntityId, GameEvent, GameState, PlayerId, TargetSpec, Trigger } from './types';
+import { setTrap, springTraps, trapZoneFull } from './traps';
+import { findMinion, heroEntity, isChooseSpec, validChoices } from './targets';
+import type { Ability, CardDb, CardDef, CardRef, EntityId, GameEvent, GameState, PlayerId, TargetSpec, Trigger } from './types';
 
 /** The spec the player must pick for, if the ability has one. */
 function chooseSpecOf(ability: Ability): TargetSpec | undefined {
@@ -17,6 +16,16 @@ function chooseSpecOf(ability: Ability): TargetSpec | undefined {
   return undefined;
 }
 
+/** The choose-spec the abilities of `on` ask for and its valid picks; null when no choice is asked. */
+function choiceFor(s: GameState, abilities: Ability[], on: Trigger, p: PlayerId, db: CardDb): { spec: TargetSpec; options: EntityId[] } | null {
+  for (const ab of abilities) {
+    if (ab.on !== on) continue;
+    const spec = chooseSpecOf(ab);
+    if (spec) return { spec, options: validChoices(s, spec, { owner: p, source: null }, db) };
+  }
+  return null;
+}
+
 /**
  * Check the chosen target for the abilities that fire on `on`; returns it (or undefined).
  * `required` choices must be supplied and valid; optional ones are skipped when nothing is valid.
@@ -24,20 +33,58 @@ function chooseSpecOf(ability: Ability): TargetSpec | undefined {
 function checkTarget(
   s: GameState, abilities: Ability[], on: Trigger, p: PlayerId, target: EntityId | undefined, required: boolean, db: CardDb,
 ): EntityId | undefined {
-  const ctx: EffectCtx = { owner: p, source: null };
-  for (const ab of abilities) {
-    if (ab.on !== on) continue;
-    const spec = chooseSpecOf(ab);
-    if (!spec) continue;
-    const options = validChoices(s, spec, ctx, db);
-    if (options.length === 0) {
-      if (required) throw new IllegalAction('no valid target');
-      return undefined;
-    }
-    if (target === undefined || !isValidChoice(s, spec, ctx, target, db)) throw new IllegalAction('invalid target');
-    return target;
+  const choice = choiceFor(s, abilities, on, p, db);
+  if (!choice) return undefined;
+  if (choice.options.length === 0) {
+    if (required) throw new IllegalAction('no valid target');
+    return undefined;
   }
-  return undefined;
+  if (target === undefined || !choice.options.includes(target)) throw new IllegalAction('invalid target');
+  return target;
+}
+
+/** Machines that can take another part. */
+function partHosts(s: GameState, p: PlayerId, db: CardDb): EntityId[] {
+  return validChoices(s, 'chooseFriendlyMachine', { owner: p, source: null }, db)
+    .filter((id) => (findMinion(s, id)?.parts.length ?? 0) < MAX_PARTS);
+}
+
+/** Why p cannot pay for or place this card right now (coins, full board, full trap zone), or null. */
+function playBlocker(s: GameState, p: PlayerId, def: CardDef): string | null {
+  if (def.cost > s.players[p].coins) return 'not enough coins';
+  if (def.type === 'minion' && s.players[p].board.length >= MAX_BOARD) return 'board is full';
+  if (def.type === 'trap' && trapZoneFull(s, p)) return 'trap zone is full';
+  return null;
+}
+
+/**
+ * Every `target` value with which p may play the hand card `ref` right now (undefined = no target).
+ * Empty when the card cannot be played. Mirrors playCard's validation.
+ */
+export function playTargets(s: GameState, p: PlayerId, ref: CardRef, db: CardDb): (EntityId | undefined)[] {
+  const def = db.card(ref.cardId);
+  if (playBlocker(s, p, def)) return [];
+  const abilities = def.abilities ?? [];
+  if (def.type === 'minion') {
+    const choice = choiceFor(s, abilities, 'play', p, db);
+    return choice && choice.options.length > 0 ? choice.options : [undefined];
+  }
+  if (def.type === 'spell') {
+    const choice = choiceFor(s, abilities, 'cast', p, db);
+    return !choice ? [undefined] : choice.options;
+  }
+  if (def.type === 'trap') return [undefined];
+  if (def.type === 'equipment' && def.equip?.part) return partHosts(s, p, db);
+  return [];
+}
+
+/** Every `target` value with which p may use the hero ability right now; empty when it cannot be used. */
+export function heroAbilityTargets(s: GameState, p: PlayerId, db: CardDb): (EntityId | undefined)[] {
+  const pl = s.players[p];
+  const hero = db.hero(pl.heroId);
+  if (pl.abilityUsedOnTurn === s.turn || hero.abilityCost > pl.coins) return [];
+  const choice = choiceFor(s, [hero.ability], hero.ability.on, p, db);
+  return !choice ? [undefined] : choice.options;
 }
 
 function pay(s: GameState, p: PlayerId, cost: number): void {
@@ -53,11 +100,11 @@ export function playCard(
   const ref = pl.hand[idx];
   if (!ref) throw new IllegalAction('card not in hand');
   const def = db.card(ref.cardId);
-  if (def.cost > pl.coins) throw new IllegalAction('not enough coins');
+  const blocked = playBlocker(s, p, def);
+  if (blocked) throw new IllegalAction(blocked);
   const abilities = def.abilities ?? [];
 
   if (def.type === 'minion') {
-    if (pl.board.length >= MAX_BOARD) throw new IllegalAction('board is full');
     const chosen = checkTarget(s, abilities, 'play', p, target, false, db);
     pay(s, p, def.cost);
     pl.hand.splice(idx, 1);
@@ -94,8 +141,7 @@ export function playCard(
     return;
   }
   if (def.type === 'equipment' && def.equip?.part) {
-    const hosts = validChoices(s, 'chooseFriendlyMachine', { owner: p, source: null }, db)
-      .filter((id) => (findMinion(s, id)?.parts.length ?? 0) < MAX_PARTS);
+    const hosts = partHosts(s, p, db);
     if (target === undefined || !hosts.includes(target)) throw new IllegalAction('a part needs a machine with a free slot');
     pay(s, p, def.cost);
     pl.hand.splice(idx, 1);

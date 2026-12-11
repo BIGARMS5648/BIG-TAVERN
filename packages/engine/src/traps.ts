@@ -10,6 +10,8 @@ export const MAX_TRAPS = 3;
 /** Triggers whose source is a minion on the board: a later trap does not spring once it is gone. */
 const BOARD_SOURCE: readonly TrapTrigger[] = ['enemyAttacks', 'enemyAttacksHero', 'enemyPlaysMinion'];
 
+export const trapZoneFull = (s: GameState, p: PlayerId): boolean => s.players[p].traps.length >= MAX_TRAPS;
+
 /** Set a trap face down. The 4th is illegal and the check comes before paying. */
 export function setTrap(s: GameState, p: PlayerId, cardEntity: EntityId, events: GameEvent[], db: CardDb): void {
   const pl = s.players[p];
@@ -17,7 +19,7 @@ export function setTrap(s: GameState, p: PlayerId, cardEntity: EntityId, events:
   const ref = pl.hand[idx];
   if (!ref) throw new IllegalAction('card not in hand');
   const def = db.card(ref.cardId);
-  if (pl.traps.length >= MAX_TRAPS) throw new IllegalAction('trap zone is full');
+  if (trapZoneFull(s, p)) throw new IllegalAction('trap zone is full');
   if (def.cost > pl.coins) throw new IllegalAction('not enough coins');
   pl.coins -= def.cost;
   pl.hand.splice(idx, 1);

@@ -7,27 +7,29 @@ import { resolveDeaths } from './deaths';
 import { springTraps } from './traps';
 import type { CardDb, EntityId, GameEvent, GameState, PlayerId } from './types';
 
-/** Throws unless `attacker` may attack `target` for player p; returns nothing. */
-function checkLegal(s: GameState, p: PlayerId, attackerId: EntityId, targetId: EntityId, db: CardDb): void {
+/** Why `attacker` may not attack `target` for player p, or null when the attack is legal. */
+export function attackProblem(s: GameState, p: PlayerId, attackerId: EntityId, targetId: EntityId, db: CardDb): string | null {
   const attacker = s.players[p].board.find((m) => m.id === attackerId);
-  if (!attacker) throw new IllegalAction('attacker is not your minion');
-  if (attacker.windup !== null) throw new IllegalAction('attacker is still winding up');
-  if (attacker.frozenOnTurn !== null) throw new IllegalAction('attacker is frozen');
-  if (attacker.attacksMade > 0) throw new IllegalAction('already attacked this turn');
-  if (attacker.playedOnTurn >= s.turn && !hasKeyword(s, attacker, 'charge', db)) throw new IllegalAction('minion was just played');
+  if (!attacker) return 'attacker is not your minion';
+  if (attacker.windup !== null) return 'attacker is still winding up';
+  if (attacker.frozenOnTurn !== null) return 'attacker is frozen';
+  if (attacker.attacksMade > 0) return 'already attacked this turn';
+  if (attacker.playedOnTurn >= s.turn && !hasKeyword(s, attacker, 'charge', db)) return 'minion was just played';
 
   const enemy = (1 - p) as PlayerId;
   const isHero = targetId === heroEntity(enemy);
   const targetMinion = s.players[enemy].board.find((m) => m.id === targetId && m.hp > 0);
-  if (!isHero && !targetMinion) throw new IllegalAction('invalid attack target');
-  if (targetMinion && hasKeyword(s, targetMinion, 'stealth', db)) throw new IllegalAction('target is stealthed');
+  if (!isHero && !targetMinion) return 'invalid attack target';
+  if (targetMinion && hasKeyword(s, targetMinion, 'stealth', db)) return 'target is stealthed';
   const guards = s.players[enemy].board.filter((m) => m.hp > 0 && hasKeyword(s, m, 'guard', db) && !hasKeyword(s, m, 'stealth', db));
-  if (guards.length > 0 && !guards.some((g) => g.id === targetId)) throw new IllegalAction('a guard must be attacked first');
+  if (guards.length > 0 && !guards.some((g) => g.id === targetId)) return 'a guard must be attacked first';
+  return null;
 }
 
 /** An attack by p's minion: legality, then the resolution order of the rules. Deaths resolve in applyAction. */
 export function attack(s: GameState, p: PlayerId, attackerId: EntityId, targetId: EntityId, events: GameEvent[], db: CardDb): void {
-  checkLegal(s, p, attackerId, targetId, db);
+  const problem = attackProblem(s, p, attackerId, targetId, db);
+  if (problem) throw new IllegalAction(problem);
   events.push({ e: 'attack', attacker: attackerId, target: targetId });
   const foe = (1 - p) as PlayerId;
   const ctx: EffectCtx = { owner: foe, source: null, triggerSource: attackerId };

@@ -77,11 +77,14 @@ export function endTurn(s: GameState, events: GameEvent[], db: CardDb): void {
   startTurn(s, events, db);
 }
 
+/** Whether p may still borrow this turn (once per own turn). */
+export const canBorrow = (s: GameState, p: PlayerId): boolean => s.players[p].borrowedOnTurn !== s.turn;
+
 /** 외상: take one coin now, one fewer next turn. Once per own turn. */
 export function borrow(s: GameState, events: GameEvent[]): void {
   const p = s.active;
   const pl = s.players[p];
-  if (pl.borrowedOnTurn === s.turn) throw new IllegalAction('already borrowed this turn');
+  if (!canBorrow(s, p)) throw new IllegalAction('already borrowed this turn');
   pl.borrowedOnTurn = s.turn;
   pl.coins += 1;
   pl.debt += 1;

@@ -139,6 +139,12 @@ export type AttackInfo = {
 export type DamageOpts = { isBasic?: boolean; crit?: boolean };
 
 /**
+ * Who reacts to the basic hit that queues a reaction (R25): 'target' = the hit's target answering it (a duelist's
+ * counter, a reflect); 'attacker' = the attacker's follow-up (the extra everyThirdDouble hit).
+ */
+export type ReactionRole = 'target' | 'attacker';
+
+/**
  * Trait and item behaviour. Every hook point except `preBattle` calls the active hook list in order:
  * side 0 traits (sorted ids), side 1 traits (sorted ids), then items (unit id order, slot order).
  */
@@ -221,13 +227,15 @@ export interface BattleCtx {
   /** Resolves one basic hit now: crit roll, modifyBasicAttack, damage, afterBasicHit. Returns the damage dealt. */
   basicHit(attacker: BattleUnit, target: BattleUnit, isCounter: boolean): number;
   /**
-   * Defers an on-hit reaction such as a duelist's counter (R21a). While a basic hit resolves, `fn` is queued;
-   * the outermost basicHit runs the queue FIFO after its whole afterBasicHit loop, so every hook of the
-   * triggering hit (either side) resolves before any reaction. Reactions queued while the queue drains run
-   * in the same drain, and a nested basicHit (the reaction's own hit included) never drains early.
-   * Outside any basic hit, `fn` runs at once.
+   * Defers an on-hit reaction such as a duelist's counter (R21a, R25). While a basic hit resolves, `fn` is queued
+   * under its `role`. When the hit's afterBasicHit loop ends, its reactions join the queue as one group: its
+   * 'target' reactions, then its 'attacker' reactions, FIFO within a role, so the order never depends on which
+   * side's hooks ran first. The outermost basicHit then runs the queue in order, so every hook of the triggering
+   * hit (either side) resolves before any reaction. A nested basicHit (a reaction's own hit included) never drains
+   * early: its group joins the end of the queue. A reaction queued by a running reaction outside any hit joins
+   * the end of the queue too. Outside any basic hit, `fn` runs at once.
    */
-  queueReaction(fn: () => void): void;
+  queueReaction(role: ReactionRole, fn: () => void): void;
   /** A stat including active buffs. */
   stat(unit: BattleUnit, stat: BuffStat): number;
 }

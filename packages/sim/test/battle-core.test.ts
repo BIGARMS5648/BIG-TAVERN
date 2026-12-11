@@ -331,25 +331,25 @@ describe('battle core: ids, traits and hooks', () => {
     traitHooks.alpha = () => ({
       tick: (ctx) => {
         if (ctx.t !== 1) return;
-        ctx.queueReaction(() => void log.push('outside'));
+        ctx.queueReaction('target', () => void log.push('outside'));
         log.push('after outside');
       },
       afterBasicHit: (ctx, atk) => {
         log.push(`alpha ${name(atk)}`);
         if (atk.isCounter || atk.attacker.id !== 0) return;
-        ctx.queueReaction(() => {
+        ctx.queueReaction('target', () => {
           log.push('r1');
-          ctx.queueReaction(() => void log.push('r3'));
+          ctx.queueReaction('target', () => void log.push('r3'));
           ctx.basicHit(atk.target, atk.attacker, true); // nested: must not drain early
           log.push('r1 end');
         });
-        ctx.queueReaction(() => void log.push('r2'));
+        ctx.queueReaction('target', () => void log.push('r2'));
       },
     });
     traitHooks.beta = () => ({
       afterBasicHit: (ctx, atk) => {
         log.push(`beta ${name(atk)}`);
-        if (atk.isCounter) ctx.queueReaction(() => void log.push('r4'));
+        if (atk.isCounter) ctx.queueReaction('target', () => void log.push('r4'));
       },
     });
     // The shooter (id 0, ranged) hits the adjacent brute (id 1) at t=2; the brute's melee hit lands at t=4.
@@ -369,6 +369,40 @@ describe('battle core: ids, traits and hooks', () => {
       'alpha 1>0',
       'beta 1>0',
     ]);
+  });
+
+  it("queueReaction roles: a hit's 'target' reactions run before its 'attacker' ones, FIFO within a role (R25)", () => {
+    const db = dbWith((input) => {
+      addProbeTrait(input, 'alpha');
+      addProbeTrait(input, 'beta');
+      addUnit(input, 'shooter', 'g1a', { ad: 0, range: 10, asMilli: 1, maxMana: 0, critBp: 0 }, ['alpha']);
+      addUnit(input, 'brute', 'g1b', { ad: 0, range: 1, asMilli: 1, maxMana: 0, critBp: 0 }, ['beta']);
+    });
+    const log: string[] = [];
+    traitHooks.alpha = () => ({
+      afterBasicHit: (ctx, atk) => {
+        if (atk.isCounter || atk.attacker.id !== 0) return;
+        ctx.queueReaction('attacker', () => void log.push('a1'));
+        ctx.queueReaction('target', () => {
+          log.push('t1');
+          ctx.basicHit(atk.target, atk.attacker, true); // nested: its own group is appended after a2
+        });
+        ctx.queueReaction('attacker', () => void log.push('a2'));
+      },
+    });
+    traitHooks.beta = () => ({
+      afterBasicHit: (ctx, atk) => {
+        if (atk.isCounter) {
+          ctx.queueReaction('attacker', () => void log.push('nested a'));
+          ctx.queueReaction('target', () => void log.push('nested t'));
+        } else if (atk.attacker.id === 0) {
+          ctx.queueReaction('target', () => void log.push('t2'));
+        }
+      },
+    });
+    // The shooter (id 0, ranged) hits the adjacent brute (id 1) at t=2; the brute's melee hit at t=4 queues nothing.
+    simulateBattle(battle([placed(1, 'shooter', at(0, 3))], [placed(2, 'brute', at(0, 3))]), db);
+    expect(log).toEqual(['t1', 't2', 'a1', 'a2', 'nested t', 'nested a']);
   });
 });
 

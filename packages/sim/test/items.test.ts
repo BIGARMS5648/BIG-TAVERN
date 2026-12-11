@@ -334,11 +334,10 @@ describe('everyThirdDouble (repeater-crossbow)', () => {
     ]);
   });
 
-  it('a lethal reflect drained before the extra hit does not stop it: the same hits on either side', () => {
+  it('a lethal reflect drained before the extra hit does not stop it: the same hits, in order, on either side', () => {
     // The shooter (iid 1, 60 hp, melee) takes 20 back per hit from the wall's spiked-mail: 40 left after t=4, 20 after
-    // t=29. At t=54 the first reflect takes it to 0, and the extra hit still lands; the reflect of the extra hit is
-    // skipped (no empty damage). The two queued reactions drain in hook order (items: unit id order), so the order
-    // differs between the sides; the set of events must not.
+    // t=29. At t=54 the first reflect (a 'target' reaction, R25) drains first and takes it to 0; the extra hit (an
+    // 'attacker' reaction) still lands, and its own reflect is skipped (no empty damage).
     const shooterSide = [placed(1, 'shooter', at(0, 3), 1, ['repeater-crossbow'])];
     const wallSide = [placed(2, 'wall', at(0, 3), 1, ['spiked-mail'])];
     const view = (input: BattleInput) => {
@@ -351,9 +350,9 @@ describe('everyThirdDouble (repeater-crossbow)', () => {
         if (e.k === 'death') return [`death ${iid(e.id)}`];
         return [];
       });
-      return { at54: at54.sort(), ticks: r.ticks, outcome: r.outcome };
+      return { at54, ticks: r.ticks, outcome: r.outcome };
     };
-    const expected = ['damage 1->2 50 physical', 'damage 1->2 50 physical', 'damage 2->1 20 magic', 'death 1'];
+    const expected = ['damage 1->2 50 physical', 'damage 2->1 20 magic', 'damage 1->2 50 physical', 'death 1'];
     expect(view(battle(shooterSide, wallSide))).toEqual({ at54: expected, ticks: 54, outcome: 'side1' });
     expect(view(battle(wallSide, shooterSide))).toEqual({ at54: expected, ticks: 54, outcome: 'side0' });
   });
@@ -535,21 +534,15 @@ describe('reflect (spiked-mail)', () => {
   });
 
   it('reflects the extra everyThirdDouble hit too', () => {
-    // The set at t=54, not the order: the extra hit and the first reflect are both queued reactions, drained in
-    // hook order (items: unit id order).
+    // At t=54: the 3rd hit, its reflect (a 'target' reaction), the extra hit (an 'attacker' reaction, R25), and the
+    // extra hit's own reflect.
     const events = eventsOf(duel('wall', ['spiked-mail'], 'brawler', ['repeater-crossbow']), db);
-    const at54 = damage(events, 60)
-      .filter(([t]) => t === 54)
-      .map((e) => JSON.stringify(e))
-      .sort();
-    expect(at54).toEqual(
-      [
-        [54, 0, 1, 20, 'magic'],
-        [54, 0, 1, 20, 'magic'],
-        [54, 1, 0, 50, 'physical'],
-        [54, 1, 0, 50, 'physical'],
-      ].map((e) => JSON.stringify(e)),
-    );
+    expect(damage(events, 60).filter(([t]) => t === 54)).toEqual([
+      [54, 1, 0, 50, 'physical'],
+      [54, 0, 1, 20, 'magic'],
+      [54, 1, 0, 50, 'physical'],
+      [54, 0, 1, 20, 'magic'],
+    ]);
   });
 
   it('reflects counters', () => {
@@ -623,6 +616,48 @@ describe('reflect (spiked-mail)', () => {
     expect(asSide0.log.at(-1)).toEqual(['death', asSide0.ticks, 3]);
     expect([asSide0.outcome, asSide1.outcome]).toEqual(['side0', 'side1']);
     expect(asSide1.ticks).toBe(asSide0.ticks);
+    expect(asSide1.survivors).toEqual([asSide0.survivors[1], asSide0.survivors[0]]);
+  });
+
+  it('side mirror: the reflect drains before the extra hit on either side, in the same order (R25)', () => {
+    // The leech (iid 1, 1000 hp, melee) carries repeater-crossbow and blood-hook; the wall (iid 2, armor 0) carries
+    // spiked-mail. Each hit deals 100 and heals 20; 20 comes back. At t=54 the 3rd hit's reflect (a 'target'
+    // reaction) drains before the extra hit (an 'attacker' reaction), so the extra hit's heal is never capped at
+    // full hp, on whichever side the leech stands.
+    const db = itemDb({ leech: [{ ...BRAWLER, hp: 1000 }], wall: [DUMMY] });
+    const leechSide = [placed(1, 'leech', at(0, 3), 1, ['repeater-crossbow', 'blood-hook'])];
+    const wallSide = [placed(2, 'wall', at(0, 3), 1, ['spiked-mail'])];
+    const view = (input: BattleInput) => {
+      const r = simulateBattle(input, db, { record: true });
+      const events = r.events ?? [];
+      const iid = iids(events);
+      const log = events.flatMap((e): (string | number | null)[][] => {
+        if (e.k === 'damage') return [[e.k, e.t, iid(e.src), iid(e.id), e.amount, e.dmg]];
+        if (e.k === 'heal') return [[e.k, e.t, iid(e.src), iid(e.id), e.amount]];
+        if (e.k === 'death') return [[e.k, e.t, iid(e.id)]];
+        return [];
+      });
+      return { log, outcome: r.outcome, ticks: r.ticks, survivors: r.survivors };
+    };
+    const expectedEarly = [
+      ['damage', 2, 2, 1, 0, 'physical'],
+      ['damage', 4, 1, 2, 100, 'physical'],
+      ['damage', 4, 2, 1, 20, 'magic'],
+      ['damage', 29, 1, 2, 100, 'physical'],
+      ['heal', 29, 1, 1, 20],
+      ['damage', 29, 2, 1, 20, 'magic'],
+      ['damage', 54, 1, 2, 100, 'physical'],
+      ['heal', 54, 1, 1, 20],
+      ['damage', 54, 2, 1, 20, 'magic'],
+      ['damage', 54, 1, 2, 100, 'physical'],
+      ['heal', 54, 1, 1, 20],
+      ['damage', 54, 2, 1, 20, 'magic'],
+    ];
+    const asSide0 = view(battle(leechSide, wallSide));
+    const asSide1 = view(battle(wallSide, leechSide));
+    expect(asSide0.log.filter((e) => (e[1] as number) <= 60)).toEqual(expectedEarly);
+    expect(asSide1.log).toEqual(asSide0.log);
+    expect([asSide0.outcome, asSide1.outcome, asSide0.ticks, asSide1.ticks]).toEqual(['draw', 'draw', 900, 900]);
     expect(asSide1.survivors).toEqual([asSide0.survivors[1], asSide0.survivors[0]]);
   });
 });

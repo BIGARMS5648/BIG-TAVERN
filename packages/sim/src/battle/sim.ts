@@ -124,6 +124,7 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
     gearParts: [input.sides[0].gearParts, input.sides[1].gearParts],
     hooks,
     reactions: [],
+    hitReactions: null,
     hitDepth: 0,
     emit(e) {
       const full = { t: ctx.t, ...e } as BattleEvent;
@@ -157,7 +158,7 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
     nearestEmptyHex: (origin, side) => nearestEmptyHex(units, origin, side),
     gainMana: (unit, amount) => gainMana(ctx, unit, amount),
     basicHit: (attacker, target, isCounter) => basicHit(ctx, attacker, target, isCounter),
-    queueReaction: (fn) => queueReaction(ctx, fn),
+    queueReaction: (role, fn) => queueReaction(ctx, role, fn),
     stat: (unit, stat) => statWithBuffs(unit, stat, ctx.t),
   };
 

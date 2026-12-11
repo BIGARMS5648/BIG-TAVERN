@@ -66,8 +66,8 @@ export const jobHooks: Record<string, TraitHookFactory> = {
   /**
    * R19 (e): when a job unit survives a non-counter basic hit from a living attacker within its range,
    * roll counterBp (the only rng draw of any job) at once. R20: a stunned or frozen duelist neither rolls
-   * nor counters. R21 (a): on success the counter is queued as a reaction, so it lands after every hook
-   * of the triggering hit, whichever side the hooks belong to; its guards are checked again then. The
+   * nor counters. R21 (a): on success the counter is queued as a 'target' reaction (R25), so it lands after every
+   * hook of the triggering hit, whichever side the hooks belong to; its guards are checked again then. The
    * counter is a basic hit with isCounter, no attack event and nextAttackTick untouched, + MANA_PER_ATTACK.
    */
   duelist: (level, side) => ({
@@ -77,7 +77,7 @@ export const jobHooks: Record<string, TraitHookFactory> = {
       if (atk.isCounter || !canCounter(ctx, duelist, attacker, side)) return;
       if (distance(duelist.hex, attacker.hex) > duelist.stats.range) return;
       if (!ctx.rng.chance(param(ctx, 'duelist', 'counterBp', level))) return;
-      ctx.queueReaction(() => {
+      ctx.queueReaction('target', () => {
         if (!canCounter(ctx, duelist, attacker, side)) return;
         ctx.basicHit(duelist, attacker, true);
         ctx.gainMana(duelist, MANA_PER_ATTACK);

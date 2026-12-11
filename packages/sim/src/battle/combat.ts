@@ -13,14 +13,19 @@ import {
 } from '../rules';
 import { attackIntervalTicks } from './stats';
 import { reducedHeal, statWithBuffs } from './status';
-import type { AttackInfo, BattleCtx, BattleHooks, BattleUnit, DamageOpts, DamageType } from './types';
+import type { AttackInfo, BattleCtx, BattleHooks, BattleUnit, DamageOpts, DamageType, ReactionRole } from './types';
+
+/** The reactions one basic hit queued during its own resolution, by role (R25). */
+export type HitReactions = Record<ReactionRole, (() => void)[]>;
 
 /** The engine's view of the ctx: the public ctx plus what only the engine touches. */
 export interface EngineCtx extends BattleCtx {
   t: number;
   readonly hooks: readonly BattleHooks[];
-  /** Reactions waiting for the outermost basic hit to finish its afterBasicHit loop (R21a). */
+  /** Reactions waiting for the outermost basic hit to finish its afterBasicHit loop, in run order (R21a, R25). */
   readonly reactions: (() => void)[];
+  /** The reactions of the innermost basic hit whose damage and hooks are resolving now; null between hits. */
+  hitReactions: HitReactions | null;
   /** basicHit calls currently resolving, nested ones included. */
   hitDepth: number;
 }
@@ -130,20 +135,28 @@ export function hitRaw(atk: Pick<AttackInfo, 'raw' | 'bonusBp'>): number {
   return mulBp(atk.raw, BP + atk.bonusBp);
 }
 
-/** Queues `fn` while a basic hit resolves; runs it at once otherwise (R21a, see BattleCtx.queueReaction). */
-export function queueReaction(ctx: EngineCtx, fn: () => void): void {
-  if (ctx.hitDepth === 0) fn();
-  else ctx.reactions.push(fn);
+/**
+ * Queues `fn` under `role` for the basic hit resolving now; at the end of the queue when a running reaction queues
+ * it outside any hit; at once outside any basic hit (R21a, R25, see BattleCtx.queueReaction).
+ */
+export function queueReaction(ctx: EngineCtx, role: ReactionRole, fn: () => void): void {
+  if (ctx.hitReactions !== null) ctx.hitReactions[role].push(fn);
+  else if (ctx.hitDepth > 0) ctx.reactions.push(fn);
+  else fn();
 }
 
 /**
  * Resolves one basic hit now (R9): crit roll, AttackInfo, modifyBasicAttack hooks,
- * raw' = mulBp(raw, BP + bonusBp), physical damage, afterBasicHit hooks. The outermost hit then
- * drains the queued reactions FIFO, including any queued while it drains (R21a).
+ * raw' = mulBp(raw, BP + bonusBp), physical damage, afterBasicHit hooks. The reactions this hit queued then join
+ * the queue as one group, 'target' before 'attacker' (R25). The outermost hit runs the queue in order, including
+ * any reactions that join it while it runs (R21a).
  */
 export function basicHit(ctx: EngineCtx, attacker: BattleUnit, target: BattleUnit, isCounter: boolean): number {
   if (!target.alive) return 0;
   ctx.hitDepth += 1;
+  const enclosing = ctx.hitReactions;
+  const own: HitReactions = { target: [], attacker: [] };
+  ctx.hitReactions = own;
   const ad = statWithBuffs(attacker, 'ad', ctx.t);
   const crit = ctx.rng.chance(attacker.stats.critBp);
   const info: AttackInfo = {
@@ -157,6 +170,8 @@ export function basicHit(ctx: EngineCtx, attacker: BattleUnit, target: BattleUni
   for (const h of ctx.hooks) h.modifyBasicAttack?.(ctx, info);
   const dealt = dealDamage(ctx, attacker, target, hitRaw(info), 'physical', { isBasic: true, crit: info.crit });
   for (const h of ctx.hooks) h.afterBasicHit?.(ctx, info, dealt);
+  ctx.hitReactions = enclosing;
+  ctx.reactions.push(...own.target, ...own.attacker);
   if (ctx.hitDepth === 1) {
     for (let i = 0; i < ctx.reactions.length; i++) (ctx.reactions[i] as () => void)();
     ctx.reactions.length = 0;

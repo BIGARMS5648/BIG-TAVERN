@@ -47,11 +47,11 @@ export const itemEffectHooks: Record<string, ItemHookFactory> = {
 
   /**
    * R24 (d): counts the landed non-counter basic hits fired by the holder, even after it died (R24 c). Every 3rd
-   * queues (R21 a) one extra ctx.basicHit(holder, same target, isCounter true): no attack event, no attack mana,
-   * never countered, and it advances no "every Nth" count. At drain it is skipped if the holder is dead (the alive
-   * flag, as the engine uses the word) or the target is no longer standing (an empty hit, skipped as R23 (2) does).
-   * A holder brought to hp <= 0 by an earlier reaction of the same hit still strikes, so the result does not depend
-   * on whether that reaction was queued before or after this one.
+   * queues one extra ctx.basicHit(holder, same target, isCounter true) as an 'attacker' reaction (R21 a, R25), so it
+   * comes after the hit's 'target' reactions (a counter, a reflect) on either side. It has no attack event and no
+   * attack mana, is never countered, and advances no "every Nth" count. At drain it is skipped if the holder is dead
+   * (the alive flag, as the engine uses the word) or the target is no longer standing (an empty hit, skipped as
+   * R23 (2) does); a holder that a reflect of the same hit took to hp <= 0 still strikes (R25 2).
    */
   everyThirdDouble: (holder) => {
     let hits = 0;
@@ -61,7 +61,7 @@ export const itemEffectHooks: Record<string, ItemHookFactory> = {
         hits += 1;
         if (hits % DOUBLE_EVERY !== 0) return;
         const target = atk.target;
-        ctx.queueReaction(() => {
+        ctx.queueReaction('attacker', () => {
           if (holder.alive && standing(target)) ctx.basicHit(holder, target, true);
         });
       },
@@ -84,9 +84,10 @@ export const itemEffectHooks: Record<string, ItemHookFactory> = {
 
   /**
    * R24 (h): a basic hit (counters and extra hits included) on the standing holder from a living attacker queues
-   * (R21 a) mulBp(hitRaw, 2000) as magic, non-basic damage back to the attacker; a 0 amount queues nothing. Reflect
-   * damage is not a basic hit, so it is never reflected. At drain it is dropped if the attacker is already at
-   * hp <= 0 (an empty hit, as R20 (3) and R23 (2) skip them).
+   * mulBp(hitRaw, 2000) as magic, non-basic damage back to the attacker as a 'target' reaction (R21 a, R25), so it
+   * drains before the attacker's extra hit on either side; a 0 amount queues nothing. Reflect damage is not a basic
+   * hit, so it is never reflected. At drain it is dropped if the attacker is already at hp <= 0 (an empty hit, as
+   * R20 (3) and R23 (2) skip them).
    */
   reflect: (holder) => ({
     afterBasicHit(ctx, atk) {
@@ -94,7 +95,7 @@ export const itemEffectHooks: Record<string, ItemHookFactory> = {
       if (atk.target !== holder || !standing(holder) || !attacker.alive) return;
       const amount = mulBp(hitRaw(atk), REFLECT_BP);
       if (amount <= 0) return;
-      ctx.queueReaction(() => {
+      ctx.queueReaction('target', () => {
         if (standing(attacker)) ctx.dealDamage(holder, attacker, amount, 'magic', { isBasic: false });
       });
     },

@@ -34,6 +34,8 @@ export const FIX_CARDS: CardDef[] = [
   { ...minion('t-rusher', 2, 2, 1), keywords: ['charge'] },
   { id: 't-frost', name: 't-frost', faction: 'neutral', type: 'spell', rarity: 'common', cost: 1, abilities: [{ on: 'cast', target: 'chooseEnemyMinion', do: [{ k: 'freeze' }] }] },
   { ...minion('t-popper', 1, 1, 1), abilities: [{ on: 'death', do: [{ k: 'summon', card: 't-vanilla-1-1', n: 2 }] }] },
+  { id: 't-suicide', name: 't-suicide', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 30, to: 'friendlyHero' }, { k: 'heal', n: 30, to: 'friendlyHero' }] }] },
+  { id: 't-purge', name: 't-purge', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 5, to: 'allEnemyMinions' }, { k: 'damage', n: 30, to: 'enemyHero' }] }] },
   { id: 't-nova', name: 't-nova', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 30, to: 'enemyHero' }, { k: 'damage', n: 30, to: 'friendlyHero' }] }] },
 ];
 

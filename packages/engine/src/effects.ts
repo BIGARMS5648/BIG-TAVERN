@@ -59,7 +59,7 @@ function runEffect(s: GameState, fx: Effect, ability: Ability, ctx: EffectCtx, e
       }
       break;
     case 'draw':
-      for (let i = 0; i < fx.n; i++) drawCard(s, ctx.owner, events, db);
+      for (let i = 0; i < fx.n && s.phase !== 'over'; i++) drawCard(s, ctx.owner, events, db);
       break;
     case 'summon': {
       const src = ctx.source === null ? undefined : owner.board.findIndex((m) => m.id === ctx.source);
@@ -106,5 +106,9 @@ function conditionHolds(s: GameState, ability: Ability, ctx: EffectCtx, db: Card
 
 export function runAbility(s: GameState, ability: Ability, ctx: EffectCtx, events: GameEvent[], db: CardDb): void {
   if (!conditionHolds(s, ability, ctx, db)) return;
-  for (const fx of ability.do) runEffect(s, fx, ability, ctx, events, db);
+  for (const fx of ability.do) {
+    // Once a hero is at 0 nothing more resolves, except further damage so that a mutual kill is a draw.
+    if (s.phase === 'over' || (s.players.some((pl) => pl.hp <= 0) && fx.k !== 'damage')) return;
+    runEffect(s, fx, ability, ctx, events, db);
+  }
 }

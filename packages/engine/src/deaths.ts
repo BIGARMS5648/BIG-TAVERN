@@ -24,28 +24,28 @@ interface Fallen { m: MinionState; at: number }
  */
 export function resolveDeaths(s: GameState, events: GameEvent[], db: CardDb): void {
   for (;;) {
-    if (checkGameOver(s, events)) return;
+    checkGameOver(s, events);
     const fallen: Fallen[] = [];
     for (const p of [s.active, (1 - s.active) as PlayerId]) {
       const pl = s.players[p];
-      const survivors = pl.board.filter((m) => m.hp > 0);
       let kept = 0;
       for (const m of pl.board) {
         if (m.hp > 0) kept += 1;
         else fallen.push({ m, at: kept });
       }
-      pl.board = survivors;
+      pl.board = pl.board.filter((m) => m.hp > 0);
     }
     if (fallen.length === 0) return;
     for (const { m } of fallen) {
       s.players[m.owner].graveyard.push(m.cardId);
       events.push({ e: 'death', minion: m.id, cardId: m.cardId });
     }
+    // Once the game is over the dead are still recorded, but their abilities do not fire.
     for (const { m, at } of fallen) {
       for (const ab of db.card(m.cardId).abilities ?? []) {
-        if (ab.on !== 'death') continue;
+        if (ab.on !== 'death' || s.phase === 'over') continue;
         runAbility(s, ab, { owner: m.owner, source: m.id, host: m.id, summonAt: at }, events, db);
-        if (checkGameOver(s, events)) return;
+        checkGameOver(s, events);
       }
     }
   }

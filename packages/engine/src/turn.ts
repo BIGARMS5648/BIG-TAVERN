@@ -21,6 +21,7 @@ export function addToHand(s: GameState, p: PlayerId, cardId: string, events: Gam
 
 /** Draw one card for p: burns when the hand is full, fatigue when the deck is empty. */
 export function drawCard(s: GameState, p: PlayerId, events: GameEvent[], db: CardDb): void {
+  if (s.phase === 'over') return;
   const pl = s.players[p];
   const card = pl.deck.shift();
   if (!card) {

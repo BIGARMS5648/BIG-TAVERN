@@ -60,4 +60,28 @@ describe('combat', () => {
     const u = applyAction(t, { t: 'attack', p: 0, attacker: idOf(t, 0, 'board', 0), target: popper }, FIX_DB);
     expect(u.state.players[1].board.map((m) => m.cardId)).toEqual(['t-vanilla-3-3', 't-vanilla-1-1', 't-vanilla-1-1']);
   });
+  it('draw 2 on an empty deck at 1 hp ends the game after one fatigue', () => {
+    const s = scenario(FIX_DB).hero(0, { hp: 1 }).coins(0, 1, 1).hand(0, ['t-drawer']).build();
+    const r = applyAction(s, { t: 'play', p: 0, card: idOf(s, 0, 'hand', 0) }, FIX_DB);
+    expect(r.events.filter((e) => e.e === 'fatigue')).toHaveLength(1);
+    expect(r.events.filter((e) => e.e === 'gameOver')).toHaveLength(1);
+    expect(r.state.phase).toBe('over'); expect(r.state.winner).toBe(1);
+  });
+  it('lethal damage ends the ability: a later heal never happens', () => {
+    const s = scenario(FIX_DB).coins(0, 0, 0).hand(0, ['t-suicide']).build();
+    const r = applyAction(s, { t: 'play', p: 0, card: idOf(s, 0, 'hand', 0) }, FIX_DB);
+    expect(r.state.phase).toBe('over'); expect(r.state.winner).toBe(1);
+    expect(r.state.players[0].hp).toBeLessThanOrEqual(0);
+    expect(r.events.some((e) => e.e === 'heal')).toBe(false);
+  });
+  it('minions dying in the same action as a hero are recorded, but their death abilities do not fire', () => {
+    const s = scenario(FIX_DB).coins(0, 0, 0).hand(0, ['t-purge']).board(1, ['t-popper']).build();
+    const r = applyAction(s, { t: 'play', p: 0, card: idOf(s, 0, 'hand', 0) }, FIX_DB);
+    expect(r.state.phase).toBe('over'); expect(r.state.winner).toBe(0);
+    expect(r.state.players[1].board).toHaveLength(0);
+    expect(r.state.players[1].graveyard).toEqual(['t-popper']);
+    expect(r.events.filter((e) => e.e === 'death')).toHaveLength(1);
+    expect(r.events.some((e) => e.e === 'summon')).toBe(false);
+    expect(r.events.filter((e) => e.e === 'gameOver')).toHaveLength(1);
+  });
 });

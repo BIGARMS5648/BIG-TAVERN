@@ -21,13 +21,13 @@ export function checkHeroDeaths(s: GameState, events: GameEvent[]): void {
 /** Put a new card in p's hand; it is burned when the hand already holds 10. */
 export function addToHand(s: GameState, p: PlayerId, cardId: string, events: GameEvent[]): void {
   const pl = s.players[p];
-  const id = s.nextId++;
   if (pl.hand.length >= MAX_HAND) {
     events.push({ e: 'burn', p, cardId });
     return;
   }
+  const id = s.nextId++;
   pl.hand.push({ id, cardId });
-  events.push({ e: 'draw', p, card: id });
+  events.push({ e: 'gain', p, card: id });
 }
 
 /** Draw one card for p: burns when the hand is full, fatigue when the deck is empty. */

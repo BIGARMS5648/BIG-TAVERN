@@ -71,7 +71,7 @@ export type Action =
   | { t: 'endTurn'; p: PlayerId }
   | { t: 'concede'; p: PlayerId };
 export type GameEvent =
-  | { e: 'draw'; p: PlayerId; card: EntityId } | { e: 'burn'; p: PlayerId; cardId: string } | { e: 'fatigue'; p: PlayerId; n: number }
+  | { e: 'draw'; p: PlayerId; card: EntityId } | { e: 'gain'; p: PlayerId; card: EntityId } | { e: 'burn'; p: PlayerId; cardId: string } | { e: 'fatigue'; p: PlayerId; n: number }
   | { e: 'turnStart'; p: PlayerId; turn: number } | { e: 'turnEnd'; p: PlayerId }
   | { e: 'coins'; p: PlayerId; coins: number; maxCoins: number; debt: number }
   | { e: 'play'; p: PlayerId; card: EntityId; cardId: string }

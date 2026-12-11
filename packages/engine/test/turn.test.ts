@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, IllegalAction } from '../src/index';
+import { addToHand } from '../src/turn';
+import type { GameEvent } from '../src/types';
 import { scenario } from '../src/testing/scenario';
 import { FIX_DB } from './fixtures';
 
@@ -44,5 +46,22 @@ describe('turn cycle', () => {
     expect(mid.players[0].board[0]?.tempAtk).toBe(0); expect(mid.players[0].board[0]?.attacksMade).toBe(1);
     const back = applyAction(mid, { t: 'endTurn', p: 1 }, FIX_DB).state;
     expect(back.players[0].board[0]?.attacksMade).toBe(0);
+  });
+  it('addToHand adds a new entity with the next id and emits gain', () => {
+    const s = scenario(FIX_DB, { active: 0 }).hand(0, ['t-vanilla-1-1']).build();
+    const before = s.nextId; const events: GameEvent[] = [];
+    addToHand(s, 0, 't-vanilla-3-3', events);
+    expect(s.players[0].hand).toHaveLength(2);
+    expect(s.players[0].hand[1]).toEqual({ id: before, cardId: 't-vanilla-3-3' });
+    expect(s.nextId).toBe(before + 1);
+    expect(events).toEqual([{ e: 'gain', p: 0, card: before }]);
+  });
+  it('addToHand burns at a full hand without consuming an id', () => {
+    const s = scenario(FIX_DB, { active: 0 }).hand(0, Array(10).fill('t-vanilla-1-1')).build();
+    const before = s.nextId; const events: GameEvent[] = [];
+    addToHand(s, 0, 't-vanilla-3-3', events);
+    expect(s.players[0].hand).toHaveLength(10); expect(s.nextId).toBe(before);
+    expect(events).toContainEqual({ e: 'burn', p: 0, cardId: 't-vanilla-3-3' });
+    expect(events.some((e) => e.e === 'gain')).toBe(false);
   });
 });

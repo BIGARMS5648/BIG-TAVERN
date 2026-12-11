@@ -23,11 +23,11 @@ importers:
 
   packages/ai: {}
 
-  packages/balance: {}
-
   packages/content: {}
 
   packages/sim: {}
+
+  tools/balance: {}
 
 packages:
 

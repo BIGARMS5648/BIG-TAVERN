@@ -49,6 +49,12 @@ export const FIX_CARDS: CardDef[] = [
   { id: 't-burn', name: 't-burn', faction: 'neutral', type: 'trap', rarity: 'common', cost: 1, trap: 'enemyAttacks', abilities: [{ on: 'cast', do: [{ k: 'damage', n: 30, to: 'enemyHero' }] }] },
   { ...minion('t-tock', 1, 0, 3), abilities: [{ on: 'turnEnd', do: [{ k: 'damage', n: 1, to: 'enemyHero' }] }] },
   { id: 't-sweep', name: 't-sweep', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 5, to: 'allEnemyMinions' }] }] },
+  { ...minion('t-frame', 2, 2, 2), tribe: 'machine', abilities: [{ on: 'complete', do: [{ k: 'damage', n: 3, to: 'allEnemies' }] }] },
+  { id: 't-gear', name: 't-gear', faction: 'neutral', type: 'equipment', rarity: 'common', cost: 1, equip: { atk: 1, hp: 1, part: true } },
+  { ...minion('t-spring', 3, 4, 4), tribe: 'machine', windup: 2, abilities: [{ on: 'wake', do: [{ k: 'damage', n: 2, to: 'enemyHero' }] }] },
+  { id: 't-key', name: 't-key', faction: 'neutral', type: 'spell', rarity: 'common', cost: 1, abilities: [{ on: 'cast', target: 'chooseFriendlyMachine', do: [{ k: 'windDown', n: 2 }] }] },
+  { ...minion('t-boiler', 2, 3, 3), tribe: 'machine', overheat: 2, abilities: [{ on: 'explode', do: [{ k: 'damage', n: 2, to: 'allEnemies' }] }] },
+  { ...minion('t-cog', 1, 1, 1), tribe: 'machine' },
 ];
 
 export const FIX_HEROES: HeroDef[] = [

@@ -1,5 +1,6 @@
 import { IllegalAction } from './apply';
 import { checkGameOver, resolveDeaths } from './deaths';
+import { tickWindup } from './mechanics/machine';
 import { fireAll } from './triggers';
 import { dealDamage } from './damage';
 import { heroEntity } from './targets';
@@ -40,6 +41,9 @@ export function drawCard(s: GameState, p: PlayerId, events: GameEvent[], db: Car
   events.push({ e: 'draw', p, card: card.id });
 }
 
+/** Phase check the compiler cannot narrow away across calls that may end the game. */
+const isOver = (s: GameState): boolean => s.phase === 'over';
+
 /** Start the turn of s.active: coins, attack reset, draw. */
 export function startTurn(s: GameState, events: GameEvent[], db: CardDb): void {
   const p = s.active;
@@ -50,10 +54,12 @@ export function startTurn(s: GameState, events: GameEvent[], db: CardDb): void {
   pl.debt = 0;
   events.push({ e: 'coins', p, coins: pl.coins, maxCoins: pl.maxCoins, debt: pl.debt });
   for (const m of pl.board) m.attacksMade = 0;
-  // Task 7: windup ticks
+  tickWindup(s, p, events, db);
+  resolveDeaths(s, events, db);
+  if (isOver(s)) return;
   fireAll(s, p, 'turnStart', events, db);
   resolveDeaths(s, events, db);
-  if (s.phase === 'over') return;
+  if (isOver(s)) return;
   drawCard(s, p, events, db);
 }
 

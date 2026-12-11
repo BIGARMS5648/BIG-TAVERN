@@ -1,6 +1,7 @@
 import { dealDamage, heal } from './damage';
 import { evalAmount, findMinion, resolveTargets } from './targets';
 import type { EffectCtx } from './targets';
+import { addHeat, windDown } from './mechanics/machine';
 import { addToHand, drawCard } from './turn';
 import type { Ability, CardDb, Effect, EntityId, GameEvent, GameState, PlayerId, TargetSpec } from './types';
 
@@ -89,8 +90,8 @@ function runEffect(s: GameState, fx: Effect, ability: Ability, ctx: EffectCtx, e
     case 'addToHand':
       for (let i = 0; i < (fx.n ?? 1); i++) addToHand(s, ctx.owner, fx.card, events);
       break;
-    case 'windDown': break; // Task 7
-    case 'addHeat': break; // Task 7
+    case 'windDown': for (const t of targets(fx.to)) windDown(s, t, fx.n, events, db); break;
+    case 'addHeat': for (const t of targets(fx.to)) addHeat(s, t, fx.n, events, db); break;
     case 'cancelAttack': ctx.cancelled = true; break;
   }
 }

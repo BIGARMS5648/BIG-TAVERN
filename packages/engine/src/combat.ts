@@ -2,6 +2,7 @@ import { IllegalAction } from './apply';
 import { attackOf, dealDamage, hasKeyword } from './damage';
 import { heroEntity, heroOwner, findMinion } from './targets';
 import type { EffectCtx } from './targets';
+import { addHeat } from './mechanics/machine';
 import { resolveDeaths } from './deaths';
 import { springTraps } from './traps';
 import type { CardDb, EntityId, GameEvent, GameState, PlayerId } from './types';
@@ -46,5 +47,5 @@ export function attack(s: GameState, p: PlayerId, attackerId: EntityId, targetId
   dealDamage(s, targetId, fromAttacker, attackerId, events, db);
   if (target) dealDamage(s, attackerId, fromTarget, targetId, events, db);
   attacker.attacksMade += 1;
-  // Task 7: heat
+  if (attacker.hp > 0) addHeat(s, attackerId, 1, events, db);
 }

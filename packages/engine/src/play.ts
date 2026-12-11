@@ -1,9 +1,10 @@
 import { IllegalAction } from './apply';
 import { summon, MAX_BOARD } from './effects';
+import { attachPart, heatOthersOnPlay, MAX_PARTS } from './mechanics/machine';
 import { resolveDeaths } from './deaths';
 import { resolveAbility } from './triggers';
 import { setTrap, springTraps } from './traps';
-import { heroEntity, isChooseSpec, isValidChoice, validChoices } from './targets';
+import { findMinion, heroEntity, isChooseSpec, isValidChoice, validChoices } from './targets';
 import type { EffectCtx } from './targets';
 import type { Ability, CardDb, EntityId, GameEvent, GameState, PlayerId, TargetSpec, Trigger } from './types';
 
@@ -67,7 +68,7 @@ export function playCard(
     for (const ab of abilities) {
       if (ab.on === 'play') resolveAbility(s, ab, { owner: p, source: id, host: id, chosen }, events, db);
     }
-    // Task 7: heat
+    if (def.tribe === 'machine') heatOthersOnPlay(s, p, id, events, db);
     resolveDeaths(s, events, db);
     const foe = (1 - p) as PlayerId;
     springTraps(s, foe, 'enemyPlaysMinion', { owner: foe, source: null, triggerSource: id }, events, db);
@@ -92,7 +93,18 @@ export function playCard(
     setTrap(s, p, cardEntity, events, db);
     return;
   }
-  throw new IllegalAction(`cannot play a ${def.type} yet`); // parts: Task 7
+  if (def.type === 'equipment' && def.equip?.part) {
+    const hosts = validChoices(s, 'chooseFriendlyMachine', { owner: p, source: null }, db)
+      .filter((id) => (findMinion(s, id)?.parts.length ?? 0) < MAX_PARTS);
+    if (target === undefined || !hosts.includes(target)) throw new IllegalAction('a part needs a machine with a free slot');
+    pay(s, p, def.cost);
+    pl.hand.splice(idx, 1);
+    events.push({ e: 'play', p, card: ref.id, cardId: ref.cardId });
+    attachPart(s, target, ref.cardId, events, db);
+    resolveDeaths(s, events, db);
+    return;
+  }
+  throw new IllegalAction(`cannot play a ${def.type}`);
 }
 
 export function useHeroAbility(s: GameState, p: PlayerId, target: EntityId | undefined, events: GameEvent[], db: CardDb): void {

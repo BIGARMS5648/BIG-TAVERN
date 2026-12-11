@@ -23,7 +23,11 @@ importers:
 
   packages/ai: {}
 
-  packages/content: {}
+  packages/content:
+    dependencies:
+      '@big-tavern/sim':
+        specifier: workspace:*
+        version: link:../sim
 
   packages/sim: {}
 

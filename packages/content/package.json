@@ -6,5 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/test-roster.ts"
+  },
+  "dependencies": {
+    "@big-tavern/sim": "workspace:*"
   }
 }

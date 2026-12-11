@@ -1,6 +1,6 @@
 import { shuffle } from './rng';
 import { WELCOME_DRINK } from './db';
-import { startTurn } from './turn';
+import { borrow, endTurn, startTurn } from './turn';
 import type { Action, ActionResult, CardDb, EntityId, GameEvent, GameState, PlayerId } from './types';
 
 export class IllegalAction extends Error {
@@ -25,10 +25,23 @@ export function applyAction(state: GameState, action: Action, db: CardDb): Actio
       s.winner = (1 - action.p) as PlayerId;
       events.push({ e: 'gameOver', winner: s.winner });
       break;
+    case 'endTurn':
+      requireOwnTurn(s, action.p);
+      endTurn(s, events, db);
+      break;
+    case 'borrow':
+      requireOwnTurn(s, action.p);
+      borrow(s, events);
+      break;
     default:
       throw new IllegalAction(`unsupported action: ${action.t}`);
   }
   return { state: s, events };
+}
+
+function requireOwnTurn(s: GameState, p: PlayerId): void {
+  if (s.phase !== 'main') throw new IllegalAction('not in main phase');
+  if (s.active !== p) throw new IllegalAction('not your turn');
 }
 
 function mulligan(s: GameState, p: PlayerId, replace: EntityId[], db: CardDb, events: GameEvent[]): void {
@@ -51,5 +64,6 @@ function mulligan(s: GameState, p: PlayerId, replace: EntityId[], db: CardDb, ev
   s.players[second].hand.push({ id: s.nextId++, cardId: WELCOME_DRINK });
   s.phase = 'main';
   s.turn = 1;
-  startTurn(s, s.first, db, events);
+  s.active = s.first;
+  startTurn(s, events, db);
 }

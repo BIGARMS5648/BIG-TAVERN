@@ -78,11 +78,18 @@ export function playTargets(s: GameState, p: PlayerId, ref: CardRef, db: CardDb)
   return [];
 }
 
+/** Why p cannot use the hero ability now (once per turn, then cost), or null. */
+function heroAbilityBlocker(s: GameState, p: PlayerId, db: CardDb): string | null {
+  const pl = s.players[p];
+  if (pl.abilityUsedOnTurn === s.turn) return 'hero ability already used';
+  if (db.hero(pl.heroId).abilityCost > pl.coins) return 'not enough coins';
+  return null;
+}
+
 /** Every `target` value with which p may use the hero ability right now; empty when it cannot be used. */
 export function heroAbilityTargets(s: GameState, p: PlayerId, db: CardDb): (EntityId | undefined)[] {
-  const pl = s.players[p];
-  const hero = db.hero(pl.heroId);
-  if (pl.abilityUsedOnTurn === s.turn || hero.abilityCost > pl.coins) return [];
+  const hero = db.hero(s.players[p].heroId);
+  if (heroAbilityBlocker(s, p, db)) return [];
   const choice = choiceFor(s, [hero.ability], hero.ability.on, p, db);
   return !choice ? [undefined] : choice.options;
 }
@@ -156,8 +163,8 @@ export function playCard(
 export function useHeroAbility(s: GameState, p: PlayerId, target: EntityId | undefined, events: GameEvent[], db: CardDb): void {
   const pl = s.players[p];
   const hero = db.hero(pl.heroId);
-  if (pl.abilityUsedOnTurn === s.turn) throw new IllegalAction('hero ability already used');
-  if (hero.abilityCost > pl.coins) throw new IllegalAction('not enough coins');
+  const blocked = heroAbilityBlocker(s, p, db);
+  if (blocked) throw new IllegalAction(blocked);
   const chosen = checkTarget(s, [hero.ability], hero.ability.on, p, target, true, db);
   pay(s, p, hero.abilityCost);
   pl.abilityUsedOnTurn = s.turn;

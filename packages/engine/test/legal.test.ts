@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction } from '../src/apply';
+import { applyAction, IllegalAction } from '../src/apply';
 import { legalActions } from '../src/legal';
 import { scenario, idOf } from '../src/testing/scenario';
 import { createGame } from '../src/create';
@@ -16,6 +16,11 @@ describe('legalActions', () => {
     for (const a of acts) expect(() => applyAction(s, a, FIX_DB)).not.toThrow();
     expect(acts.filter(a => a.t === 'attack').map(a => (a as { target: number }).target)).toEqual([idOf(s, 1, 'board', 0)]);
     expect(acts.some(a => a.t === 'borrow')).toBe(true); expect(acts.some(a => a.t === 'concede')).toBe(false);
+    const attacker = idOf(s, 0, 'board', 0);
+    for (const target of [idOf(s, 1, 'board', 1), 2]) {
+      expect(acts.some((a) => a.t === 'attack' && a.target === target)).toBe(false);
+      expect(() => applyAction(s, { t: 'attack', p: 0, attacker, target }, FIX_DB)).toThrow(IllegalAction);
+    }
   });
   it('mulligan phase lists one empty mulligan per pending player; over lists nothing', () => {
     const g = createGame({ seed: 3, decks: [Array(30).fill('t-vanilla-1-1'), Array(30).fill('t-vanilla-1-1')], heroes: ['t-hero', 't-hero'] }, FIX_DB);
@@ -74,5 +79,14 @@ describe('legalActions', () => {
   it('lists actions only for the active player', () => {
     const s: GameState = scenario(FIX_DB, { active: 1 }).coins(1, 1, 1).build();
     expect(legalActions(s, FIX_DB).every((a) => a.p === 1)).toBe(true);
+  });
+  it('a used or unaffordable hero ability is neither listed nor accepted', () => {
+    const poor = scenario(FIX_DB).coins(0, 1, 1).build();
+    expect(legalActions(poor, FIX_DB).some((a) => a.t === 'heroAbility')).toBe(false);
+    expect(() => applyAction(poor, { t: 'heroAbility', p: 0 }, FIX_DB)).toThrow(/not enough coins/);
+    const rich = scenario(FIX_DB).coins(0, 5, 5).build();
+    const used = applyAction(rich, { t: 'heroAbility', p: 0 }, FIX_DB).state;
+    expect(legalActions(used, FIX_DB).some((a) => a.t === 'heroAbility')).toBe(false);
+    expect(() => applyAction(used, { t: 'heroAbility', p: 0 }, FIX_DB)).toThrow(/already used/);
   });
 });

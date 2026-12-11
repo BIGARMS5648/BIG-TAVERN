@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/page/node_modules/@fontsource/ibm-plex-sans-kr/400.css">
+<link rel="stylesheet" href="/page/node_modules/@fontsource/ibm-plex-sans-kr/500.css">
+<link rel="stylesheet" href="/page/node_modules/@fontsource/ibm-plex-sans-kr/600.css">
+<link rel="stylesheet" href="/page/node_modules/@fontsource/ibm-plex-sans-kr/700.css">
+<link rel="stylesheet" href="/page/node_modules/@fontsource/cinzel/700.css">
+<link rel="stylesheet" href="/page/node_modules/@fontsource/cinzel/900.css">
+<link rel="stylesheet" href="/page/hud3.css">
+<style>
+.bar{width:52px}.bar .stars{height:11px;font-size:10px;line-height:11px}.bar .hp{height:6px;box-shadow:0 0 0 1px #000,0 1px 4px rgba(0,0,0,.7)}.bar .hp::after{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.5) 9px 10px),linear-gradient(rgba(255,255,255,.28),transparent 45%)}.bar .mp{height:3px;margin-top:1px;box-shadow:0 0 0 1px #000}
+.purse{position:absolute;left:-206px;bottom:170px;margin:0;gap:12px;padding:0 16px}
+</style>
+<script type="importmap">{"imports":{"three":"/page/node_modules/three/build/three.module.js","three/addons/":"/page/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<div id="bars"></div>
+
+<header id="stage"></header>
+<aside id="traits"></aside>
+<aside id="players"></aside>
+<aside id="items"></aside>
+<footer id="shop"></footer>
+
+<script type="module" src="/page/hud4.js"></script>
+<script type="module" src="/page/scene4.js"></script>
+</body></html>

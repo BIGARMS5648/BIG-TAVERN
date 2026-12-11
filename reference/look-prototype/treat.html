@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#12141a;overflow:hidden}canvas{display:block}
+.l{position:fixed;top:14px;font:600 20px/1 sans-serif;color:#f1ead9}</style>
+<script type="importmap">{"imports":{"three":"/page/node_modules/three/build/three.module.js","three/addons/":"/page/node_modules/three/examples/jsm/"}}</script>
+</head><body><canvas id="gl"></canvas>
+<div class="l" style="left:22%">as authored</div><div class="l" style="left:68%">shared treatment</div>
+<script type="module">
+import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { loadUnit } from '/page/unit.js';
+const q = new URLSearchParams(location.search);
+const files = (q.get('m') || '/dl/test/Soldier.glb,/dl/test/RobotExpressive.glb').split(',');
+const t = +(q.get('t') || 0.4);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true });
+r.setSize(innerWidth, innerHeight); r.setPixelRatio(devicePixelRatio);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a1d25);
+const env = await new HDRLoader().loadAsync('/page/tex/env/drachenfels_cellar_1k.hdr');
+env.mapping = THREE.EquirectangularReflectionMapping; scene.environment = env; scene.environmentIntensity = 0.55;
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
+cam.position.set(0, 2.4, 7.2); cam.lookAt(0, 0.8, 0);
+const key = new THREE.DirectionalLight(0xffe4c4, 2.6); key.position.set(-3, 6, 4); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); scene.add(key);
+scene.add(new THREE.HemisphereLight(0x8aa0c8, 0x2a2018, 0.9));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x3a3d46, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const info = [];
+const n = files.length; const step = 1.7;
+for (let i = 0; i < n; i++) {
+  for (const [side, treat] of [[-1, false], [1, true]]) {
+    const u = await loadUnit(files[i], { height: 1.6, treat, ink: treat });
+    u.position.set(side * 2.6 + (i - (n - 1) / 2) * step, 0, 0);
+    u.rotation.y += +(q.get('yaw') || 0.45);
+    if (u.userData.mixer) u.userData.mixer.setTime(t);
+    scene.add(u);
+    if (treat) info.push({ file: files[i], tris: u.userData.tris, clips: u.userData.clips });
+  }
+}
+r.render(scene, cam);
+window.__info = info; window.__done = true;
+</script></body></html>

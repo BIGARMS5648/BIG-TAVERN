@@ -4,7 +4,7 @@
 import { distance } from '../../core/hex';
 import { BP, clamp, idiv, mulBp } from '../../core/math';
 import { BATTLE_TICKS, MANA_PER_ATTACK, OVERTIME_TICKS } from '../../rules';
-import { addBuff, applyHealReduction } from '../status';
+import { addBuff, applyHealReduction, isDisabled } from '../status';
 import type { AttackInfo, BattleCtx, BattleUnit, BuffStat, Side, TraitHookFactory } from '../types';
 
 /** A buff with this `until` outlasts every battle, overtime included (R19 h). */
@@ -83,14 +83,15 @@ export const jobHooks: Record<string, TraitHookFactory> = {
   /**
    * R19 (e): when a job unit survives a non-counter basic hit from a living attacker within its range,
    * roll counterBp (the only rng draw of any job) and on success hit back at once: isCounter, no attack
-   * event, nextAttackTick untouched, + MANA_PER_ATTACK mana.
+   * event, nextAttackTick untouched, + MANA_PER_ATTACK mana. R20: a stunned or frozen duelist neither
+   * rolls nor counters.
    */
   duelist: (level, side) => ({
     afterBasicHit(ctx, atk) {
       const duelist = atk.target;
       const attacker = atk.attacker;
       if (atk.isCounter || !isJobUnit(ctx, duelist, side, 'duelist') || duelist.hp <= 0 || !attacker.alive) return;
-      if (distance(duelist.hex, attacker.hex) > duelist.stats.range) return;
+      if (isDisabled(duelist, ctx.t) || distance(duelist.hex, attacker.hex) > duelist.stats.range) return;
       if (!ctx.rng.chance(param(ctx, 'duelist', 'counterBp', level))) return;
       ctx.basicHit(duelist, attacker, true);
       ctx.gainMana(duelist, MANA_PER_ATTACK);
@@ -152,13 +153,14 @@ export const jobHooks: Record<string, TraitHookFactory> = {
   /**
    * R19 (f): after a job unit's basic hit, splashBp of the pre-mitigation hit (after crit and modifiers)
    * goes as physical, non-basic damage to each living enemy next to the target, in id order. The splash
-   * is not a basic hit, so it never splashes again.
+   * is not a basic hit, so it never splashes again. R20: a 0 splash is skipped (no damage call, no event).
    */
   artillery: (level, side) => ({
     afterBasicHit(ctx, atk) {
       const a = atk.attacker;
       if (!isJobUnit(ctx, a, side, 'artillery')) return;
       const raw = mulBp(mulBp(atk.raw, BP + atk.bonusBp), param(ctx, 'artillery', 'splashBp', level));
+      if (raw <= 0) return;
       const hit = ctx.units.filter((e) => e.alive && e.side !== a.side && distance(e.hex, atk.target.hex) === 1);
       for (const e of hit) ctx.dealDamage(a, e, raw, 'physical', { isBasic: false, crit: atk.crit });
     },

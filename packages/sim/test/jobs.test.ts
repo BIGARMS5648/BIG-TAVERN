@@ -251,6 +251,33 @@ describe('duelist', () => {
     expect(only(active, 'damage').filter((e) => e.crit).length).toBeGreaterThan(10);
     expect(active).toEqual(run('plain'));
   });
+
+  it('a stunned or frozen duelist never counters and never rolls (R20)', () => {
+    // A side-1 probe disables D (id 0) for the whole battle at battleStart. X (id 2) crits half its hits, so a
+    // roll would shift X's crit rolls; with counterBp 10000 a roll would also counter.
+    const ccDb = jobDb(
+      { ...units, critStriker: [{ ...STRIKER, critBp: 5000 }], stunner: [DUMMY, ['probe']] },
+      { duelist: { counterBp: [10000, 10000, 10000] } },
+      (input) => addProbeTrait(input, 'probe'),
+    );
+    for (const kind of ['stun', 'frozen'] as const) {
+      traitHooks.probe = () => ({
+        battleStart(ctx) {
+          const d = ctx.units[0];
+          if (d !== undefined) ctx.applyStun(d, 900, kind);
+        },
+      });
+      const run = (second: string): BattleEvent[] =>
+        eventsOf(battle(side0(second), side1('critStriker', 'stunner')), ccDb).filter((e) => e.k !== 'spawn');
+      const active = run('duelB');
+      const hitsOnD = only(active, 'damage').filter((e) => e.src === 2 && e.id === 0);
+      expect(hitsOnD.length, kind).toBe(36);
+      expect(hitsOnD.some((e) => e.crit), kind).toBe(true);
+      // Zero counter hits: D never deals damage at all (it is disabled, so it never attacks either).
+      expect(only(active, 'damage').filter((e) => e.src === 0), kind).toEqual([]);
+      expect(active, kind).toEqual(run('plain'));
+    }
+  });
 });
 
 describe('berserker', () => {
@@ -362,7 +389,7 @@ describe('artillery', () => {
   // Side 0: ally (0,4) = (4,4) id 0, artillery (2,3) = (6,3) id 1, second (3,0) id 2.
   // Side 1: target (0,2) = (3,4) id 3; (0,3) = (3,3) id 4 and (1,2) = (2,4) id 5 touch it; (1,3) = (2,3) id 6
   // touches ids 4 and 5 but not the target. The ally (4,4) touches the target too.
-  const run = (first: string, second: string): Ev<'damage'>[] =>
+  const run = (first: string, second: string, src = 1): Ev<'damage'>[] =>
     only(
       eventsOf(
         battle(
@@ -372,7 +399,7 @@ describe('artillery', () => {
         db,
       ),
       'damage',
-    ).filter((e) => e.src === 1);
+    ).filter((e) => e.src === src);
 
   it('level 0: splashes 3000bp of the hit to enemies next to the target only, and never re-splashes', () => {
     // A crit: 100 x 1.4 = 140; splash 42 to ids 4 and 5 (id order), nothing to id 6 or the ally.
@@ -390,6 +417,12 @@ describe('artillery', () => {
       [4, 46],
       [5, 46],
     ]);
+  });
+
+  it('a 0-ad artillery hit splashes nothing: no damage call, no event (R20)', () => {
+    // The 0-ad artillery (id 2) at (7,0) hits id 4 at (3,3) for 0 at t=10. Ids 3, 5 and 6 touch id 4 but get
+    // no 0-amount splash events.
+    expect(run('artA', 'artB', 2).map((e) => [e.t, e.id, e.amount])).toEqual([[10, 4, 0]]);
   });
 
   it('one artillery: the job is inactive', () => {

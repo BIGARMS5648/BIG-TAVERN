@@ -12,6 +12,14 @@ export const FIX_CARDS: CardDef[] = [
     id: 'tok-welcome', name: 'welcome', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, token: true,
     abilities: [{ on: 'cast', do: [{ k: 'tip', n: 1 }] }],
   },
+  { id: 't-bolt', name: 'bolt', faction: 'neutral', type: 'spell', rarity: 'common', cost: 1, abilities: [{ on: 'cast', target: 'chooseAny', do: [{ k: 'damage', n: 2 }] }] },
+  { id: 't-snipe', name: 'snipe', faction: 'neutral', type: 'spell', rarity: 'common', cost: 1, abilities: [{ on: 'cast', target: 'chooseEnemyMinion', do: [{ k: 'damage', n: 3 }] }] },
+  { ...minion('t-healer', 2, 1, 1), abilities: [{ on: 'play', do: [{ k: 'heal', n: 3, to: 'friendlyHero' }] }] },
+  { ...minion('t-summoner', 2, 1, 1), abilities: [{ on: 'play', do: [{ k: 'summon', card: 't-vanilla-1-1', n: 2 }] }] },
+  { id: 't-drawer', name: 'drawer', faction: 'neutral', type: 'spell', rarity: 'common', cost: 1, abilities: [{ on: 'cast', do: [{ k: 'draw', n: 2 }] }] },
+  { ...minion('t-buffer', 1, 1, 1), abilities: [{ on: 'play', target: 'chooseFriendlyMinion', do: [{ k: 'buff', atk: 2, hp: 2 }] }] },
+  { id: 't-gift', name: 'gift', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'addToHand', card: 't-vanilla-1-1', n: 3 }] }] },
+  { ...minion('t-sneak', 1, 1, 1), keywords: ['stealth'] },
 ];
 
 export const FIX_HEROES: HeroDef[] = [

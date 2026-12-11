@@ -7,7 +7,7 @@ import type { Star } from '../battle/types';
 import type { ContentDb } from '../content/types';
 import type { Rng } from '../core/rng';
 import { POOL_COPIES } from '../rules';
-import type { MatchState } from './types';
+import type { MatchState, PlayerState, UnitInstance } from './types';
 
 /** Base copies held by a unit of this star: 1, 3 or 9. */
 export function starCopies(star: Star): number {
@@ -64,6 +64,28 @@ export function returnCopies(s: MatchState, unitId: string, copies: number): voi
   s.pool[unitId] = (s.pool[unitId] ?? 0) + copies;
 }
 
+/** Every unit the player owns: the board in row-major order, then the bench by slot. */
+export function ownedUnits(p: PlayerState): UnitInstance[] {
+  const units: UnitInstance[] = [];
+  for (const row of p.board) for (const u of row) if (u !== null) units.push(u);
+  for (const u of p.bench) if (u !== null) units.push(u);
+  return units;
+}
+
+/**
+ * Returns everything the player holds out of the pool (owned units, shop offers, the opening offer)
+ * and clears it: board, bench and shop slots become null, the opening null. Items on the units go with them.
+ */
+export function releaseToPool(s: MatchState, p: PlayerState): void {
+  for (const u of ownedUnits(p)) returnCopies(s, u.unitId, starCopies(u.star));
+  for (const id of p.shop) if (id !== null) returnCopies(s, id, 1);
+  for (const id of p.opening ?? []) returnCopies(s, id, 1);
+  for (const row of p.board) row.fill(null);
+  p.bench.fill(null);
+  p.shop.fill(null);
+  p.opening = null;
+}
+
 /**
  * True when, for every guest, pool + shop offers + opening offers + owned copies (1-star 1,
  * 2-star 3, 3-star 9) = POOL_COPIES of its cost, with no negative or unknown pool entry.
@@ -80,7 +102,7 @@ export function poolInvariant(s: MatchState, db: ContentDb): boolean {
   for (const p of s.players) {
     for (const id of p.shop) if (id !== null) add(id, 1);
     for (const id of p.opening ?? []) add(id, 1);
-    for (const u of [...p.board.flat(), ...p.bench]) if (u !== null) add(u.unitId, starCopies(u.star));
+    for (const u of ownedUnits(p)) add(u.unitId, starCopies(u.star));
   }
   let guests = 0;
   for (const [i, ids] of db.guestsByCost.entries()) {

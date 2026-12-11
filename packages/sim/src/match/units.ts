@@ -2,7 +2,7 @@
 import type { ContentDb } from '../content/types';
 import { BENCH_SLOTS, BOARD_COLS, BOARD_ROWS } from '../rules';
 import { addItem } from './items';
-import { starCopies } from './pool';
+import { ownedUnits, starCopies } from './pool';
 import type { Loc, MatchState, PlayerState, UnitInstance } from './types';
 
 function inRange(n: unknown, size: number): boolean {
@@ -46,8 +46,34 @@ export function countBoard(p: PlayerState): number {
 /** Base copies of a guest owned on board and bench (1-star 1, 2-star 3, 3-star 9). */
 export function copiesOwned(p: PlayerState, unitId: string): number {
   let n = 0;
-  for (const u of [...p.board.flat(), ...p.bench]) if (u !== null && u.unitId === unitId) n += starCopies(u.star);
+  for (const u of ownedUnits(p)) if (u.unitId === unitId) n += starCopies(u.star);
   return n;
+}
+
+/** Auto-fill column order within a row: the centre first, then outward. */
+const FILL_COLS: readonly number[] = [3, 2, 4, 1, 5, 0, 6];
+
+/**
+ * Before a battle: while the board holds fewer units than the level and the bench has units, the first
+ * bench unit (lowest slot) takes the first empty board hex, rows front to back (row 0 first), columns in
+ * FILL_COLS order.
+ */
+export function autoFill(p: PlayerState): void {
+  while (countBoard(p) < p.level) {
+    const slot = p.bench.findIndex((u) => u !== null);
+    if (slot < 0) return;
+    const hex = firstEmptyFillHex(p);
+    if (hex === null) return;
+    setAt(p, hex, p.bench[slot] ?? null);
+    p.bench[slot] = null;
+  }
+}
+
+function firstEmptyFillHex(p: PlayerState): Loc | null {
+  for (let row = 0; row < BOARD_ROWS; row++) {
+    for (const col of FILL_COLS) if (p.board[row]?.[col] === null) return { zone: 'board', row, col };
+  }
+  return null;
 }
 
 /** The first empty bench slot, or -1 when the bench is full. */

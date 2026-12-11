@@ -1,6 +1,7 @@
 // Player intents during the opening and prep.
 import type { ContentDb } from '../content/types';
-import { MAX_LEVEL, REFRESH_COST, SHOP_SLOTS, XP_COST, XP_PER_BUY, XP_TO_NEXT, sellValue } from '../rules';
+import { MAX_LEVEL, REFRESH_COST, SHOP_SLOTS, XP_COST, XP_PER_BUY, sellValue } from '../rules';
+import { addXp } from './economy';
 import { guestCost, returnCopies, starCopies } from './pool';
 import { equip } from './items';
 import { rollShop } from './shop';
@@ -13,19 +14,6 @@ function ok(): IntentResult {
 
 function fail(error: IntentError): IntentResult {
   return { ok: false, error };
-}
-
-/** Adds xp and levels up while it covers XP_TO_NEXT, carrying the rest over; xp is 0 at MAX_LEVEL. */
-export function addXp(p: PlayerState, amount: number): void {
-  p.xp += amount;
-  while (p.level < MAX_LEVEL) {
-    const need = XP_TO_NEXT[p.level - 1];
-    if (need === undefined) throw new Error(`no XP_TO_NEXT for level ${p.level}`);
-    if (p.xp < need) return;
-    p.xp -= need;
-    p.level += 1;
-  }
-  p.xp = 0;
 }
 
 function buy(s: MatchState, p: PlayerState, slot: number, db: ContentDb): IntentResult {

@@ -112,6 +112,12 @@ export const STAGE_ROUNDS = 7;
 export const CREEP_ROUND = 7;
 export const SAFETY_CAP_STAGE = 10;
 
+// PvP pairing
+/** Shuffles tried per round to find a pairing that repeats no recent meeting. */
+export const PAIRING_ATTEMPTS = 50;
+/** Opponents (rounds) a player remembers for pairing. */
+export const RECENT_OPPONENTS_WINDOW = 2;
+
 // Creep loot (per player, independent of the result)
 export const CREEP_LOOT_OVERFLOW_GOLD = 2;
 export const CREEP_LOOT_STAGE1: readonly { components: number; gold: number }[] = [

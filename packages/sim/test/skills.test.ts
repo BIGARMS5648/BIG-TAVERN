@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EngineCtx } from '../src/battle/combat';
 import { simulateBattleDebug } from '../src/battle/sim';
 import { castSkill } from '../src/battle/skills';
@@ -16,12 +16,14 @@ import {
   at,
   battle,
   clearHookRegistries,
+  registerNoopProbes,
   dbWith,
   eventsOf,
   expectUniqueOccupancy,
   placed,
 } from './fixtures';
 
+beforeEach(() => registerNoopProbes('probe'));
 afterEach(clearHookRegistries);
 
 type Stats = Partial<UnitDef['stats']>;

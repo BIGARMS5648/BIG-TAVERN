@@ -303,7 +303,7 @@ describe('everyThirdDouble (repeater-crossbow)', () => {
   it('a holder that is disabled when the queued extra hit drains does not strike it (R26)', () => {
     // A side-1 probe stuns the holder when its 3rd hit lands (its hook runs before the item hook); the extra hit
     // is queued after that, and is skipped at drain because the holder is stunned. The control has no stun.
-    const run = (stun: boolean): (string | number)[][] => {
+    const run = (stun: boolean): number[][] => {
       let hits = 0;
       traitHooks.probe = () => ({
         afterBasicHit(ctx, atk) {
@@ -313,8 +313,8 @@ describe('everyThirdDouble (repeater-crossbow)', () => {
         },
       });
       return damage(eventsOf(duel('striker', ['repeater-crossbow'], 'prober'), db), 60)
-        .filter(([, src]) => src === 0)
-        .map(([t, , , amount]) => [t, amount]);
+        .filter((e) => e[1] === 0)
+        .map((e) => [e[0] as number, e[3] as number]);
     };
     expect(run(false)).toEqual([[2, 100], [27, 100], [52, 100], [52, 100]]);
     expect(run(true)).toEqual([[2, 100], [27, 100], [52, 100]]);

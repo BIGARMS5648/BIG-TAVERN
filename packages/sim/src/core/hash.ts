@@ -7,7 +7,8 @@ export class Fnv32 {
   }
 
   add(n: number): void {
-    // Integers only: fold into 32 bits, plus the high part for large values.
+    if (!Number.isInteger(n)) throw new Error(`hash: ${String(n)} is not an integer`);
+    // Fold into 32 bits, plus the high part for large values.
     const lo = n >>> 0;
     const hi = Math.floor(n / 4294967296) >>> 0;
     for (const w of [lo, hi]) {

@@ -140,23 +140,23 @@ export function buildHooks(
     for (const trait of Object.keys(levels).sort()) {
       const def = db.traits[trait];
       const level = levels[trait];
+      if (def?.implemented !== true || level === undefined) continue; // not implemented (yet): the trait is inert
       const factory = Object.hasOwn(traitHooks, trait) ? traitHooks[trait] : undefined;
-      if (def?.implemented === true && level !== undefined && factory !== undefined) {
-        const h = factory(level, side);
-        out.all.push(h);
-        out.bySide[side].push(h);
-      }
+      if (factory === undefined) throw new Error(`battle: trait "${trait}" is implemented in the content but has no hook`);
+      const h = factory(level, side);
+      out.all.push(h);
+      out.bySide[side].push(h);
     }
   }
   for (const u of units) {
     for (const itemId of items[u.id] ?? []) {
       const effect = db.items[itemId]?.effect ?? null;
-      const factory = effect !== null && Object.hasOwn(itemHooks, effect) ? itemHooks[effect] : undefined;
-      if (factory !== undefined) {
-        const h = factory(u);
-        out.all.push(h);
-        out.bySide[u.side].push(h);
-      }
+      if (effect === null) continue;
+      const factory = Object.hasOwn(itemHooks, effect) ? itemHooks[effect] : undefined;
+      if (factory === undefined) throw new Error(`battle: item "${itemId}" has effect "${effect}" but no hook`);
+      const h = factory(u);
+      out.all.push(h);
+      out.bySide[u.side].push(h);
     }
   }
   return out;

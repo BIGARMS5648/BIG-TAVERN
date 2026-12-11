@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_INCOME, SHOP_ODDS_BP, STAGE_DAMAGE, sellValue, streakBonus } from '../src/rules';
 import { createRng, deriveSeed, rngFrom } from '../src/core/rng';
-import { hashJson } from '../src/core/hash';
+import { Fnv32, hashJson } from '../src/core/hash';
 import { idiv, mulBp, clamp } from '../src/core/math';
 
 describe('rng', () => {
@@ -79,6 +79,15 @@ describe('math and hash', () => {
     expect(mulBp(150, 18000)).toBe(270);
     expect(clamp(5, 0, 3)).toBe(3);
   });
+  it('the hash rejects anything that is not an integer (M3)', () => {
+    for (const bad of [1.5, Number.NaN, Infinity, -Infinity]) {
+      expect(() => hashJson(bad)).toThrow(/integer/);
+      expect(() => hashJson({ a: [bad] })).toThrow(/integer/);
+      expect(() => new Fnv32().add(bad)).toThrow(/integer/);
+    }
+    expect(() => hashJson({ a: -3, b: 2 ** 40, c: [0] })).not.toThrow();
+  });
+
   it('hashJson is key-order independent and nested', () => {
     expect(hashJson({ b: 1, a: 2 })).toBe(hashJson({ a: 2, b: 1 }));
     expect(hashJson({ x: [{ q: 1, p: 2 }] })).toBe(hashJson({ x: [{ p: 2, q: 1 }] }));

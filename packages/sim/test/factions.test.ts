@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { simulateBattle, simulateBattleDebug } from '../src/battle/sim';
 import { traitHooks } from '../src/battle/traits';
 import type { AttackInfo, BattleCtx, BattleEvent, BattleInput, BattleUnit, PlacedUnit } from '../src/battle/types';
@@ -7,9 +7,11 @@ import { COLS, ROWS, SIDE_ROWS, distance, toLocal, type Hex } from '../src/core/
 import { mulBp } from '../src/core/math';
 import { createRng, rngFrom } from '../src/core/rng';
 import { BATTLE_TICKS, OVERTIME_TICKS } from '../src/rules';
-import { addProbeTrait, addUnit, at, dbWith, expectUniqueOccupancy, placed } from './fixtures';
+import { FACTION_PARAMS, JOB_PARAMS } from './hook-params';
+import { addProbeTrait, addUnit, at, dbWith, expectUniqueOccupancy, placed, registerNoopProbes } from './fixtures';
 
 // These tests run with the real trait registry; the probe traits they register are removed after each test.
+beforeEach(() => registerNoopProbes('probe', 'aprobe'));
 afterEach(() => {
   delete traitHooks.probe;
   delete traitHooks.aprobe;
@@ -21,18 +23,6 @@ type Ev<K extends BattleEvent['k']> = Extract<BattleEvent, { k: K }>;
 type UnitSpec = readonly [Stats, string[]?];
 
 const END_TICK = BATTLE_TICKS + OVERTIME_TICKS;
-
-/** Param names and values copied from packages/content/src/traits.ts (every trait: breakpoints [2, 4, 6]). */
-const FACTION_PARAMS: Record<string, Record<string, number[]>> = {
-  gearworks: { partsPerBattle: [1, 2, 3], partStepBp: [800, 1000, 1200] },
-  elderwood: { spirits: [2, 3, 5], spiritPowerBp: [10000, 13000, 17000] },
-  frostfang: { stacksToFreeze: [5, 4, 3], freezeTicks: [20, 30, 40], shatterBp: [1000, 1500, 2000] },
-  backalley: { diceBp: [15000, 25000, 40000], lootBp: [2000, 3500, 5000] },
-};
-const JOB_PARAMS: Record<string, Record<string, number[]>> = {
-  shieldbearer: { shield: [180, 320, 520], shieldTicks: [160, 160, 160] },
-  duelist: { counterBp: [2000, 3500, 5000] },
-};
 
 const NO_SKILL: SkillDef = { name: 'none', target: 'self', effects: [], text: '' };
 

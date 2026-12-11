@@ -60,7 +60,7 @@ export function tinyInput(): ContentInput {
         breakpoints: [2, 4],
         params: { bonus: [10, 20] },
         text: 'test',
-        implemented: true,
+        implemented: false,
       },
       {
         id: 'job',
@@ -69,7 +69,7 @@ export function tinyInput(): ContentInput {
         breakpoints: [2],
         params: { bonus: [5] },
         text: 'test',
-        implemented: true,
+        implemented: false,
       },
     ],
     items: [
@@ -147,6 +147,14 @@ export function expectUniqueOccupancy(events: readonly BattleEvent[]): void {
     const keys = [...pos.values()];
     expect(new Set(keys).size, `two units share a hex at t=${e.t}`).toBe(keys.length);
   }
+}
+
+/**
+ * A probe trait is "implemented" in its db, and buildHooks throws for an implemented trait without a hook, so a
+ * test that carries one without setting its hook registers this no-op first (use it in beforeEach).
+ */
+export function registerNoopProbes(...ids: string[]): void {
+  for (const id of ids) traitHooks[id] = () => ({});
 }
 
 /** Empties the trait and item hook registries (use in afterEach when a test registers probe hooks). */

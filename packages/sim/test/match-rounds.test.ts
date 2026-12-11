@@ -12,11 +12,11 @@ import { closeOpening, finishBattles, startBattles } from '../src/match/rounds';
 import { runRound } from '../src/match/run';
 import type { BattleJob, Loc, MatchState, PlayerState, RoundReport, UnitInstance } from '../src/match/types';
 import * as api from '../src/index';
+import { FILL_COLS } from '../src/rules';
 import { tinyInput } from './fixtures';
 
 // ---------------------------------------------------------------- fixtures
 
-const FILL_COLS = [3, 2, 4, 1, 5, 0, 6];
 const STAR_COPIES = [1, 3, 9];
 
 function creepTeam(key: string, count: number, star: 1 | 2 | 3 = 1): CreepTeam {
@@ -722,6 +722,16 @@ describe('eliminations and the end of the match', () => {
 
 // ---------------------------------------------------------------- runRound and whole matches
 
+describe('createMatch seed', () => {
+  it('accepts an integer seed in 0..2^32-1 and throws on anything else (M9)', () => {
+    const db = roundsDb();
+    for (const ok of [0, 1, 4294967295]) expect(() => createMatch({ seats: 2, seed: ok }, db)).not.toThrow();
+    for (const bad of [-1, 1.5, 4294967296, Number.NaN, Infinity]) {
+      expect(() => createMatch({ seats: 2, seed: bad }, db)).toThrow(/seed/);
+    }
+  });
+});
+
 describe('runRound', () => {
   it('Review Focus 3: a player with zero units loses and takes stage damage', () => {
     const { s, db } = prepAt(2, 2, 1);
@@ -743,10 +753,14 @@ describe('runRound', () => {
   });
 
   it('a 2-seat match reaches the end within the cap with placements {1, 2}', () => {
-    const { s } = playMatch(2, 11, roundsDb());
-    expect(s.phase).toBe('ended');
-    expect(s.stage * 10 + s.round).toBeLessThanOrEqual(101);
-    expect(s.players.map((p) => p.placement).sort()).toEqual([1, 2]);
+    const { s, reports } = playMatch(2, 11, roundsDb());
+    // Ends by elimination (not by the 10-1 cap): seat 0 is out in 3-5, the 15th round, and seat 1 wins.
+    expect([s.phase, s.stage, s.round, reports.length]).toEqual(['ended', 3, 5, 15]);
+    expect(reports.at(-1)).toMatchObject({ stage: 3, round: 5, eliminated: [0], ended: true });
+    expect(s.players.map((p) => [p.alive, p.hp, p.placement])).toEqual([
+      [false, 0, 2],
+      [true, 94, 1],
+    ]);
   });
 
   it('poolInvariant holds after every round of a 4-seat match', () => {

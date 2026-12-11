@@ -266,6 +266,20 @@ describe('battle core: ids, traits and hooks', () => {
     expect(r.activeTraits).toEqual([{ fac: 0 }, { lazy: 0 }]);
   });
 
+  it('throws when an implemented trait or an item effect in the battle has no registered hook (I2)', () => {
+    const db = dbWith((input) => {
+      addProbeTrait(input, 'orphan');
+      addUnit(input, 'ou', 'g1b', {}, ['orphan']);
+      input.items.push({ id: 'ghostly', name: 'ghostly', kind: 'component', stats: {}, effect: 'noSuchEffect', text: 'test' });
+    });
+    expect(() => simulateBattle(battle([placed(1, 'ou', at(0, 0))], [placed(2, 'g1b', at(0, 0))]), db)).toThrow(
+      /trait "orphan".*no hook/,
+    );
+    expect(() =>
+      simulateBattle(battle([placed(1, 'g1b', at(0, 0), 1, ['ghostly'])], [placed(2, 'g1b', at(0, 0))]), db),
+    ).toThrow(/item "ghostly".*no hook/);
+  });
+
   it('builds hooks: side 0 traits sorted, side 1 traits sorted, then items by unit id and slot', () => {
     const calls: string[] = [];
     const db = dbWith((input) => {

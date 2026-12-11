@@ -41,6 +41,9 @@ export function createMatch(cfg: MatchConfig, db: ContentDb): MatchState {
   if (!Number.isInteger(cfg.seats) || cfg.seats < MIN_SEATS || cfg.seats > MAX_SEATS) {
     throw new Error(`seats must be an integer ${MIN_SEATS}..${MAX_SEATS}, got ${cfg.seats}`);
   }
+  if (!Number.isInteger(cfg.seed) || cfg.seed < 0 || cfg.seed > 0xffffffff) {
+    throw new Error(`seed must be an integer 0..4294967295, got ${cfg.seed}`);
+  }
   if (cfg.names !== undefined && cfg.names.length !== cfg.seats) {
     throw new Error(`expected ${cfg.seats} names, got ${cfg.names.length}`);
   }

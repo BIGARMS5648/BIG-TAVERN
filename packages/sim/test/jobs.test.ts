@@ -4,6 +4,7 @@ import { traitHooks } from '../src/battle/traits';
 import type { BattleEvent, BattleInput, PlacedUnit } from '../src/battle/types';
 import type { ContentDb, ContentInput, UnitDef } from '../src/content/types';
 import { addProbeTrait, addUnit, at, battle, dbWith, eventsOf, placed } from './fixtures';
+import { JOB_PARAMS } from './hook-params';
 
 // These tests run with the real job registry, so they never call clearHookRegistries; the one probe
 // trait they register is removed after each test.
@@ -14,24 +15,6 @@ afterEach(() => {
 type Stats = Partial<UnitDef['stats']>;
 type Ev<K extends BattleEvent['k']> = Extract<BattleEvent, { k: K }>;
 
-/** Param names and values copied from packages/content/src/traits.ts (every job: breakpoints [2, 4, 6]). */
-const JOB_PARAMS: Record<string, Record<string, number[]>> = {
-  shieldbearer: { shield: [180, 320, 520], shieldTicks: [160, 160, 160] },
-  duelist: { counterBp: [2000, 3500, 5000] },
-  berserker: { maxAsBp: [4000, 7000, 10000], maxLifestealBp: [1000, 2000, 3000] },
-  blademaster: { asPerAttackBp: [400, 700, 1000], maxStacks: [15, 15, 15] },
-  marksman: { dmgPerHexBp: [600, 1000, 1500] },
-  artillery: { splashBp: [3000, 5000, 7500] },
-  sage: { apBonus: [20, 40, 70] },
-  bard: { manaPerPulse: [4, 8, 12], pulseTicks: [60, 60, 60] },
-  herbalist: {
-    healPerPulse: [60, 120, 200],
-    pulseTicks: [80, 80, 80],
-    healReduceBp: [3300, 5000, 5000],
-    healReduceTicks: [100, 100, 100],
-  },
-  commander: { adBonusBp: [1500, 2500, 4000] },
-};
 const JOBS = Object.keys(JOB_PARAMS);
 
 /**

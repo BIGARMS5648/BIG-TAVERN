@@ -9,11 +9,15 @@ export const MOVE_TICKS_PER_HEX = 10;
 export const MELEE_WINDUP_TICKS = 4;
 export const PROJECTILE_TICKS_PER_HEX = 2;
 export const CAST_LOCK_TICKS = 10;
+/** A unit with no free path toward its target waits this long before trying again. */
+export const MOVE_BLOCKED_WAIT_TICKS = 5;
 export const MIN_ATTACK_INTERVAL_TICKS = 4;
 export const ATTACK_INTERVAL_NUMERATOR = 20000;
 export const MANA_PER_ATTACK = 10;
 export const MANA_FROM_DAMAGE_BP = 500;
 export const MANA_FROM_DAMAGE_CAP = 10;
+/** Mitigation: floor(raw x BASE / (BASE + armor or mr)). */
+export const MITIGATION_BASE = 100;
 export const DEFAULT_CRIT_BP = 2500;
 export const DEFAULT_CRIT_DMG_BP = 14000;
 export const STAR_MULT_BP: readonly number[] = [10000, 18000, 32400];

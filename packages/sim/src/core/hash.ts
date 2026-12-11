@@ -32,7 +32,8 @@ export class Fnv32 {
   }
 }
 
-function feed(f: Fnv32, v: unknown): void {
+/** Feeds plain JSON into a running hash (object keys in sorted order). */
+export function feedJson(f: Fnv32, v: unknown): void {
   if (v === null) {
     f.addStr('n');
   } else if (typeof v === 'number') {
@@ -46,7 +47,7 @@ function feed(f: Fnv32, v: unknown): void {
   } else if (Array.isArray(v)) {
     f.addStr('[');
     f.add(v.length);
-    for (const x of v) feed(f, x);
+    for (const x of v) feedJson(f, x);
   } else if (typeof v === 'object') {
     const o = v as Record<string, unknown>;
     const keys = Object.keys(o).sort();
@@ -54,7 +55,7 @@ function feed(f: Fnv32, v: unknown): void {
     f.add(keys.length);
     for (const k of keys) {
       f.addStr(k);
-      feed(f, o[k]);
+      feedJson(f, o[k]);
     }
   }
 }
@@ -62,6 +63,6 @@ function feed(f: Fnv32, v: unknown): void {
 /** Stable hash of plain JSON, independent of object key order. */
 export function hashJson(v: unknown): string {
   const f = new Fnv32();
-  feed(f, v);
+  feedJson(f, v);
   return f.hex();
 }

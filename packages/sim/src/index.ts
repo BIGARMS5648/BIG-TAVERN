@@ -6,3 +6,6 @@ export * from './core/hex';
 export * from './content/types';
 export { buildContentDb, ContentError, recipeKey } from './content/db';
 export * from './battle/stats';
+export * from './battle/types';
+export { simulateBattle } from './battle/sim';
+export { itemHooks, traitHooks } from './battle/traits';

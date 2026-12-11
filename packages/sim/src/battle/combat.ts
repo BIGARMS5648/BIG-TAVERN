@@ -1,0 +1,182 @@
+import { distance } from '../core/hex';
+import { BP, clamp, idiv, mulBp } from '../core/math';
+import {
+  BATTLE_TICKS,
+  MANA_FROM_DAMAGE_BP,
+  MANA_FROM_DAMAGE_CAP,
+  MANA_PER_ATTACK,
+  MELEE_WINDUP_TICKS,
+  MITIGATION_BASE,
+  OVERTIME_AMP_BP_PER_SECOND,
+  PROJECTILE_TICKS_PER_HEX,
+  TICKS_PER_SECOND,
+} from '../rules';
+import { attackIntervalTicks } from './stats';
+import type {
+  AttackInfo,
+  BattleCtx,
+  BattleHooks,
+  BattleUnit,
+  BuffStat,
+  DamageOpts,
+  DamageType,
+  StunKind,
+} from './types';
+
+/** The engine's view of the ctx: the public ctx plus what only the engine touches. */
+export interface EngineCtx extends BattleCtx {
+  t: number;
+  readonly hooks: readonly BattleHooks[];
+}
+
+/** A stat including active buffs (`until > t`). */
+export function statWithBuffs(u: BattleUnit, stat: BuffStat, t: number): number {
+  let v = u.stats[stat];
+  for (const b of u.buffs) if (b.stat === stat && b.until > t) v += b.amount;
+  return v;
+}
+
+/** Attack interval with asBp = stats.asBp + active asBp buffs + asBonusBp (R1). */
+export function attackInterval(u: BattleUnit, t: number): number {
+  return attackIntervalTicks({ ...u.stats, asBp: statWithBuffs(u, 'asBp', t) + u.asBonusBp });
+}
+
+/** Sets mana clamped to 0..maxMana and emits `mana` when it changes. Ignores the cast lock. */
+export function setMana(ctx: EngineCtx, u: BattleUnit, value: number): void {
+  const v = clamp(value, 0, u.stats.maxMana);
+  if (v === u.mana) return;
+  u.mana = v;
+  ctx.emit({ k: 'mana', id: u.id, value: v });
+}
+
+/** Mana gain: nothing while dead or cast-locked (`t < castLockUntil`); capped at maxMana. */
+export function gainMana(ctx: EngineCtx, u: BattleUnit, amount: number): void {
+  if (!u.alive || ctx.t < u.castLockUntil) return;
+  setMana(ctx, u, u.mana + amount);
+}
+
+function mitigate(target: BattleUnit, raw: number, dmg: DamageType, t: number): number {
+  const r = Math.max(0, raw);
+  if (dmg === 'true') return r;
+  const resist = Math.max(0, statWithBuffs(target, dmg === 'physical' ? 'armor' : 'mr', t));
+  return idiv(r * MITIGATION_BASE, MITIGATION_BASE + resist);
+}
+
+/** Overtime: x (BP + amp x whole seconds into overtime) / BP from BATTLE_TICKS on. */
+export function overtimeAmp(amount: number, t: number): number {
+  if (t < BATTLE_TICKS) return amount;
+  const seconds = idiv(t - BATTLE_TICKS, TICKS_PER_SECOND);
+  return mulBp(amount, BP + OVERTIME_AMP_BP_PER_SECOND * seconds);
+}
+
+/**
+ * Mitigation by type -> overtime amp -> shields (soonest expiry first) -> hp. Emits one `damage`
+ * event, gives the target mana for the damage taken, then calls `afterDamage` hooks.
+ * Returns the amount dealt including the shield-absorbed part; 0 if the target is not alive.
+ */
+export function dealDamage(
+  ctx: EngineCtx,
+  src: BattleUnit,
+  target: BattleUnit,
+  raw: number,
+  dmg: DamageType,
+  opts: DamageOpts = {},
+): number {
+  if (!target.alive) return 0;
+  const flags = { isBasic: opts.isBasic ?? false, crit: opts.crit ?? false };
+  const total = overtimeAmp(mitigate(target, raw, dmg, ctx.t), ctx.t);
+  let rest = total;
+  // Stable sort: soonest expiry first, insertion order among equals.
+  const shields = target.shields.filter((s) => s.until > ctx.t).sort((a, b) => a.until - b.until);
+  for (const s of shields) {
+    const take = Math.min(s.amount, rest);
+    s.amount -= take;
+    rest -= take;
+  }
+  target.shields = shields.filter((s) => s.amount > 0);
+  const hpBefore = target.hp;
+  target.hp -= rest;
+  if (hpBefore > 0 && target.hp <= 0 && target.killerId === null) target.killerId = src.id;
+  ctx.emit({ k: 'damage', id: target.id, src: src.id, amount: total, dmg, crit: flags.crit, absorbed: total - rest });
+  gainMana(ctx, target, Math.min(MANA_FROM_DAMAGE_CAP, mulBp(total, MANA_FROM_DAMAGE_BP)));
+  for (const h of ctx.hooks) h.afterDamage?.(ctx, target, src, total, dmg, flags);
+  return total;
+}
+
+/** Heal reduced by healReduceBp while active, capped at maxHp. Units at hp <= 0 are dying and get nothing. */
+export function heal(ctx: EngineCtx, src: BattleUnit, target: BattleUnit, amount: number): number {
+  if (!target.alive || target.hp <= 0) return 0;
+  const st = target.statuses;
+  let a = Math.max(0, amount);
+  if (ctx.t < st.healReduceUntil) a = mulBp(a, Math.max(0, BP - st.healReduceBp));
+  const healed = Math.min(a, target.maxHp - target.hp);
+  if (healed <= 0) return 0;
+  target.hp += healed;
+  ctx.emit({ k: 'heal', id: target.id, src: src.id, amount: healed });
+  return healed;
+}
+
+/** Adds a shield lasting `ticks`, keeping `shields` sorted by expiry (stable for equal expiry). */
+export function addShield(ctx: EngineCtx, target: BattleUnit, amount: number, ticks: number): void {
+  if (!target.alive || amount <= 0) return;
+  const until = ctx.t + ticks;
+  const list = target.shields.filter((s) => s.until > ctx.t);
+  let i = list.length;
+  while (i > 0 && (list[i - 1]?.until ?? 0) > until) i--;
+  list.splice(i, 0, { amount, until });
+  target.shields = list;
+  ctx.emit({ k: 'shield', id: target.id, amount, until });
+}
+
+/** Stun or freeze for `ticks`; never shortens a longer one. Blocked while CC-immune. */
+export function applyStun(ctx: EngineCtx, target: BattleUnit, ticks: number, kind: StunKind): boolean {
+  const st = target.statuses;
+  if (!target.alive || ctx.t < st.ccImmuneUntil) return false;
+  const until = Math.max(kind === 'stun' ? st.stunUntil : st.frozenUntil, ctx.t + ticks);
+  if (kind === 'stun') st.stunUntil = until;
+  else st.frozenUntil = until;
+  ctx.emit({ k: 'status', id: target.id, status: kind, value: ticks, until });
+  return true;
+}
+
+/**
+ * Resolves one basic hit now (R9): crit roll, AttackInfo, modifyBasicAttack hooks,
+ * raw' = mulBp(raw, BP + bonusBp), physical damage, afterBasicHit hooks.
+ */
+export function basicHit(ctx: EngineCtx, attacker: BattleUnit, target: BattleUnit, isCounter: boolean): number {
+  if (!target.alive) return 0;
+  const ad = statWithBuffs(attacker, 'ad', ctx.t);
+  const crit = ctx.rng.chance(attacker.stats.critBp);
+  const info: AttackInfo = {
+    attacker,
+    target,
+    raw: crit ? mulBp(ad, attacker.stats.critDmgBp) : ad,
+    crit,
+    bonusBp: 0,
+    isCounter,
+  };
+  for (const h of ctx.hooks) h.modifyBasicAttack?.(ctx, info);
+  const raw = mulBp(info.raw, BP + info.bonusBp);
+  const dealt = dealDamage(ctx, attacker, target, raw, 'physical', { isBasic: true, crit: info.crit });
+  for (const h of ctx.hooks) h.afterBasicHit?.(ctx, info, dealt);
+  return dealt;
+}
+
+/**
+ * Starts a basic attack: +mana for the attacker, next attack after the attack interval, and the hit
+ * scheduled for t + windup (melee: range <= 1) or t + 2 x distance (ranged). A melee hit is
+ * cancelled if the attacker is dead when it lands; any hit on a dead target fizzles.
+ */
+export function startAttack(ctx: EngineCtx, u: BattleUnit, target: BattleUnit): void {
+  u.attackCount += 1;
+  gainMana(ctx, u, MANA_PER_ATTACK);
+  u.nextAttackTick = ctx.t + attackInterval(u, ctx.t);
+  const melee = u.stats.range <= 1;
+  const hitAt = melee ? ctx.t + MELEE_WINDUP_TICKS : ctx.t + PROJECTILE_TICKS_PER_HEX * distance(u.hex, target.hex);
+  ctx.emit({ k: 'attack', id: u.id, target: target.id, hitAt });
+  ctx.schedule(hitAt, () => {
+    if (melee && !u.alive) return;
+    if (!target.alive) return;
+    basicHit(ctx, u, target, false);
+  });
+}

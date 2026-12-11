@@ -1,8 +1,8 @@
 // Skill casting: target resolution, areas, amounts and the effect kinds of `EffectDef`.
 import type { Amount, Area, EffectDef, SkillDef, Tri } from '../content/types';
 import { distance, hexKey, line, sideView, stepBeyond, type Hex } from '../core/hex';
-import { BP, idiv, mulBp } from '../core/math';
-import { AP_SCALE_BASE, CAST_LOCK_TICKS } from '../rules';
+import { idiv, mulBp } from '../core/math';
+import { AP_SCALE_BASE, CAST_LOCK_TICKS, summonStageScalingBp } from '../rules';
 import { setMana, type EngineCtx } from './combat';
 import { unitDef } from './init';
 import { leapTo } from './movement';
@@ -153,7 +153,8 @@ function applyEffect(ctx: EngineCtx, caster: BattleUnit, target: BattleUnit | nu
     }
     case 'summon': {
       const count = byStar(e.count, caster.star);
-      for (let i = 0; i < count; i++) ctx.summon(caster.side, e.unitId, caster.hex, BP);
+      const powerBp = summonStageScalingBp(ctx.stage);
+      for (let i = 0; i < count; i++) ctx.summon(caster.side, e.unitId, caster.hex, powerBp);
       return;
     }
     case 'mana': {

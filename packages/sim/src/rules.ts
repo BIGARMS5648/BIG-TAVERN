@@ -1,4 +1,5 @@
 // Tunable rules values. All numbers are integers; percentages are basis points.
+import { BP } from './core/math';
 
 // Battle timing and combat
 export const TICKS_PER_SECOND = 20;
@@ -25,6 +26,15 @@ export const DEFAULT_CRIT_DMG_BP = 14000;
 export const STAR_MULT_BP: readonly number[] = [10000, 18000, 32400];
 export const SUMMON_STAGE_SCALING_BP = 1500;
 export const SUMMON_SCALING_BASE_STAGE = 2;
+
+/**
+ * powerBp for a summon at this stage (R18): BP + SUMMON_STAGE_SCALING_BP x max(0, stage - base stage).
+ * Every summon (skills and traits) passes this to ctx.summon, so a summon's strength never depends on
+ * what created it.
+ */
+export function summonStageScalingBp(stage: number): number {
+  return BP + SUMMON_STAGE_SCALING_BP * Math.max(0, stage - SUMMON_SCALING_BASE_STAGE);
+}
 
 // Player, board and shop
 export const START_HP = 100;

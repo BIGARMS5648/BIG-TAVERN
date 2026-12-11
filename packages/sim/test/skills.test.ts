@@ -7,6 +7,8 @@ import { traitHooks } from '../src/battle/traits';
 import type { BattleEvent, BattleUnit, PlacedUnit } from '../src/battle/types';
 import type { ContentDb, ContentInput, EffectDef, SkillDef, UnitDef } from '../src/content/types';
 import { distance, toLocal, type Hex } from '../src/core/hex';
+import * as api from '../src/index';
+import { summonStageScalingBp } from '../src/rules';
 import {
   addProbeTrait,
   addUnit,
@@ -39,6 +41,16 @@ function castDb(casterSkill: SkillDef, casterStats: Stats = {}, mod?: (input: Co
     addUnit(input, 'caster', 'g1a', { ...CASTER, ...casterStats }, ['probe'], casterSkill);
     addUnit(input, 'turret', 'g1a', TURRET);
     mod?.(input);
+  });
+}
+
+/** A caster that summons `count` imps (hp 300, ad 40) once: mana for 100 attacks, so it never recasts. */
+function summonDb(count: number): ContentDb {
+  const summon = skill('self', [{ kind: 'summon', unitId: 'imp', count: [count, count, count] }]);
+  return castDb(summon, { maxMana: 1000, startMana: 1000 }, (input) => {
+    addUnit(input, 'imp', 'g1b', { hp: 300, ad: 40, maxMana: 0 }, [], skill('self', []));
+    const imp = input.units.at(-1);
+    if (imp) imp.kind = 'summon';
   });
 }
 
@@ -181,12 +193,7 @@ describe('skills: brief tests', () => {
   });
 
   it('summon spawns summoned: true units next to the caster', () => {
-    // Mana for 100 attacks: one cast in the whole battle.
-    const db = castDb(skill('self', [{ kind: 'summon', unitId: 'imp', count: [2, 2, 2] }]), { maxMana: 1000, startMana: 1000 }, (input) => {
-      addUnit(input, 'imp', 'g1b', { hp: 300, maxMana: 0 }, [], skill('self', []));
-      const imp = input.units.at(-1);
-      if (imp) imp.kind = 'summon';
-    });
+    const db = summonDb(2);
     const { result, units } = simulateBattleDebug(battle([placed(1, 'caster', at(0, 3))], [placed(2, 'turret', at(3, 3))]), db);
     // The caster stands on (4,3): the first free hexes in neighbour order are E (4,4), then W (4,2).
     expect((result.events ?? []).filter((e) => e.k === 'spawn' && e.summoned)).toEqual([
@@ -195,6 +202,24 @@ describe('skills: brief tests', () => {
     ]);
     expect(units[2]).toMatchObject({ unitId: 'imp', side: 0, star: 1, summoned: true, maxHp: 300 });
     expect(units[3]).toMatchObject({ unitId: 'imp', summoned: true });
+  });
+
+  it('skill summons scale with the stage (R18c): stage 1 = stage 2 at 10000 bp, stage 4 at 13000 bp', () => {
+    const db = summonDb(1);
+    const imp = (stage: number) => {
+      const input = battle([placed(1, 'caster', at(0, 3))], [placed(2, 'turret', at(3, 3))], 1, stage);
+      const u = simulateBattleDebug(input, db).units[2];
+      return [u?.unitId, u?.summoned, u?.maxHp, u?.hp, u?.stats.ad];
+    };
+    expect(imp(2)).toEqual(['imp', true, 300, 300, 40]);
+    expect(imp(1)).toEqual(imp(2));
+    // 300 x 13000 / 10000 = 390 and 40 x 13000 / 10000 = 52.
+    expect(imp(4)).toEqual(['imp', true, 390, 390, 52]);
+  });
+
+  it('summonStageScalingBp: 10000 up to stage 2, then +1500 bp per stage; exported from the package index', () => {
+    expect([0, 1, 2, 3, 4, 7].map(summonStageScalingBp)).toEqual([10000, 10000, 10000, 11500, 13000, 17500]);
+    expect(api.summonStageScalingBp).toBe(summonStageScalingBp);
   });
 
   it('mana to all allies raises their mana (never the caster, which is cast-locked)', () => {
@@ -353,6 +378,8 @@ describe('skills: casting, targets and statuses', () => {
     expect(run([301, 500, 1000])).toEqual([1]);
     // The caster itself at 4000.
     expect(run([300, 500, 400])).toEqual([2]);
+    // R18(b): a barely hurt caster (9990) among full-hp allies heals itself.
+    expect(run([600, 1000, 999])).toEqual([2]);
   });
 
   it('densest picks the enemy with the most enemies within 1 hex; ties go to the lowest row, then col', () => {

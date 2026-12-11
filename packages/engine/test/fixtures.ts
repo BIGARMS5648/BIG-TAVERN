@@ -20,6 +20,14 @@ export const FIX_CARDS: CardDef[] = [
   { ...minion('t-buffer', 1, 1, 1), abilities: [{ on: 'play', target: 'chooseFriendlyMinion', do: [{ k: 'buff', atk: 2, hp: 2 }] }] },
   { id: 't-gift', name: 'gift', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'addToHand', card: 't-vanilla-1-1', n: 3 }] }] },
   { ...minion('t-sneak', 1, 1, 1), keywords: ['stealth'] },
+  { id: 't-spell-summon', name: 't-spell-summon', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'summon', card: 't-vanilla-1-1', n: 2 }] }] },
+  { id: 't-surge', name: 't-surge', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseFriendlyMinion', do: [{ k: 'buff', atk: 3, hp: 0, untilTurnEnd: true }] }] },
+  { id: 't-rand', name: 't-rand', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 1, to: 'randomEnemyMinion' }] }] },
+  { id: 't-frost', name: 't-frost', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseMinion', do: [{ k: 'freeze' }] }] },
+  { id: 't-smite', name: 't-smite', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseMinion', do: [{ k: 'destroy' }] }] },
+  { id: 't-grant', name: 't-grant', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseFriendlyMinion', do: [{ k: 'grant', keyword: 'guard' }] }] },
+  { id: 't-mend', name: 't-mend', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseMinion', do: [{ k: 'heal', n: 5 }] }] },
+  { id: 't-double', name: 't-double', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', target: 'chooseEnemyMinion', do: [{ k: 'damage', n: 5 }, { k: 'damage', n: 5 }] }] },
 ];
 
 export const FIX_HEROES: HeroDef[] = [

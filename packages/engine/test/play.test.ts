@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, IllegalAction } from '../src/apply';
+import { evalAmount } from '../src/targets';
+import type { GameState } from '../src/types';
 import { idOf, scenario } from '../src/testing/scenario';
 import { FIX_DB } from './fixtures';
 
@@ -64,9 +66,81 @@ describe('playing cards', () => {
     const r = applyAction(buffed, { t: 'play', p: 0, card: idOf(buffed, 0, 'hand', 0), target: idOf(buffed, 0, 'board', 0) }, FIX_DB);
     expect(r.state.players[0].board[0]).toMatchObject({ atk: 3, hp: 3, maxHp: 3 });
   });
-  it('an illegal play leaves no partial state', () => {
-    const s = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-bolt']).build();
-    expect(() => applyAction(s, { t: 'play', p: 0, card: idOf(s, 0, 'hand', 0), target: 99 }, FIX_DB)).toThrow(IllegalAction);
-    expect(s.players[0].coins).toBe(5);
+  it('validation order: cost is checked before the target; a missing target is its own reason', () => {
+    const poor = scenario(FIX_DB).coins(0, 0, 0).hand(0, ['t-snipe']).build();
+    expect(() => applyAction(poor, { t: 'play', p: 0, card: idOf(poor, 0, 'hand', 0), target: 99 }, FIX_DB)).toThrow(/not enough coins/);
+    const rich = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-snipe']).build();
+    expect(() => applyAction(rich, { t: 'play', p: 0, card: idOf(rich, 0, 'hand', 0) }, FIX_DB)).toThrow(/no valid target/);
+    const withEnemy = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-snipe']).board(1, ['t-vanilla-1-1']).build();
+    expect(() => applyAction(withEnemy, { t: 'play', p: 0, card: idOf(withEnemy, 0, 'hand', 0), target: 99 }, FIX_DB)).toThrow(/invalid target/);
+  });
+  const play = (s: GameState, card: string, target?: number, pos?: number) => {
+    const id = s.players[0].hand.find((c) => c.cardId === card)!.id;
+    return applyAction(s, { t: 'play', p: 0, card: id, target, pos }, FIX_DB);
+  };
+  it('untilTurnEnd buff sets tempAtk only and endTurn clears it', () => {
+    const s = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-surge']).board(0, ['t-vanilla-1-1']).build();
+    const r = play(s, 't-surge', idOf(s, 0, 'board', 0));
+    expect(r.state.players[0].board[0]).toMatchObject({ atk: 1, hp: 1, maxHp: 1, tempAtk: 3 });
+    const e = applyAction(r.state, { t: 'endTurn', p: 0 }, FIX_DB);
+    expect(e.state.players[0].board[0]?.tempAtk).toBe(0);
+  });
+  it('summons land right of a minion source but at the right end for a spell', () => {
+    const a = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-summoner']).board(0, ['t-vanilla-3-3', 't-vanilla-3-3']).build();
+    const r = play(a, 't-summoner', undefined, 0);
+    expect(r.state.players[0].board.map((m) => m.cardId)).toEqual(['t-summoner', 't-vanilla-1-1', 't-vanilla-1-1', 't-vanilla-3-3', 't-vanilla-3-3']);
+    const b = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-spell-summon']).board(0, ['t-vanilla-3-3', 't-vanilla-3-3']).build();
+    const r2 = play(b, 't-spell-summon');
+    expect(r2.state.players[0].board.map((m) => m.cardId)).toEqual(['t-vanilla-3-3', 't-vanilla-3-3', 't-vanilla-1-1', 't-vanilla-1-1']);
+  });
+  it('a random target on an empty pool does nothing and does not advance the rng', () => {
+    const s = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-rand']).build();
+    const r = play(s, 't-rand');
+    expect(r.state.rng).toBe(s.rng);
+    expect(r.events.some((e) => e.e === 'damage')).toBe(false);
+  });
+  it('a random target still hits a stealthed enemy minion', () => {
+    const s = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-rand']).board(1, ['t-sneak']).build();
+    const r = play(s, 't-rand');
+    expect(r.state.players[1].board).toHaveLength(0);
+    expect(r.state.rng).not.toBe(s.rng);
+  });
+  it('armor absorbs hero damage before health', () => {
+    const s = scenario(FIX_DB).hero(1, { armor: 1 }).coins(0, 5, 5).hand(0, ['t-bolt']).build();
+    const r = play(s, 't-bolt', 2);
+    expect(r.state.players[1]).toMatchObject({ armor: 0, hp: 29 });
+  });
+  it('freeze, destroy, grant and a capped minion heal', () => {
+    const s = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-frost', 't-smite', 't-grant', 't-mend'])
+      .board(0, [{ cardId: 't-vanilla-3-3', hp: 1 }]).board(1, ['t-vanilla-1-1']).build();
+    const friend = idOf(s, 0, 'board', 0);
+    const enemy = idOf(s, 1, 'board', 0);
+    let r = play(s, 't-frost', enemy);
+    expect(r.state.players[1].board[0]?.frozenOnTurn).toBe(s.turn);
+    expect(r.events.some((e) => e.e === 'freeze')).toBe(true);
+    r = play(r.state, 't-grant', friend);
+    expect(r.state.players[0].board[0]?.keywords).toContain('guard');
+    r = play(r.state, 't-mend', friend);
+    expect(r.state.players[0].board[0]?.hp).toBe(3);
+    expect(r.events.find((e) => e.e === 'heal')).toMatchObject({ n: 2 });
+    r = play(r.state, 't-smite', enemy);
+    expect(r.state.players[1].board).toHaveLength(0);
+  });
+  it('evalAmount handles every per variant with times and plus', () => {
+    const s = scenario(FIX_DB).board(0, ['t-vanilla-1-1', 't-vanilla-1-1', { cardId: 't-vanilla-3-3', parts: ['a', 'b'] }]).board(1, ['t-vanilla-1-1']).build();
+    const host = s.players[0].board[2]!.id;
+    const ctx = { owner: 0 as const, source: null, host };
+    expect(evalAmount(s, 4, ctx)).toBe(4);
+    expect(evalAmount(s, { per: 'friendlyMinions' }, ctx)).toBe(3);
+    expect(evalAmount(s, { per: 'friendlyMinions', times: 2, plus: 1 }, ctx)).toBe(7);
+    expect(evalAmount(s, { per: 'enemyMinions', times: 3 }, ctx)).toBe(3);
+    expect(evalAmount(s, { per: 'partsOnHost', times: 2, plus: 1 }, ctx)).toBe(5);
+    expect(evalAmount(s, { per: 'partsOnHost' }, { owner: 0, source: null })).toBe(0);
+  });
+  it('a target that dies mid-ability is not hit by the next effect', () => {
+    const s = scenario(FIX_DB).coins(0, 5, 5).hand(0, ['t-double']).board(1, ['t-vanilla-1-1']).build();
+    const r = play(s, 't-double', idOf(s, 1, 'board', 0));
+    // the minion is at hp <= 0 after the first hit, so it is no longer a valid target for the second
+    expect(r.events.filter((e) => e.e === 'damage')).toHaveLength(1);
   });
 });

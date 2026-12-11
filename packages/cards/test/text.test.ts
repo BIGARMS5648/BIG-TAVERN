@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeDb } from '@big-tavern/engine';
 import type { CardDef, HeroDef, TargetSpec, TrapTrigger } from '@big-tavern/engine';
-import { buildDb, renderCardText, renderHeroText } from '../src/index';
+import { ALL_CARDS, DB, HEROES, buildDb, renderCardText, renderHeroText } from '../src/index';
 
 const base: CardDef = { id: 'test-card', name: '시험', faction: 'neutral', type: 'minion', rarity: 'common', cost: 1 };
 const extras: CardDef[] = [
@@ -180,7 +180,7 @@ describe('buildDb', () => {
 });
 
 describe('every def renders cleanly', () => {
-  // Task 11/12: append ALL_CARDS to this list.
+  const fullDb = makeDb([...extras, ...ALL_CARDS], []);
   const defs: CardDef[] = [
     ...extras,
     { ...base, keywords: ['guard', 'shield'] },
@@ -189,10 +189,16 @@ describe('every def renders cleanly', () => {
     { ...base, type: 'spell', abilities: [{ on: 'cast', do: [{ k: 'tip', n: 2 }] }] },
     { ...base, type: 'trap', trap: 'enemyAttacks', abilities: [{ on: 'cast', target: 'triggerSource', do: [{ k: 'destroy' }] }] },
     { ...base, abilities: [{ on: 'play', if: { k: 'toast' }, target: 'allOtherFriendlyMinions', do: [{ k: 'buff', atk: 1, hp: 1 }] }] },
+    ...ALL_CARDS,
   ];
-  it.each(defs.map((d, i) => [i, d] as const))('def %i', (_i, d) => {
-    const text = renderCardText(d, db);
+  const clean = (text: string): void => {
     expect(text).not.toMatch(/undefined|NaN|\[object/);
     for (const line of text === '' ? [] : text.split('\n')) expect(line.trim()).not.toBe('');
+  };
+  it.each(defs.map((d, i) => [i, d.id, d] as const))('def %i (%s)', (_i, _id, d) => {
+    clean(renderCardText(d, fullDb));
+  });
+  it.each(HEROES.map((h) => [h.id, h] as const))('hero %s', (_id, h) => {
+    clean(renderHeroText(h, DB));
   });
 });

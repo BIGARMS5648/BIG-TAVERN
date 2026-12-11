@@ -1,9 +1,10 @@
-// Helpers shared by the job and faction hook files. A "job unit" of a trait is a unit carrying that trait,
+// Helpers shared by the job, faction and item hook files. A "job unit" of a trait is a unit carrying that trait,
 // whether the trait is a job or a faction (R19 a).
 // This file must not import skills.ts (skills -> init -> traits would make a cycle).
 import { distance } from '../../core/hex';
-import { BP, mulBp } from '../../core/math';
+import { mulBp } from '../../core/math';
 import { BATTLE_TICKS, OVERTIME_TICKS } from '../../rules';
+import { hitRaw } from '../combat';
 import { addBuff } from '../status';
 import type { AttackInfo, BattleCtx, BattleUnit, BuffStat, Side } from '../types';
 
@@ -40,19 +41,24 @@ export function allies(ctx: BattleCtx, side: Side): BattleUnit[] {
   return ctx.units.filter((u) => u.alive && u.side === side);
 }
 
+/** R19 (g): pulses fire at t = k x pulseTicks for k >= 1 (never at t = 0). Item regen uses the same rule (R24 j). */
+export function isPulseTick(t: number, pulseTicks: number): boolean {
+  return pulseTicks > 0 && t > 0 && t % pulseTicks === 0;
+}
+
 export function addPermanentBuff(ctx: BattleCtx, u: BattleUnit, stat: BuffStat, amount: number): void {
   addBuff(u, stat, amount, PERMANENT_UNTIL - ctx.t, ctx.t);
 }
 
 /**
  * The artillery splash (R19 f, R20 3), shared by artillery and the gearworks masterwork (R22 d): splashBp of the
- * pre-mitigation hit after crit and modifiers, mulBp(atk.raw, BP + atk.bonusBp), goes as physical, non-basic
- * damage with the hit's crit flag to each living enemy of the attacker next to the target, in unit id order.
+ * pre-mitigation hit after crit and modifiers (hitRaw, combat.ts) goes as physical, non-basic damage with the
+ * hit's crit flag to each living enemy of the attacker next to the target, in unit id order.
  * The splash is not a basic hit, so it never splashes again. A 0 splash is skipped (no damage call, no event).
  */
 export function splashAdjacent(ctx: BattleCtx, atk: AttackInfo, splashBp: number): void {
   const a = atk.attacker;
-  const raw = mulBp(mulBp(atk.raw, BP + atk.bonusBp), splashBp);
+  const raw = mulBp(hitRaw(atk), splashBp);
   if (raw <= 0) return;
   const hit = ctx.units.filter((e) => e.alive && e.side !== a.side && distance(e.hex, atk.target.hex) === 1);
   for (const e of hit) ctx.dealDamage(a, e, raw, 'physical', { isBasic: false, crit: atk.crit });

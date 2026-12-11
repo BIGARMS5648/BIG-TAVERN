@@ -122,6 +122,14 @@ export function addShield(ctx: EngineCtx, target: BattleUnit, amount: number, ti
   ctx.emit({ k: 'shield', id: target.id, amount, until });
 }
 
+/**
+ * A basic hit's pre-mitigation amount after crit and every modifyBasicAttack hook (R9): mulBp(raw, BP + bonusBp).
+ * basicHit deals this; the artillery splash and the reflect item take their share of it.
+ */
+export function hitRaw(atk: Pick<AttackInfo, 'raw' | 'bonusBp'>): number {
+  return mulBp(atk.raw, BP + atk.bonusBp);
+}
+
 /** Queues `fn` while a basic hit resolves; runs it at once otherwise (R21a, see BattleCtx.queueReaction). */
 export function queueReaction(ctx: EngineCtx, fn: () => void): void {
   if (ctx.hitDepth === 0) fn();
@@ -147,8 +155,7 @@ export function basicHit(ctx: EngineCtx, attacker: BattleUnit, target: BattleUni
     isCounter,
   };
   for (const h of ctx.hooks) h.modifyBasicAttack?.(ctx, info);
-  const raw = mulBp(info.raw, BP + info.bonusBp);
-  const dealt = dealDamage(ctx, attacker, target, raw, 'physical', { isBasic: true, crit: info.crit });
+  const dealt = dealDamage(ctx, attacker, target, hitRaw(info), 'physical', { isBasic: true, crit: info.crit });
   for (const h of ctx.hooks) h.afterBasicHit?.(ctx, info, dealt);
   if (ctx.hitDepth === 1) {
     for (let i = 0; i < ctx.reactions.length; i++) (ctx.reactions[i] as () => void)();

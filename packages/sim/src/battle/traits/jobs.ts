@@ -7,16 +7,20 @@ import { clamp, idiv, mulBp } from '../../core/math';
 import { MANA_PER_ATTACK } from '../../rules';
 import { applyHealReduction, isDisabled } from '../status';
 import type { AttackInfo, BattleCtx, BattleUnit, Side, TraitHookFactory } from '../types';
-import { addPermanentBuff, allies, firedByJobUnit, isJobUnit, jobUnits, param, splashAdjacent } from './common';
+import {
+  addPermanentBuff,
+  allies,
+  firedByJobUnit,
+  isJobUnit,
+  isPulseTick,
+  jobUnits,
+  param,
+  splashAdjacent,
+} from './common';
 
 /** R19 (e) and R20: the duelist can answer: a job unit with hp > 0, not stunned or frozen, its attacker alive. */
 function canCounter(ctx: BattleCtx, duelist: BattleUnit, attacker: BattleUnit, side: Side): boolean {
   return isJobUnit(ctx, duelist, side, 'duelist') && duelist.hp > 0 && !isDisabled(duelist, ctx.t) && attacker.alive;
-}
-
-/** R19 (g): pulses fire at t = k x pulseTicks for k >= 1. */
-function isPulseTick(t: number, pulseTicks: number): boolean {
-  return pulseTicks > 0 && t > 0 && t % pulseTicks === 0;
 }
 
 /**

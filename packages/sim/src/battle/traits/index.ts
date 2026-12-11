@@ -1,3 +1,4 @@
+import { itemEffectHooks } from '../items';
 import type { ItemHookFactory, TraitHookFactory } from '../types';
 import { backalleyHooks } from './backalley';
 import { elderwoodHooks } from './elderwood';
@@ -18,5 +19,8 @@ export const traitHooks: Record<string, TraitHookFactory> = {
   ...backalleyHooks,
 };
 
-/** Item effect key -> hook factory, called once per item copy with the holder. Filled in by later tasks. */
-export const itemHooks: Record<string, ItemHookFactory> = {};
+/**
+ * Item effect key -> hook factory, called once per item copy with the holder (R8). The ten item effects
+ * (battle/items.ts) are registered here; stat-only items have no effect key and no hook.
+ */
+export const itemHooks: Record<string, ItemHookFactory> = { ...itemEffectHooks };

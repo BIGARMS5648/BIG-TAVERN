@@ -35,7 +35,9 @@ export const backalleyHooks: Record<string, TraitHookFactory> = {
    * non-summoned living enemy, searched in its side's frame (leapTo, R13), emitting `leap`; with no free hex it
    * stays put. afterBasicHit (R22 f): landed non-counter basic hits fired by each backalley unit (the R21 b
    * shooter rule) are counted per unit; only every 4th rolls ctx.rng.int(6), and a six (5) deals
-   * mulBp(ad incl. buffs, diceBp) true, non-basic damage to the hit's target.
+   * mulBp(ad incl. buffs, diceBp) true, non-basic damage to the hit's target. R23: the roll always happens on
+   * every 4th hit (rng order unchanged), but a six deals nothing and emits nothing when the target is already at
+   * hp <= 0 (the hit killed it) or the amount is 0, as R20 (3) does for the splash.
    */
   backalley: (level, side) => {
     /** Landed non-counter basic hits per unit id, this battle. */
@@ -54,6 +56,7 @@ export const backalleyHooks: Record<string, TraitHookFactory> = {
         hits[a.id] = n;
         if (n % DICE_EVERY !== 0 || ctx.rng.int(DICE_FACES) !== DICE_SIX) return;
         const amount = mulBp(ctx.stat(a, 'ad'), param(ctx, TRAIT, 'diceBp', level));
+        if (amount <= 0 || atk.target.hp <= 0) return;
         ctx.dealDamage(a, atk.target, amount, 'true', { isBasic: false });
       },
     };

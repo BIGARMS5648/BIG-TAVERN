@@ -845,6 +845,79 @@ describe('backalley', () => {
     expect(rolls).toBeGreaterThan(30);
     expect(sixes).toBeGreaterThan(0);
   });
+
+  it('dice (R23): a six still rolls, but deals nothing and emits nothing on a target its hit killed or for 0 damage', () => {
+    // bk1 (ad 100, interval 10) kills each 400-hp weakling on exactly its 4th hit, so every one of its rolls lands
+    // on a hit that took the target to hp 0. bk2 (ad 0, interval 10) rolls for 0 damage. Two side-0 probes bracket
+    // backalley's afterBasicHit: 'aprobe' (sorted before it) reads the target's hp after the hit and predicts the
+    // next int(6); 'probe' (sorted after it) counts the draws in between.
+    const diceDb = factionDb(
+      {
+        bk1: [{ hp: 100000, ad: 100, armor: 0, range: 1, asMilli: 2000, maxMana: 0, critBp: 0 }, ['backalley']],
+        bk2: [{ hp: 100000, ad: 0, armor: 0, range: 10, asMilli: 2000, maxMana: 0, critBp: 0 }, ['backalley']],
+        prober: [DUMMY, ['aprobe', 'probe']],
+        weak: [{ ...DUMMY, hp: 400 }],
+      },
+      {},
+      (input) => addProbeTrait(input, 'aprobe'),
+    );
+    type Roll = { t: number; id: number; target: number; n: number; hpAfter: number; roll: number; draws: number };
+    let killingSixes = 0;
+    let zeroSixes = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const rolls: Roll[] = [];
+      const open: { atk: AttackInfo; d: number; roll: number; hpAfter: number }[] = [];
+      const count: number[] = [];
+      traitHooks.aprobe = () => ({
+        afterBasicHit(ctx, atk) {
+          if (atk.isCounter || !atk.attacker.unitId.startsWith('bk')) return;
+          open.push({ atk, d: ctx.rng.state.d, roll: rngFrom({ ...ctx.rng.state }).int(6), hpAfter: atk.target.hp });
+        },
+      });
+      traitHooks.probe = () => ({
+        afterBasicHit(ctx, atk) {
+          const i = open.findIndex((o) => o.atk === atk);
+          const o = open[i];
+          if (o === undefined) return;
+          open.splice(i, 1);
+          const id = atk.attacker.id;
+          const n = (count[id] ?? 0) + 1;
+          count[id] = n;
+          const draws = ctx.rng.state.d - o.d;
+          rolls.push({ t: ctx.t, id, target: atk.target.id, n, hpAfter: o.hpAfter, roll: o.roll, draws });
+        },
+      });
+      const r = simulateBattle(
+        fight(
+          [placed(1, 'bk1', at(0, 3)), placed(2, 'bk2', at(3, 3)), placed(3, 'prober', at(3, 6))],
+          [
+            placed(11, 'weak', at(0, 1)),
+            placed(12, 'weak', at(0, 2)),
+            placed(13, 'weak', at(0, 4)),
+            placed(14, 'weak', at(0, 5)),
+          ],
+          { seed },
+        ),
+        diceDb,
+        { record: true },
+      );
+      const label = `seed ${seed}`;
+      const events = r.events ?? [];
+      expect(r.outcome, label).toBe('side0');
+      expect(r.ticks, label).toBeLessThan(BATTLE_TICKS);
+      // bk1 is ids 0, bk2 1. Every 4th hit of each still draws exactly one roll, the rest none (rng order unchanged).
+      for (const h of rolls) expect(h.draws, `${label} unit ${h.id} hit ${h.n}`).toBe(h.n % 4 === 0 ? 1 : 0);
+      const fourths = rolls.filter((h) => h.n % 4 === 0);
+      // bk1's 4th, 8th, 12th and 16th hits each take a weakling to exactly hp 0.
+      expect(fourths.filter((h) => h.id === 0).map((h) => h.hpAfter), label).toEqual([0, 0, 0, 0]);
+      killingSixes += fourths.filter((h) => h.id === 0 && h.roll === 5).length;
+      zeroSixes += fourths.filter((h) => h.id === 1 && h.roll === 5).length;
+      // No six here can hit: no true damage at all, so no 0-amount event either.
+      expect(only(events, 'damage').filter((e) => e.dmg === 'true'), label).toEqual([]);
+    }
+    expect(killingSixes).toBeGreaterThan(0);
+    expect(zeroSixes).toBeGreaterThan(0);
+  });
 });
 
 describe('summonFailed and a full board (Review Focus 5, R22g)', () => {

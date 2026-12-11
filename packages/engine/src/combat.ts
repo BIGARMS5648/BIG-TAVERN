@@ -1,6 +1,9 @@
 import { IllegalAction } from './apply';
 import { attackOf, dealDamage, hasKeyword } from './damage';
 import { heroEntity, heroOwner, findMinion } from './targets';
+import type { EffectCtx } from './targets';
+import { resolveDeaths } from './deaths';
+import { springTraps } from './traps';
 import type { CardDb, EntityId, GameEvent, GameState, PlayerId } from './types';
 
 /** Throws unless `attacker` may attack `target` for player p; returns nothing. */
@@ -25,10 +28,14 @@ function checkLegal(s: GameState, p: PlayerId, attackerId: EntityId, targetId: E
 export function attack(s: GameState, p: PlayerId, attackerId: EntityId, targetId: EntityId, events: GameEvent[], db: CardDb): void {
   checkLegal(s, p, attackerId, targetId, db);
   events.push({ e: 'attack', attacker: attackerId, target: targetId });
-  // Task 6: the defender's traps spring here and may set `cancelled`
-  const cancelled = false as boolean;
+  const foe = (1 - p) as PlayerId;
+  const ctx: EffectCtx = { owner: foe, source: null, triggerSource: attackerId };
+  const kinds = targetId === heroEntity(foe) ? (['enemyAttacks', 'enemyAttacksHero'] as const) : (['enemyAttacks'] as const);
+  springTraps(s, foe, kinds, ctx, events, db);
+  resolveDeaths(s, events, db);
   const attacker = findMinion(s, attackerId);
-  if (!attacker || cancelled) {
+  if (s.phase === 'over') return;
+  if (!attacker || ctx.cancelled) {
     if (attacker) attacker.attacksMade += 1; // the attack is still used
     return;
   }

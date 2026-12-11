@@ -91,7 +91,7 @@ function runEffect(s: GameState, fx: Effect, ability: Ability, ctx: EffectCtx, e
       break;
     case 'windDown': break; // Task 7
     case 'addHeat': break; // Task 7
-    case 'cancelAttack': break; // Task 6
+    case 'cancelAttack': ctx.cancelled = true; break;
   }
 }
 

@@ -1,5 +1,8 @@
 import { IllegalAction } from './apply';
-import { runAbility, summon, MAX_BOARD } from './effects';
+import { summon, MAX_BOARD } from './effects';
+import { resolveDeaths } from './deaths';
+import { resolveAbility } from './triggers';
+import { setTrap, springTraps } from './traps';
 import { heroEntity, isChooseSpec, isValidChoice, validChoices } from './targets';
 import type { EffectCtx } from './targets';
 import type { Ability, CardDb, EntityId, GameEvent, GameState, PlayerId, TargetSpec, Trigger } from './types';
@@ -62,8 +65,13 @@ export function playCard(
     const id = summon(s, p, ref.cardId, at, events, db);
     if (id === null) return;
     for (const ab of abilities) {
-      if (ab.on === 'play') runAbility(s, ab, { owner: p, source: id, host: id, chosen }, events, db);
+      if (ab.on === 'play') resolveAbility(s, ab, { owner: p, source: id, host: id, chosen }, events, db);
     }
+    // Task 7: heat
+    resolveDeaths(s, events, db);
+    const foe = (1 - p) as PlayerId;
+    springTraps(s, foe, 'enemyPlaysMinion', { owner: foe, source: null, triggerSource: id }, events, db);
+    resolveDeaths(s, events, db);
     return;
   }
   if (def.type === 'spell') {
@@ -72,11 +80,19 @@ export function playCard(
     pl.hand.splice(idx, 1);
     events.push({ e: 'play', p, card: ref.id, cardId: ref.cardId });
     for (const ab of abilities) {
-      if (ab.on === 'cast') runAbility(s, ab, { owner: p, source: null, chosen }, events, db);
+      if (ab.on === 'cast') resolveAbility(s, ab, { owner: p, source: null, chosen }, events, db);
     }
+    resolveDeaths(s, events, db);
+    const foe = (1 - p) as PlayerId;
+    springTraps(s, foe, 'enemyCastsSpell', { owner: foe, source: null }, events, db);
+    resolveDeaths(s, events, db);
     return;
   }
-  throw new IllegalAction(`cannot play a ${def.type} yet`); // traps: Task 6, parts: Task 7
+  if (def.type === 'trap') {
+    setTrap(s, p, cardEntity, events, db);
+    return;
+  }
+  throw new IllegalAction(`cannot play a ${def.type} yet`); // parts: Task 7
 }
 
 export function useHeroAbility(s: GameState, p: PlayerId, target: EntityId | undefined, events: GameEvent[], db: CardDb): void {
@@ -87,5 +103,5 @@ export function useHeroAbility(s: GameState, p: PlayerId, target: EntityId | und
   const chosen = checkTarget(s, [hero.ability], hero.ability.on, p, target, true, db);
   pay(s, p, hero.abilityCost);
   pl.abilityUsedOnTurn = s.turn;
-  runAbility(s, hero.ability, { owner: p, source: heroEntity(p), chosen }, events, db);
+  resolveAbility(s, hero.ability, { owner: p, source: heroEntity(p), chosen }, events, db);
 }

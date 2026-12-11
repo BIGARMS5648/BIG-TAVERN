@@ -37,6 +37,13 @@ export const FIX_CARDS: CardDef[] = [
   { id: 't-suicide', name: 't-suicide', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 30, to: 'friendlyHero' }, { k: 'heal', n: 30, to: 'friendlyHero' }] }] },
   { id: 't-purge', name: 't-purge', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 5, to: 'allEnemyMinions' }, { k: 'damage', n: 30, to: 'enemyHero' }] }] },
   { id: 't-nova', name: 't-nova', faction: 'neutral', type: 'spell', rarity: 'common', cost: 0, abilities: [{ on: 'cast', do: [{ k: 'damage', n: 30, to: 'enemyHero' }, { k: 'damage', n: 30, to: 'friendlyHero' }] }] },
+  { ...minion('t-echo', 1, 1, 1), abilities: [{ on: 'death', do: [{ k: 'summon', card: 't-echo' }, { k: 'damage', n: 1, to: 'allMinions' }] }] },
+  { ...minion('t-death-summon', 2, 1, 1), abilities: [{ on: 'death', do: [{ k: 'summon', card: 't-vanilla-1-1' }] }] },
+  { ...minion('t-ticker', 1, 0, 3), abilities: [{ on: 'turnStart', do: [{ k: 'damage', n: 1, to: 'enemyHero' }] }] },
+  { id: 't-pit', name: 't-pit', faction: 'neutral', type: 'trap', rarity: 'common', cost: 1, trap: 'enemyAttacks', abilities: [{ on: 'cast', do: [{ k: 'destroy', to: 'triggerSource' }] }] },
+  { id: 't-ambush', name: 't-ambush', faction: 'neutral', type: 'trap', rarity: 'common', cost: 1, trap: 'enemyPlaysMinion', abilities: [{ on: 'cast', do: [{ k: 'damage', n: 2, to: 'triggerSource' }] }] },
+  { id: 't-ward', name: 't-ward', faction: 'neutral', type: 'trap', rarity: 'common', cost: 1, trap: 'enemyCastsSpell', abilities: [{ on: 'cast', do: [{ k: 'armor', n: 3 }] }] },
+  { id: 't-grave', name: 't-grave', faction: 'neutral', type: 'trap', rarity: 'common', cost: 1, trap: 'friendlyMinionDies', abilities: [{ on: 'cast', do: [{ k: 'summon', card: 't-vanilla-3-3' }] }] },
 ];
 
 export const FIX_HEROES: HeroDef[] = [

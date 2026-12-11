@@ -1,5 +1,6 @@
 import { IllegalAction } from './apply';
-import { checkGameOver } from './deaths';
+import { checkGameOver, resolveDeaths } from './deaths';
+import { fireAll } from './triggers';
 import { dealDamage } from './damage';
 import { heroEntity } from './targets';
 import type { CardDb, GameEvent, GameState, PlayerId } from './types';
@@ -50,7 +51,8 @@ export function startTurn(s: GameState, events: GameEvent[], db: CardDb): void {
   events.push({ e: 'coins', p, coins: pl.coins, maxCoins: pl.maxCoins, debt: pl.debt });
   for (const m of pl.board) m.attacksMade = 0;
   // Task 7: windup ticks
-  // Task 6: turnStart triggers
+  fireAll(s, p, 'turnStart', events, db);
+  resolveDeaths(s, events, db);
   if (s.phase === 'over') return;
   drawCard(s, p, events, db);
 }
@@ -58,7 +60,9 @@ export function startTurn(s: GameState, events: GameEvent[], db: CardDb): void {
 /** End the active player's turn and start the opponent's. */
 export function endTurn(s: GameState, events: GameEvent[], db: CardDb): void {
   const p = s.active;
-  // Task 6: turnEnd triggers
+  fireAll(s, p, 'turnEnd', events, db);
+  resolveDeaths(s, events, db);
+  if (s.phase === 'over') return;
   for (const pl of s.players) for (const m of pl.board) m.tempAtk = 0;
   for (const m of s.players[p].board) if (m.frozenOnTurn !== null && m.frozenOnTurn < s.turn) m.frozenOnTurn = null;
   events.push({ e: 'turnEnd', p });

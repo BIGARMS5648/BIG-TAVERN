@@ -1,4 +1,5 @@
-import { runAbility } from './effects';
+import { fire } from './triggers';
+import { springTraps } from './traps';
 import type { MinionState, CardDb, GameEvent, GameState, PlayerId } from './types';
 
 /**
@@ -42,10 +43,11 @@ export function resolveDeaths(s: GameState, events: GameEvent[], db: CardDb): vo
     }
     // Once the game is over the dead are still recorded, but their abilities do not fire.
     for (const { m, at } of fallen) {
-      for (const ab of db.card(m.cardId).abilities ?? []) {
-        if (ab.on !== 'death' || s.phase === 'over') continue;
-        runAbility(s, ab, { owner: m.owner, source: m.id, host: m.id, summonAt: at }, events, db);
-        checkGameOver(s, events);
+      if (s.phase === 'over') break;
+      fire(s, m, 'death', { summonAt: at }, events, db);
+      if (checkGameOver(s, events)) break;
+      if (m.owner !== s.active) {
+        springTraps(s, m.owner, 'friendlyMinionDies', { owner: m.owner, source: null, triggerSource: m.id }, events, db);
       }
     }
   }

@@ -286,6 +286,39 @@ describe('closeOpening and the start of prep', () => {
     expect(player(s, 1).gold).toBe(67);
   });
 
+  it('a PvP win pays the win bonus once, at the next prep, even when a creep round follows (R37)', () => {
+    const { s, db } = prepAt(2, 2, 6);
+    for (const p of s.players) Object.assign(p, { gold: 0, streak: 0, lastWonPvp: false });
+    let winner = -1;
+    finishWith(s, db, (job) => {
+      winner = job.a;
+      return result('side0', [surv()]);
+    });
+    const loser = 1 - winner;
+    expect([s.stage, s.round]).toEqual([2, 7]);
+    // 2-7 prep: base 5, win bonus 1 for the winner only.
+    expect(player(s, winner).gold).toBe(6);
+    expect(player(s, loser).gold).toBe(5);
+    expect(player(s, winner).lastWonPvp).toBe(false);
+    // The creep round: whatever its result, the 3-1 prep pays no bonus.
+    for (const p of s.players) p.gold = 0;
+    finishWith(s, db, () => result('side1', [], [surv()]));
+    expect([s.stage, s.round]).toEqual([3, 1]);
+    expect(player(s, winner).gold).toBe(player(s, loser).gold);
+    expect(player(s, winner).lastWonPvp).toBe(false);
+  });
+
+  it('a creep round after a PvP loss pays no win bonus', () => {
+    const { s, db } = prepAt(2, 2, 6);
+    for (const p of s.players) Object.assign(p, { gold: 0, streak: 0, lastWonPvp: true });
+    finishWith(s, db, () => result('draw'));
+    // A draw is not a win: the 2-7 prep paid base income only.
+    for (const p of s.players) expect(p.gold).toBe(5);
+    for (const p of s.players) p.gold = 0;
+    finishWith(s, db, () => result('side0', [surv()]));
+    expect(player(s, 0).gold).toBe(player(s, 1).gold);
+  });
+
   it('stage 1 pays the base income only', () => {
     const { s, db } = prepAt(2, 1, 2);
     Object.assign(player(s, 0), { gold: 30, streak: -5 });
@@ -443,7 +476,8 @@ describe('finishBattles', () => {
       { seat: 1, result: 'loss', damage: 8 },
     ]);
     expect([report.stage, report.round, report.ended, report.eliminated]).toEqual([3, 1, false, []]);
-    expect(player(s, 0)).toMatchObject({ hp: 100, streak: 3, lastWonPvp: true });
+    // The bonus flag is paid and cleared by the prep that finishBattles opens (R37).
+    expect(player(s, 0)).toMatchObject({ hp: 100, streak: 3, lastWonPvp: false });
     expect(player(s, 1)).toMatchObject({ hp: 92, streak: -1, lastWonPvp: false });
   });
 
@@ -463,7 +497,7 @@ describe('finishBattles', () => {
 
   it('a creep loss or draw costs one hp per surviving creep and leaves streaks alone', () => {
     const { s, db } = prepAt(3, 2, 7);
-    const before = s.players.map((p, i) => Object.assign(p, { streak: [3, -2, 0][i]!, lastWonPvp: i === 0 }));
+    const before = s.players.map((p, i) => Object.assign(p, { streak: [3, -2, 0][i]!, lastWonPvp: false }));
     const snapshot = before.map((p) => [p.streak, p.lastWonPvp]);
     const report = finishWith(s, db, (job) =>
       [result('side1', [], [surv(1), surv(2), surv(1, true)]), result('draw', [surv()], [surv(3)]), result('side0', [surv()])][
@@ -514,7 +548,7 @@ describe('finishBattles', () => {
         { seat: leftover, result: 'loss', damage: 5 },
       ].sort((x, y) => x.seat - y.seat),
     );
-    expect(player(s, owner)).toMatchObject({ hp: 100, streak: 1, lastWonPvp: true, gearParts: 4, items: [] });
+    expect(player(s, owner)).toMatchObject({ hp: 100, streak: 1, lastWonPvp: false, gearParts: 4, items: [] });
     expect(player(s, owner).recentOpponents).toEqual([opponent]);
     expect(player(s, opponent).recentOpponents).toEqual([owner]);
     expect(player(s, leftover)).toMatchObject({ hp: 95, streak: -1, lastWonPvp: false, gearParts: 4 });

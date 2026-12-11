@@ -487,6 +487,28 @@ describe('battle core: attacks and damage', () => {
     expect(events.filter((e) => e.k === 'damage' && e.src === 0)).toEqual([]);
   });
 
+  it('a melee hit is cancelled when the attacker is stunned during the windup; a projectile in flight still lands', () => {
+    const db = dbWith((input) => {
+      addProbeTrait(input, 'probe');
+      addUnit(input, 'brawl', 'g1b', { range: 1, maxMana: 0, critBp: 0 }, ['probe']);
+      addUnit(input, 'archer', 'g1b', { range: 3, maxMana: 0, critBp: 0 }, ['probe']);
+    });
+    // Unit 0 is stunned at t=1: its melee hit would land at t=4, its projectile at t=2.
+    traitHooks.probe = (_level, side) => ({
+      tick: (ctx) => {
+        const u = ctx.units[0];
+        if (side === 0 && ctx.t === 1 && u) ctx.applyStun(u, 30, 'stun');
+      },
+    });
+    const dealt = (shooter: string) =>
+      eventsOf(battle([placed(1, shooter, at(0, 3))], [placed(2, 'g1b', at(0, 3))]), db)
+        .filter((e) => e.k === 'damage' && e.src === 0)
+        .map((e) => (e.k === 'damage' ? e.t : -1));
+    // The stun lasts until t=31: the swing at t=4 is cancelled, the next one (started at 31) lands at 35.
+    expect(dealt('brawl')[0]).toBe(35);
+    expect(dealt('archer')[0]).toBe(2);
+  });
+
   it('units that kill each other in the same tick both die: a draw with both killers recorded', () => {
     const db = dbWith((input) => {
       addUnit(input, 'twin', 'g1b', { critBp: 0, maxMana: 0 });

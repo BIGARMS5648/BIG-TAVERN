@@ -12,7 +12,7 @@ import {
   TICKS_PER_SECOND,
 } from '../rules';
 import { attackIntervalTicks } from './stats';
-import { reducedHeal, statWithBuffs } from './status';
+import { isDisabled, reducedHeal, statWithBuffs } from './status';
 import type { AttackInfo, BattleCtx, BattleHooks, BattleUnit, DamageOpts, DamageType, ReactionRole } from './types';
 
 /** The reactions one basic hit queued during its own resolution, by role (R25). */
@@ -183,7 +183,7 @@ export function basicHit(ctx: EngineCtx, attacker: BattleUnit, target: BattleUni
 /**
  * Starts a basic attack: +mana for the attacker, next attack after the attack interval, and the hit
  * scheduled for t + windup (melee: range <= 1) or t + 2 x distance (ranged). A melee hit is
- * cancelled if the attacker is dead when it lands; any hit on a dead target fizzles.
+ * cancelled if the attacker is dead, stunned or frozen when it lands (a projectile in flight still lands); any hit on a dead target fizzles.
  */
 export function startAttack(ctx: EngineCtx, u: BattleUnit, target: BattleUnit): void {
   u.attackCount += 1;
@@ -193,7 +193,7 @@ export function startAttack(ctx: EngineCtx, u: BattleUnit, target: BattleUnit): 
   const hitAt = melee ? ctx.t + MELEE_WINDUP_TICKS : ctx.t + PROJECTILE_TICKS_PER_HEX * distance(u.hex, target.hex);
   ctx.emit({ k: 'attack', id: u.id, target: target.id, hitAt });
   ctx.schedule(hitAt, () => {
-    if (melee && !u.alive) return;
+    if (melee && (!u.alive || isDisabled(u, ctx.t))) return;
     if (!target.alive) return;
     basicHit(ctx, u, target, false);
   });

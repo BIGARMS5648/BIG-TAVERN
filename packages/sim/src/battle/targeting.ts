@@ -54,14 +54,14 @@ export function farthestEnemy(units: readonly BattleUnit[], u: BattleUnit): Batt
 }
 
 /**
- * The living ally of `u` (u included) with the lowest floor(hp x BP / maxHp); ties go to the lowest id.
+ * The living ally of `u` (u included, hp > 0: a dying unit is no heal target) with the lowest floor(hp x BP / maxHp); ties go to the lowest id.
  * Null only if `u` itself is not alive and has no living ally.
  */
 export function lowestHpAlly(units: readonly BattleUnit[], u: BattleUnit): BattleUnit | null {
   let best: BattleUnit | null = null;
   let bestRatio = 0;
   for (const o of units) {
-    if (!o.alive || o.side !== u.side) continue;
+    if (!o.alive || o.hp <= 0 || o.side !== u.side) continue;
     const ratio = idiv(o.hp * BP, Math.max(1, o.maxHp));
     if (best === null || ratio < bestRatio) {
       best = o;

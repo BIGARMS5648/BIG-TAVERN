@@ -300,6 +300,26 @@ describe('everyThirdDouble (repeater-crossbow)', () => {
     expect(only(events, 'death').map((e) => [e.t, e.id])).toEqual([[52, 1]]);
   });
 
+  it('a holder that is disabled when the queued extra hit drains does not strike it (R26)', () => {
+    // A side-1 probe stuns the holder when its 3rd hit lands (its hook runs before the item hook); the extra hit
+    // is queued after that, and is skipped at drain because the holder is stunned. The control has no stun.
+    const run = (stun: boolean): (string | number)[][] => {
+      let hits = 0;
+      traitHooks.probe = () => ({
+        afterBasicHit(ctx, atk) {
+          if (!stun || atk.attacker !== ctx.units[0]) return;
+          hits += 1;
+          if (hits === 3) ctx.applyStun(atk.attacker, 20, 'stun');
+        },
+      });
+      return damage(eventsOf(duel('striker', ['repeater-crossbow'], 'prober'), db), 60)
+        .filter(([, src]) => src === 0)
+        .map(([t, , , amount]) => [t, amount]);
+    };
+    expect(run(false)).toEqual([[2, 100], [27, 100], [52, 100], [52, 100]]);
+    expect(run(true)).toEqual([[2, 100], [27, 100], [52, 100]]);
+  });
+
   it('a holder that dies with its 3rd shot in flight: the shot lands (R24 c) but strikes no extra hit', () => {
     // The holder (4,3) shoots the dummy 4 hexes away (id 3) at t = 0, 25, 50; hits land at 8, 33, 58. A side-1
     // probe kills the holder at t=51, or at t=59 for the control. A far side-0 dummy (id 1) keeps the battle going.
@@ -617,6 +637,59 @@ describe('reflect (spiked-mail)', () => {
     expect([asSide0.outcome, asSide1.outcome]).toEqual(['side0', 'side1']);
     expect(asSide1.ticks).toBe(asSide0.ticks);
     expect(asSide1.survivors).toEqual([asSide0.survivors[1], asSide0.survivors[0]]);
+  });
+
+  it('side mirror: a duelist on both sides and an inline rng user keep the rng stream symmetric (R25, M5)', () => {
+    // Each side: a back-row prober (iid 1 / 4, attack intervals 25 / 30 ticks) that rolls 50% inline after each of
+    // its hits to add 3 true damage, and a front-row duelist (iid 2 / 3) countering 50%. The two probers and the
+    // two duelists strike at different ticks (up to t=60), because hits of different sides on one tick are ordered
+    // by the per-tick coin, not by the sides.
+    // The duelist roll happens inside the queued reaction, so the order of the rolls follows the hits, not the
+    // sides: swapping the boards gives the same log by iid, for every seed.
+    const db = itemDb(
+      {
+        prober1: [{ ...STRIKER, asMilli: 800, hp: 100000 }, ['probe']],
+        prober2: [{ ...STRIKER, asMilli: 666, hp: 100000 }, ['probe']],
+        duelA: [{ ...DUMMY, ad: 40, range: 2 }, ['duelist']],
+        duelB: [{ ...DUMMY, ad: 40, range: 1 }, ['duelist']],
+      },
+      (input) => {
+        input.traits.push({
+          id: 'duelist',
+          name: 'duelist',
+          kind: 'job',
+          breakpoints: [1, 2, 3],
+          params: { counterBp: [5000, 5000, 5000] },
+          text: 'test',
+          implemented: true,
+        });
+      },
+    );
+    traitHooks.probe = (_level, side) => ({
+      afterBasicHit(ctx, atk) {
+        if (atk.attacker.side !== side || atk.isCounter || !atk.attacker.unitId.startsWith('prober')) return;
+        if (ctx.rng.chance(5000)) ctx.dealDamage(atk.attacker, atk.target, 3, 'true');
+      },
+    });
+    const left = [placed(1, 'prober1', at(3, 3)), placed(2, 'duelA', at(0, 3))];
+    const right = [placed(3, 'prober2', at(2, 3)), placed(4, 'duelB', at(0, 3))];
+    const view = (input: BattleInput) => {
+      const events = simulateBattle(input, db, { record: true }).events ?? [];
+      const iid = iids(events);
+      return events
+        .filter((e) => e.t <= 60)
+        .flatMap((e): (string | number | null)[][] =>
+          e.k === 'damage' ? [[e.t, iid(e.src), iid(e.id), e.amount, e.dmg]] : [],
+        )
+        .sort((x, y) => (x[0] as number) - (y[0] as number) || JSON.stringify(x).localeCompare(JSON.stringify(y)));
+    };
+    let counters = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const a = view(battle(left, right, seed));
+      expect(view(battle(right, left, seed))).toEqual(a);
+      counters += a.filter((e) => e[4] === 'physical' && (e[1] === 2 || e[1] === 4)).length;
+    }
+    expect(counters).toBeGreaterThan(20);
   });
 
   it('side mirror: the reflect drains before the extra hit on either side, in the same order (R25)', () => {

@@ -3,6 +3,7 @@ import type { EngineCtx } from '../src/battle/combat';
 import { simulateBattleDebug } from '../src/battle/sim';
 import { castSkill } from '../src/battle/skills';
 import { applyHealReduction } from '../src/battle/status';
+import { lowestHpAlly } from '../src/battle/targeting';
 import { traitHooks } from '../src/battle/traits';
 import type { BattleEvent, BattleUnit, PlacedUnit } from '../src/battle/types';
 import type { ContentDb, ContentInput, EffectDef, SkillDef, UnitDef } from '../src/content/types';
@@ -380,6 +381,12 @@ describe('skills: casting, targets and statuses', () => {
     expect(run([300, 500, 400])).toEqual([2]);
     // R18(b): a barely hurt caster (9990) among full-hp allies heals itself.
     expect(run([600, 1000, 999])).toEqual([2]);
+  });
+
+  it('lowestHpAlly never picks a dying ally (alive flag still set, hp <= 0), even with the lowest ratio', () => {
+    const unit = (id: number, hp: number): BattleUnit => ({ id, side: 0, alive: true, hp, maxHp: 1000 }) as BattleUnit;
+    const units = [unit(0, 0), unit(1, -20), unit(2, 500), unit(3, 900)];
+    expect(lowestHpAlly(units, unit(3, 900))?.id).toBe(2);
   });
 
   it('densest picks the enemy with the most enemies within 1 hex; ties go to the lowest row, then col', () => {

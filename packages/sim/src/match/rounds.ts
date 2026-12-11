@@ -41,6 +41,7 @@ function startPrep(s: MatchState, db: ContentDb): void {
   for (const p of s.players) {
     if (!p.alive) continue;
     p.gold += prepIncome(p, s.stage, s.round);
+    p.lastWonPvp = false; // R37: a PvP win pays its +1 once, at the next prep
     addXp(p, AUTO_XP);
     const wasLocked = p.locked;
     rollShop(s, p.seat, db, { respectLock: true });

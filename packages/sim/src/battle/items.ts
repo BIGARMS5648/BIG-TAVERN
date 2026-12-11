@@ -6,6 +6,7 @@
 // This file must not import skills.ts (skills -> init -> traits -> items would make a cycle).
 import { mulBp } from '../core/math';
 import { hitRaw } from './combat';
+import { isDisabled } from './status';
 import { isPulseTick } from './traits/common';
 import type { BattleUnit, ItemHookFactory } from './types';
 
@@ -50,8 +51,8 @@ export const itemEffectHooks: Record<string, ItemHookFactory> = {
    * queues one extra ctx.basicHit(holder, same target, isCounter true) as an 'attacker' reaction (R21 a, R25), so it
    * comes after the hit's 'target' reactions (a counter, a reflect) on either side. It has no attack event and no
    * attack mana, is never countered, and advances no "every Nth" count. At drain it is skipped if the holder is dead
-   * (the alive flag, as the engine uses the word) or the target is no longer standing (an empty hit, skipped as
-   * R23 (2) does); a holder that a reflect of the same hit took to hp <= 0 still strikes (R25 2).
+   * (the alive flag, as the engine uses the word), the holder is stunned or frozen (R26: an extra hit is
+   * an action), or the target is no longer standing (an empty hit, skipped as R23 (2) does); a holder that a reflect of the same hit took to hp <= 0 still strikes (R25 2).
    */
   everyThirdDouble: (holder) => {
     let hits = 0;
@@ -62,7 +63,7 @@ export const itemEffectHooks: Record<string, ItemHookFactory> = {
         if (hits % DOUBLE_EVERY !== 0) return;
         const target = atk.target;
         ctx.queueReaction('attacker', () => {
-          if (holder.alive && standing(target)) ctx.basicHit(holder, target, true);
+          if (holder.alive && !isDisabled(holder, ctx.t) && standing(target)) ctx.basicHit(holder, target, true);
         });
       },
     };

@@ -37,4 +37,14 @@ export const summons: UnitDef[] = [
     skill: { ...NO_SKILL, effects: [] },
     kind: 'summon',
   },
+  {
+    id: 'tree-spirit',
+    name: '나무 정령',
+    cost: 1,
+    traits: [],
+    role: 'front',
+    stats: plainStats({ hp: 500, ad: 40, armor: 25, mr: 25, asMilli: 650, range: 1 }),
+    skill: { ...NO_SKILL, effects: [] },
+    kind: 'summon',
+  },
 ];

@@ -61,38 +61,38 @@ const rows: Row[] = [
     skill: skill('대작 조립', 'self', [{ kind: 'summon', unitId: 'masterwork', count: t(1, 1, 2) }],
       `대작 기계 ${j(t(1, 1, 2))}기를 불러낸다.`),
   },
-  // oathbound
+  // elderwood
   {
-    id: 'test-ob-duelist-1', name: '시험-서약 결투사', faction: 'oathbound', job: 'duelist', cost: 1,
+    id: 'test-ew-duelist-1', name: '시험-숲 결투사', faction: 'elderwood', job: 'duelist', cost: 1,
     hp: 560, ad: 44, range: 1, maxMana: 60, startMana: 10,
-    skill: skill('검 끝의 맹세', 'current', [{ kind: 'stun', ticks: t(20, 30, 40), area: { shape: 'target' } }],
+    skill: skill('가시 찌르기', 'current', [{ kind: 'stun', ticks: t(20, 30, 40), area: { shape: 'target' } }],
       `대상을 ${j(t(20, 30, 40))}틱 동안 기절시킨다.`),
   },
   {
-    id: 'test-ob-sage-2', name: '시험-서약 점술사', faction: 'oathbound', job: 'sage', cost: 2,
+    id: 'test-ew-sage-2', name: '시험-숲 점술사', faction: 'elderwood', job: 'sage', cost: 2,
     hp: 680, ad: 52, range: 4, maxMana: 80, startMana: 20,
-    skill: skill('영혼 사슬', 'current', [{ kind: 'chain', dmg: 'magic', amount: { base: t(100, 150, 230), scale: 'ap' }, bounces: t(2, 3, 4) }],
+    skill: skill('덩굴 사슬', 'current', [{ kind: 'chain', dmg: 'magic', amount: { base: t(100, 150, 230), scale: 'ap' }, bounces: t(2, 3, 4) }],
       `마법 피해 ${j(t(100, 150, 230))}가 적 사이를 ${j(t(2, 3, 4))}번 튄다.`),
   },
   {
-    id: 'test-ob-berserker-2', name: '시험-서약 광전사', faction: 'oathbound', job: 'berserker', cost: 2,
+    id: 'test-ew-berserker-2', name: '시험-숲 광전사', faction: 'elderwood', job: 'berserker', cost: 2,
     hp: 740, ad: 58, range: 1, maxMana: 70, startMana: 0,
-    skill: skill('죽음의 도약', 'farthest', [
+    skill: skill('야수의 도약', 'farthest', [
       { kind: 'leap', to: 'farthestEnemy' },
       { kind: 'damage', dmg: 'physical', amount: { base: t(15000, 22500, 34000), scale: 'adBp' }, area: { shape: 'radius', center: 'self', r: 1 } },
     ], `가장 먼 적에게 뛰어들어 주변 적에게 공격력의 ${j(t(150, 225, 340))}%만큼 물리 피해.`),
   },
   {
-    id: 'test-ob-herbalist-3', name: '시험-서약 약사', faction: 'oathbound', job: 'herbalist', cost: 3,
+    id: 'test-ew-herbalist-3', name: '시험-숲 약사', faction: 'elderwood', job: 'herbalist', cost: 3,
     hp: 880, ad: 63, range: 3, maxMana: 90, startMana: 10,
     skill: skill('쓴 약초', 'lowestHpAlly', [{ kind: 'heal', amount: { base: t(200, 300, 450), scale: 'ap' }, area: { shape: 'target' } }],
       `체력이 가장 낮은 아군을 ${j(t(200, 300, 450))}만큼 치유한다.`),
   },
   {
-    id: 'test-ob-shieldbearer-4', name: '시험-서약 방패기사', faction: 'oathbound', job: 'shieldbearer', cost: 4,
+    id: 'test-ew-shieldbearer-4', name: '시험-숲 방패기사', faction: 'elderwood', job: 'shieldbearer', cost: 4,
     hp: 1060, ad: 72, range: 1, maxMana: 100, startMana: 20,
-    skill: skill('망령 소환', 'self', [{ kind: 'summon', unitId: 'wraith-knight', count: t(1, 1, 2) }],
-      `망령 기사 ${j(t(1, 1, 2))}기를 불러낸다.`),
+    skill: skill('정령 부르기', 'self', [{ kind: 'summon', unitId: 'tree-spirit', count: t(1, 1, 2) }],
+      `나무 정령 ${j(t(1, 1, 2))}기를 불러낸다.`),
   },
   // frostfang
   {

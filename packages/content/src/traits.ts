@@ -1,6 +1,6 @@
 import type { TraitDef } from '@big-tavern/sim';
 
-export const STAGE1_FACTIONS = ['gearworks', 'oathbound', 'frostfang', 'backalley'] as const;
+export const STAGE1_FACTIONS = ['gearworks', 'elderwood', 'frostfang', 'backalley'] as const;
 
 const BP: number[] = [2, 4, 6];
 
@@ -22,8 +22,8 @@ export const traits: TraitDef[] = [
   faction(
     'oathbound',
     '검은 서약',
-    '아군이든 적이든 쓰러질 때마다 영혼이 모이고, {soulsNeeded}개가 차면 위력 {knightPowerBp}bp의 거대한 망령 기사가 일어난다.',
-    { soulsNeeded: [8, 6, 5], knightPowerBp: [10000, 15000, 22000] },
+    '아군이든 적이든 쓰러질 때마다 영혼이 모이고, 정해진 수가 차면 거대한 망령 기사가 일어난다.',
+    null,
   ),
   faction(
     'frostfang',
@@ -64,8 +64,8 @@ export const traits: TraitDef[] = [
   faction(
     'elderwood',
     '천년 숲',
-    '숲 손님 옆 빈칸에 묘목이 자라 있다가 전투가 시작되면 나무 정령으로 깨어나 함께 싸운다.',
-    null,
+    '숲 손님 옆 빈칸에 묘목이 자라 있다가, 전투가 시작되면 위력 {spiritPowerBp}bp의 나무 정령 {spirits}그루로 깨어나 함께 싸운다.',
+    { spirits: [2, 3, 5], spiritPowerBp: [10000, 13000, 17000] },
   ),
   faction(
     'thunderpeak',

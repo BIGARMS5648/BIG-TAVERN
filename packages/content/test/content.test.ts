@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { recipeKey } from '@big-tavern/sim';
 import type { EffectDef } from '@big-tavern/sim';
 import { baseContent, STAGE1_FACTIONS } from '../src/index';
-import { testContent } from '../src/testing/test-roster';
+import { testContent, testRoster } from '../src/testing/test-roster';
 
 const FORBIDDEN = [
   '증강', '회전초밥', '전설이',
@@ -27,7 +27,7 @@ describe('content', () => {
   const db = testContent();
 
   it('builds', () => {
-    expect(Object.keys(db.units).length).toBe(20 + 2 + 3);
+    expect(Object.keys(db.units).length).toBe(20 + 3 + 3);
   });
 
   it('has 20 traits: 10 factions and 10 jobs', () => {
@@ -148,5 +148,20 @@ describe('content', () => {
         if (e.kind === 'summon') expect(db.units[e.unitId]?.kind).toBe('summon');
       }
     }
+  });
+
+  it('stage-1 swap: elderwood implemented, oathbound parked, tree-spirit summon exists', () => {
+    const ew = db.traits['elderwood'];
+    expect(ew?.implemented).toBe(true);
+    expect(ew?.params['spirits']).toEqual([2, 3, 5]);
+    const ob = db.traits['oathbound'];
+    expect(ob?.implemented).toBe(false);
+    expect(ob?.params).toEqual({});
+    const ts = db.units['tree-spirit'];
+    expect(ts?.kind).toBe('summon');
+    expect(ts?.stats.hp).toBe(500);
+    expect(ts?.stats.maxMana).toBe(0);
+    expect(testRoster.filter((u) => u.traits.includes('oathbound')).length).toBe(0);
+    expect(testRoster.filter((u) => u.traits.includes('elderwood')).length).toBe(5);
   });
 });

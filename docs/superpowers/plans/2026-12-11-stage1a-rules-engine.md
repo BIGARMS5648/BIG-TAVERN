@@ -74,7 +74,7 @@
 - Base income at the start of prep: round 1-1 → 0 (opening), 1-2 → 2, 1-3 → 2, 1-4 → 3; from stage 2 on → 5.
 - Interest from stage 2 on: `min(5, floor(gold / 10))`.
 - Streak bonus from stage 2 on, by |streak|: 0–1 → 0, 2–3 → 1, 4 → 2, ≥5 → 3.
-- Win bonus: +1 if the player won their last PvP battle.
+- Win bonus: +1 for each PvP battle the player won, paid once at the next prep. A creep round in between does not pay it again (R37).
 - Streaks count PvP only: a win extends or starts a win streak; a loss or a draw extends or starts a loss streak. Creep rounds leave the streak alone.
 - Sell value: 1★ = cost; 2★ = cost × 3 − (cost > 1 ? 1 : 0); 3★ = cost × 9 − (cost > 1 ? 1 : 0).
 
@@ -420,7 +420,7 @@ Tests:
     - `heal(src, target, amount)`, `addShield(target, amount, ticks)`, `applyStun(target, ticks, kind: 'stun' | 'frozen')`
     - `summon(side, unitId, origin: Hex, powerBp: number): BattleUnit | null`
     - `nearestEmptyHex(origin): Hex | null` — BFS in neighbour order over all 56 hexes, skipping occupied or reserved hexes
-  - `BattleHooks`, all optional: `battleStart(ctx)`, `tick(ctx)`, `modifyBasicAttack(ctx, atk: AttackInfo)` (with `AttackInfo = { attacker; target; raw; crit; bonusBp; isCounter }`), `afterBasicHit(ctx, atk, dealt)`, `afterDamage(ctx, target, src, dealt, dmg)`, `afterCast(ctx, caster)`, `onDeath(ctx, dead, killer)`. `traits/index.ts` exports `traitHooks: Record<string, (level: number) => BattleHooks>` and `itemHooks: Record<string, BattleHooks>`. Both are empty for now.
+  - `BattleHooks`, all optional: `preBattle(ctx)` (positional setup, R22a), `battleStart(ctx)`, `tick(ctx)`, `modifyBasicAttack(ctx, atk: AttackInfo)` (with `AttackInfo = { attacker; target; raw; crit; bonusBp; isCounter }`), `afterBasicHit(ctx, atk, dealt)`, `afterDamage(ctx, target, src, dealt, dmg)`, `afterCast(ctx, caster)`, `onDeath(ctx, dead, killer)`. `traits/index.ts` exports `traitHooks: Record<string, (level: number) => BattleHooks>` and `itemHooks: Record<string, BattleHooks>`. Both are empty for now.
 
 **Rules this task pins:**
 - Ids: side 0 units sorted by local (row, col) get 0..n−1; side 1 continues; summons take the next id.
@@ -528,14 +528,14 @@ Tests:
 **Interfaces:**
 - Consumes: Tasks 7–8 and the Task 5 params.
 - Produces hooks:
-  - **gearworks:** at battleStart, summon `masterwork` at `nearestEmptyHex(toBattle(side, {row: 3, col: 3}))`. powerBp = `10000 + partStepBp × gearParts` (from `BattleSideInput.gearParts`), times the stage scaling. Weapon tiers by `gearParts` ≥ 4 / 8 / 12:
+  - **gearworks:** at preBattle (R22b), summon `masterwork` at `nearestEmptyHex(toBattle(side, {row: 3, col: 3}))`. powerBp = `10000 + partStepBp × gearParts` (from `BattleSideInput.gearParts`), times the stage scaling. Weapon tiers by `gearParts` ≥ 4 / 8 / 12:
     - tier 1: its basic hits splash 3000bp to adjacent enemies (same rule as artillery)
     - tier 2: +4000 asBp
     - tier 3: range 2
     - Emit `trait {detail: 'parts:<n>|tier:<k>'}`.
-  - **elderwood** (R16): at battleStart, summon `spirits[level]` `tree-spirit` units. Placement: go round-robin over the side's non-summoned elderwood units in ascending `BattleUnit.id` order; each spirit goes to `nearestEmptyHex(guest.hex, side)`. powerBp = `spiritPowerBp[level]` times the stage scaling. Emit `trait {detail: 'spirits:<n>'}` with the number actually placed.
+  - **elderwood** (R16): at preBattle (R22b), summon `spirits[level]` `tree-spirit` units. Placement: go round-robin over the side's non-summoned elderwood units in ascending `BattleUnit.id` order; each spirit goes to `nearestEmptyHex(guest.hex, side)`. powerBp = `spiritPowerBp[level]` times the stage scaling. Emit `trait {detail: 'spirits:<n>'}` with the number actually placed.
   - **frostfang:** each basic hit by a job unit adds 1 frost (emit `status frost`). At `stacksToFreeze`, `applyStun(frozen, freezeTicks)` and frost goes to 0. In `afterDamage`, and at freeze start: if the target is frozen and `hp × 10000 ≤ maxHp × shatterBp`, it dies at once (emit `status shatter`).
-  - **backalley:** at battleStart, each job unit leaps to `nearestEmptyHex(farthest enemy's hex)`, choosing the farthest enemy from that unit (ties → lowest id). Every 4th basic attack of a job unit rolls `ctx.rng.int(6)`; on 5 (a six), add true damage `mulBp(ad, diceBp)` to that hit. `lootBp` is used by the match layer (Task 14), not here.
+  - **backalley:** at preBattle (R22b), each job unit leaps to `nearestEmptyHex(farthest enemy's hex)`, choosing the farthest enemy from that unit (ties → lowest id). Every 4th basic attack of a job unit rolls `ctx.rng.int(6)`; on 5 (a six), add true damage `mulBp(ad, diceBp)` to that hit. `lootBp` is used by the match layer (Task 14), not here.
 - A summon with no empty hex: return `null` and emit `trait {detail: 'summonFailed'}`.
 
 - [ ] **Step 1:** Tests:

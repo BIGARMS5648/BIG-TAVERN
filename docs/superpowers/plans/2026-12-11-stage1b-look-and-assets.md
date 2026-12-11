@@ -24,7 +24,7 @@
 - Screenshots for every screen check: PC 1920×1080 and phone landscape 844×390. The user only sees results that went through the self-improvement loop.
 - Downloads are untrusted: each in its own new directory; scripts elsewhere; Python with `-I`. User-Agent `asset-research/1.0`; no personal details in any request.
 - All user-facing text in Korean. No TFT-specific names.
-- Stage-1 factions (fixed by plan 1A, whose trait code implements them): gearworks 톱니 공방, oathbound 검은 서약, frostfang 서리 송곳니, backalley 뒷골목 노름판.
+- Stage-1 factions (plan 1A implements their trait code): gearworks 톱니 공방, elderwood 천년 숲, frostfang 서리 송곳니, backalley 뒷골목 노름판. Elderwood replaced oathbound on 2026-12-11 after the ten-faction model survey (user: "그렇게해" to switching to better-supplied factions); starspire 성좌 마탑 is the fallback if backalley's contact sheet is rejected.
 
 ## Review Focus
 

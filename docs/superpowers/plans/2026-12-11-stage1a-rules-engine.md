@@ -47,7 +47,7 @@
 - `DEFAULT_CRIT_BP = 2500`, `DEFAULT_CRIT_DMG_BP = 14000`.
 - Mitigation: physical `floor(raw × 100 / (100 + armor))`, magic `floor(raw × 100 / (100 + mr))`, true damage unmitigated.
 - `STAR_MULT_BP = [10000, 18000, 32400]`, applied to hp and ad only.
-- Summon stage scaling (wraith knight, masterwork): hp and ad × (10000 + 1500 × max(0, stage − 2)) / 10000.
+- Summon stage scaling (wraith knight, masterwork, tree spirit): hp and ad × (10000 + 1500 × max(0, stage − 2)) / 10000.
 
 *Player, board and shop*
 - `START_HP = 100`, `START_GOLD = 0`, `START_LEVEL = 1`.
@@ -121,7 +121,7 @@ packages/sim/
   src/battle/stats.ts           deriveStats
   src/battle/init.ts sim.ts targeting.ts movement.ts combat.ts
   src/battle/skills.ts status.ts items.ts
-  src/battle/traits/index.ts jobs.ts gearworks.ts oathbound.ts frostfang.ts backalley.ts
+  src/battle/traits/index.ts jobs.ts gearworks.ts elderwood.ts frostfang.ts backalley.ts
   src/match/types.ts create.ts pool.ts shop.ts units.ts items.ts economy.ts
   src/match/pairing.ts loot.ts rounds.ts intents.ts run.ts
   test/…                        one test file per module + test/fixtures.ts (tiny inline db)
@@ -261,16 +261,17 @@ tools/balance/
 - Produces:
   - `baseContent: Omit<ContentInput, 'units'> & { units: UnitDef[] /* summons + creeps only */ }`
   - `testContent(): ContentDb` (base + test roster), exported from `@big-tavern/content/testing`
-  - `STAGE1_FACTIONS = ['gearworks', 'oathbound', 'frostfang', 'backalley'] as const`
+  - `STAGE1_FACTIONS = ['gearworks', 'elderwood', 'frostfang', 'backalley'] as const` (amended 2026-12-11 by ruling R16: elderwood replaces oathbound, which had too few usable models)
 
 **Traits.** All 20 traits, with Korean names exactly as in spec §7. Factions and jobs use breakpoints `[2, 4, 6]`.
 
 Factions:
 - Ids: gearworks 톱니 공방, oathbound 검은 서약, frostfang 서리 송곳니, dragonvault 용의 금고, starspire 성좌 마탑, backalley 뒷골목 노름판, stormfleet 해일 함대, sunsanctum 태양 성소, elderwood 천년 숲, thunderpeak 벼락 봉우리.
-- `implemented: true` only for the four in `STAGE1_FACTIONS`. The other six have `params: {}`, `implemented: false` and a Korean `text` taken from spec §7.1.
+- `implemented: true` only for the four in `STAGE1_FACTIONS`. The other six have `implemented: false` and a Korean `text` taken from spec §7.1; oathbound keeps its params for a later stage, the other five have `params: {}`.
 - Params:
   - gearworks: partsPerBattle [1,2,3], partStepBp [800,1000,1200]
-  - oathbound: soulsNeeded [8,6,5], knightPowerBp [10000,15000,22000]
+  - elderwood: spirits [2,3,5], spiritPowerBp [10000,13000,17000]
+  - oathbound (not implemented in stage 1, params kept): soulsNeeded [8,6,5], knightPowerBp [10000,15000,22000]
   - frostfang: stacksToFreeze [5,4,3], freezeTicks [20,30,40], shatterBp [1000,1500,2000]
   - backalley: diceBp [15000,25000,40000], lootBp [2000,3500,5000]
 
@@ -328,6 +329,7 @@ Ids are kebab-case English. The implementer picks them, stable thereafter.
 **Summons** (`kind: 'summon'`, cost 1, no traits):
 - `masterwork` 대작 기계: hp 700, ad 45, armor 30, mr 30, asMilli 600, range 1, maxMana 0
 - `wraith-knight` 망령 기사: hp 900, ad 70, armor 40, mr 40, asMilli 700, range 1, maxMana 0
+- `tree-spirit` 나무 정령: hp 500, ad 40, armor 25, mr 25, asMilli 650, range 1, maxMana 0
 - Skill for both: `{ name: '없음', target: 'self', effects: [], text: '' }`
 
 **Creeps** (`kind: 'creep'`):
@@ -352,7 +354,7 @@ Creep teams:
 | Faction | Units (cost: jobs) |
 |---|---|
 | gearworks | 1: shieldbearer · 1: artillery · 2: commander · 3: marksman · 4: artillery |
-| oathbound | 1: duelist · 2: sage · 2: berserker · 3: herbalist · 4: shieldbearer |
+| elderwood | 1: duelist · 2: sage · 2: berserker · 3: herbalist · 4: shieldbearer |
 | frostfang | 1: blademaster · 1: marksman · 2: bard · 3: berserker · 4: marksman |
 | backalley | 1: blademaster · 2: duelist · 2: bard · 3: sage · 4: commander |
 
@@ -521,7 +523,7 @@ Tests:
 
 ### Task 10: Stage-1 faction traits and summons
 
-**Files:** Create `battle/traits/gearworks.ts`, `oathbound.ts`, `frostfang.ts` and `backalley.ts`, and register them. Tests: `test/factions.test.ts`.
+**Files:** Create `battle/traits/gearworks.ts`, `elderwood.ts`, `frostfang.ts` and `backalley.ts`, and register them. Tests: `test/factions.test.ts`.
 
 **Interfaces:**
 - Consumes: Tasks 7–8 and the Task 5 params.
@@ -531,14 +533,14 @@ Tests:
     - tier 2: +4000 asBp
     - tier 3: range 2
     - Emit `trait {detail: 'parts:<n>|tier:<k>'}`.
-  - **oathbound:** count a soul on every death (any side, summons included) while the side's trait is active. Emit `trait {detail: 'souls:<n>'}`. At `soulsNeeded`, summon `wraith-knight` once per battle at `nearestEmptyHex(dead.hex)`, with powerBp `knightPowerBp` times the stage scaling.
+  - **elderwood** (R16): at battleStart, summon `spirits[level]` `tree-spirit` units. Placement: go round-robin over the side's non-summoned elderwood units in id order; each spirit goes to `nearestEmptyHex(guest.hex, side)`. powerBp = `spiritPowerBp[level]` times the stage scaling. Emit `trait {detail: 'spirits:<n>'}` with the number actually placed.
   - **frostfang:** each basic hit by a job unit adds 1 frost (emit `status frost`). At `stacksToFreeze`, `applyStun(frozen, freezeTicks)` and frost goes to 0. In `afterDamage`, and at freeze start: if the target is frozen and `hp × 10000 ≤ maxHp × shatterBp`, it dies at once (emit `status shatter`).
   - **backalley:** at battleStart, each job unit leaps to `nearestEmptyHex(farthest enemy's hex)`, choosing the farthest enemy from that unit (ties → lowest id). Every 4th basic attack of a job unit rolls `ctx.rng.int(6)`; on 5 (a six), add true damage `mulBp(ad, diceBp)` to that hit. `lootBp` is used by the match layer (Task 14), not here.
 - A summon with no empty hex: return `null` and emit `trait {detail: 'summonFailed'}`.
 
 - [ ] **Step 1:** Tests:
   - gearworks with gearParts 0 vs 8 → the masterwork's maxHp ratio matches `(10000 + 8 × 800) / 10000` at level 0; tier detail `tier:2`.
-  - oathbound → after `soulsNeeded` deaths, exactly one `spawn` of `wraith-knight`.
+  - elderwood at level 0 → exactly 2 `tree-spirit` spawns at t=0, each adjacent to an elderwood unit; at level 1 → 3.
   - frostfang → a `frozen` status after N hits; a frozen low-hp unit gets `shatter`.
   - backalley → at t=0 the leaping units stand adjacent to the enemy back row.
   - Review Focus 5 → a full board (28 + 28 units are impossible, so fill every empty hex reachable with fixture units) gives `summonFailed`, and the battle still ends.

@@ -1,6 +1,6 @@
 import type { ContentDb } from '../content/types';
 import { Fnv32, feedJson } from '../core/hash';
-import { createRng } from '../core/rng';
+import { createRng, deriveSeed } from '../core/rng';
 import {
   BATTLE_TICKS,
   MOVE_BLOCKED_WAIT_TICKS,
@@ -22,14 +22,24 @@ import {
 import { buildHooks, buildUnits, countTraits, makeUnit, summonStats } from './init';
 import { nearestEmptyHex, stepTowardRange } from './movement';
 import { chooseTarget, inRange } from './targeting';
-import type { BattleEvent, BattleInput, BattleResult, BattleUnit, Outcome, Survivor } from './types';
+import type { BattleEvent, BattleInput, BattleResult, BattleUnit, Outcome, Side, Survivor } from './types';
 
 /** Ticks 0 .. END_TICK - 1 are played; a battle still undecided after them is a draw at END_TICK. */
 const END_TICK = BATTLE_TICKS + OVERTIME_TICKS;
 
-/** Placeholder cast (skills arrive in Task 8): reset mana and emit `cast`. */
+/**
+ * Fixed deriveSeed tag of the side-order stream (R11). It is separate from the combat rng, so the
+ * per-tick coin flip never shifts crit rolls. Changing it changes every battle hash.
+ */
+const SIDE_ORDER_SEED_TAG = 0x51de;
+/** chance(bp) for side 0 to act first in a tick: a fair coin. */
+const SIDE_ORDER_FIRST_BP = 5000;
+const SIDES_0_FIRST: readonly Side[] = [0, 1];
+const SIDES_1_FIRST: readonly Side[] = [1, 0];
+
+/** Placeholder cast (skills arrive in Task 8): reset mana and emit `cast` keyed by the unitId (R14). */
 function castSkill(ctx: EngineCtx, u: BattleUnit): void {
-  ctx.emit({ k: 'cast', id: u.id, skill: ctx.db.units[u.unitId]?.skill.name ?? '' });
+  ctx.emit({ k: 'cast', id: u.id, skill: u.unitId });
   setMana(ctx, u, 0);
 }
 
@@ -57,18 +67,22 @@ function act(ctx: EngineCtx, u: BattleUnit): void {
 }
 
 /**
- * Every living unit at hp <= 0 dies: all of them are marked dead and get a `death` event (id
- * order) before any `onDeath` hook runs. Units a hook kills die at the next death phase.
+ * Repeats death passes until one finds no new deaths (R12), so what follows sees settled state.
+ * In each pass every living unit at hp <= 0 is marked dead and gets a `death` event (id order)
+ * before any `onDeath` hook runs; units those hooks bring to hp <= 0 die in the next pass.
  */
 function deathPhase(ctx: EngineCtx): void {
-  const dying = ctx.units.filter((u) => u.alive && u.hp <= 0);
-  for (const u of dying) {
-    u.alive = false;
-    ctx.emit({ k: 'death', id: u.id, killer: u.killerId });
-  }
-  for (const u of dying) {
-    const killer = u.killerId === null ? null : (ctx.units[u.killerId] ?? null);
-    for (const h of ctx.hooks) h.onDeath?.(ctx, u, killer);
+  for (;;) {
+    const dying = ctx.units.filter((u) => u.alive && u.hp <= 0);
+    if (dying.length === 0) return;
+    for (const u of dying) {
+      u.alive = false;
+      ctx.emit({ k: 'death', id: u.id, killer: u.killerId });
+    }
+    for (const u of dying) {
+      const killer = u.killerId === null ? null : (ctx.units[u.killerId] ?? null);
+      for (const h of ctx.hooks) h.onDeath?.(ctx, u, killer);
+    }
   }
 }
 
@@ -90,6 +104,8 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
   const traits = countTraits(units, db);
   const activeTraits: BattleResult['activeTraits'] = [{ ...traits[0] }, { ...traits[1] }];
   const hooks = buildHooks(units, items, traits, db);
+  // One coin flip per tick decides which side acts first (R11); never used for anything else.
+  const sideOrder = createRng(deriveSeed(input.seed, SIDE_ORDER_SEED_TAG));
   const hasher = new Fnv32();
   const events: BattleEvent[] = [];
   /** Callbacks by tick, FIFO within a tick. */
@@ -125,14 +141,14 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
     applyStun: (target, ticks, kind) => applyStun(ctx, target, ticks, kind),
     summon(side, unitId, origin, powerBp) {
       const stats = summonStats(db, unitId, powerBp);
-      const hex = nearestEmptyHex(units, origin);
+      const hex = nearestEmptyHex(units, origin, side);
       if (hex === null) return null;
       const u = makeUnit(units.length, null, unitId, side, 1, stats, hex, true);
       units.push(u);
       ctx.emit({ k: 'spawn', id: u.id, iid: null, unitId, side, hex: { row: hex.row, col: hex.col }, summoned: true });
       return u;
     },
-    nearestEmptyHex: (origin) => nearestEmptyHex(units, origin),
+    nearestEmptyHex: (origin, side) => nearestEmptyHex(units, origin, side),
     gainMana: (unit, amount) => gainMana(ctx, unit, amount),
     basicHit: (attacker, target, isCounter) => basicHit(ctx, attacker, target, isCounter),
     stat: (unit, stat) => statWithBuffs(unit, stat, ctx.t),
@@ -159,10 +175,13 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
     deathPhase(ctx);
     // 3. tick hooks
     for (const h of hooks) h.tick?.(ctx);
-    // 4. units act in id order
-    for (let id = 0; id < actors; id++) {
-      const u = units[id];
-      if (u !== undefined && u.alive) act(ctx, u);
+    // 4. units act: the side drawn for this tick first, then the other; id order within a side
+    const first: Side = sideOrder.chance(SIDE_ORDER_FIRST_BP) ? 0 : 1;
+    for (const side of first === 0 ? SIDES_0_FIRST : SIDES_1_FIRST) {
+      for (let id = 0; id < actors; id++) {
+        const u = units[id];
+        if (u !== undefined && u.alive && u.side === side) act(ctx, u);
+      }
     }
     // 5. deaths, 6. end check
     deathPhase(ctx);

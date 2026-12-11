@@ -1,14 +1,22 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeUnit } from '../src/battle/init';
-import { stepTowardRange } from '../src/battle/movement';
+import { nearestEmptyHex, stepTowardRange } from '../src/battle/movement';
 import { simulateBattle, simulateBattleDebug } from '../src/battle/sim';
 import { deriveStats } from '../src/battle/stats';
 import { itemHooks, traitHooks } from '../src/battle/traits';
-import type { BattleCtx, BattleEvent, BattleInput, BattleUnit, PlacedUnit } from '../src/battle/types';
+import type {
+  AttackInfo,
+  BattleCtx,
+  BattleEvent,
+  BattleInput,
+  BattleResult,
+  BattleUnit,
+  PlacedUnit,
+} from '../src/battle/types';
 import { buildContentDb } from '../src/content/db';
 import type { ContentDb, ContentInput, UnitDef } from '../src/content/types';
 import { Fnv32, feedJson } from '../src/core/hash';
-import { COLS, ROWS, distance, hexKey, type Hex } from '../src/core/hex';
+import { COLS, ROWS, distance, hexKey, toLocal, type Hex } from '../src/core/hex';
 import { mulBp } from '../src/core/math';
 import * as api from '../src/index';
 import {
@@ -245,7 +253,7 @@ describe('battle core: brief tests', () => {
     expect(nums.length).toBeGreaterThan(0);
     for (const [path, n] of nums) expect(Number.isInteger(n), path).toBe(true);
     // Plain JSON: a round trip changes nothing.
-    expect(JSON.parse(JSON.stringify(units))).toEqual(units);
+    expect(JSON.parse(JSON.stringify(units))).toStrictEqual(units);
   });
 });
 
@@ -443,7 +451,7 @@ describe('battle core: attacks and damage', () => {
     expect(events.filter((e) => e.k === 'damage' && e.src === 0)).toEqual([]);
   });
 
-  it('units that kill each other in one tick both die: a draw, whatever the id order', () => {
+  it('units that kill each other in the same tick both die: a draw with both killers recorded', () => {
     const db = dbWith((input) => {
       addUnit(input, 'twin', 'g1b', { critBp: 0, maxMana: 0 });
     });
@@ -476,14 +484,69 @@ describe('battle core: attacks and damage', () => {
         seen.push(b.mana); // +4
         seen.push(ctx.dealDamage(a, b, 77, 'true'));
         seen.push(b.hp);
+        // No overkill (R10): the lethal hit counts only the 243 hp left; a hit on a dying unit counts 0.
         seen.push(ctx.dealDamage(a, b, 1000, 'true'));
         seen.push(ctx.dealDamage(b, b, 1000, 'true'));
-        seen.push(b.killerId ?? -1, b.alive ? 1 : 0);
+        // hp arithmetic is unchanged: both hits still come off hp.
+        seen.push(b.hp, b.killerId ?? -1, b.alive ? 1 : 0);
       },
     });
     const r = simulateBattle(battle([placed(1, 'pu', at(0, 0))], [placed(2, 'pu', at(0, 0))]), db, { record: true });
-    expect(seen).toEqual([200, 10, 80, 14, 77, 600 - 200 - 80 - 77, 1000, 1000, 0, 1]);
+    const left = 600 - 200 - 80 - 77;
+    expect(seen).toEqual([200, 10, 80, 14, 77, left, left, 0, left - 2000, 0, 1]);
     expect((r.events ?? []).find((e) => e.k === 'death')).toEqual({ k: 'death', t: 0, id: 1, killer: 0 });
+    expect(r.outcome).toBe('side0');
+  });
+
+  it('no overkill (R10): dealt = absorbed + hp actually removed, for the return, event, mana and hooks', () => {
+    const db = dbWith((input) => {
+      addProbeTrait(input, 'probe');
+      addUnit(input, 'pu', 'g1b', { armor: 0, critBp: 0, maxMana: 100 }, ['probe']);
+    });
+    const seen: unknown[] = [];
+    let probing = false;
+    traitHooks.probe = (_level, side) =>
+      side !== 0
+        ? {}
+        : {
+            battleStart: (ctx) => {
+              const [a, b, c] = ctx.units;
+              if (!a || !b || !c) return;
+              probing = true;
+              b.hp = 100;
+              ctx.addShield(b, 30, 100);
+              // 1000 true damage: the shield absorbs 30, then only 100 hp are left to take.
+              seen.push(['dealDamage', ctx.dealDamage(a, b, 1000, 'true'), b.hp, b.mana]);
+              c.hp = 20;
+              // A basic hit of 50 (ad 50, armor 0, no crit) on 20 hp counts 20.
+              seen.push(['basicHit', ctx.basicHit(a, c, false), c.hp, c.mana]);
+              probing = false;
+            },
+            afterDamage: (_ctx, target, _src, dealt) => {
+              if (probing) seen.push(['afterDamage', target.id, dealt]);
+            },
+            afterBasicHit: (_ctx, atk, dealt) => {
+              if (probing) seen.push(['afterBasicHit', atk.target.id, dealt]);
+            },
+          };
+    const r = simulateBattle(
+      battle([placed(1, 'pu', at(0, 3))], [placed(2, 'pu', at(0, 3)), placed(3, 'pu', at(0, 5))]),
+      db,
+      { record: true },
+    );
+    // Mana from damage: floor(130 x 500 / 10000) = 6 and floor(20 x 500 / 10000) = 1 (not the capped 10 / 2).
+    expect(seen).toEqual([
+      ['afterDamage', 1, 130],
+      ['dealDamage', 130, 100 - 1000 + 30, 6],
+      ['afterDamage', 2, 20],
+      ['afterBasicHit', 2, 20],
+      ['basicHit', 20, 20 - 50, 1],
+    ]);
+    const damage = (r.events ?? []).filter((e) => e.k === 'damage');
+    expect(damage.slice(0, 2)).toEqual([
+      { k: 'damage', t: 0, id: 1, src: 0, amount: 130, dmg: 'true', crit: false, absorbed: 30 },
+      { k: 'damage', t: 0, id: 2, src: 0, amount: 20, dmg: 'physical', crit: false, absorbed: 0 },
+    ]);
     expect(r.outcome).toBe('side0');
   });
 
@@ -669,11 +732,13 @@ describe('battle core: movement, summons, mana and overtime', () => {
     });
     const events = eventsOf(battle([placed(1, 'pu', at(0, 3))], [placed(2, 'pu', at(0, 3))]), db);
     const casts = events.filter((e) => e.k === 'cast');
-    expect(casts.slice(0, 2)).toEqual([
-      { k: 'cast', t: 0, id: 0, skill: 'g1b-skill' },
-      { k: 'cast', t: 0, id: 1, skill: 'g1b-skill' },
+    // The side that acts first in tick 0 is drawn per tick (R11), so compare the first two casts by id.
+    // `skill` is the caster's unitId (R14), not the skill's display name ('g1b-skill').
+    expect([...casts.slice(0, 2)].sort((x, y) => x.id - y.id)).toEqual([
+      { k: 'cast', t: 0, id: 0, skill: 'pu' },
+      { k: 'cast', t: 0, id: 1, skill: 'pu' },
     ]);
-    const castIdx = events.indexOf(casts[0] as BattleEvent);
+    const castIdx = events.findIndex((e) => e.k === 'cast' && e.id === 0);
     expect(events[castIdx + 1]).toEqual({ k: 'mana', t: 0, id: 0, value: 0 });
     // Unit 1 is cast-locked until 30: no mana events for it before then (after its cast reset).
     const lockedGains = events.filter((e) => e.k === 'mana' && e.id === 1 && e.t > 0 && e.t < 30);
@@ -686,5 +751,200 @@ describe('battle core: movement, summons, mana and overtime', () => {
     expect(api.traitHooks).toBe(traitHooks);
     expect(api.itemHooks).toBe(itemHooks);
     expect('simulateBattleDebug' in api).toBe(false);
+  });
+});
+
+describe('battle core: fairness and settled state', () => {
+  /** Wins per side over seeds 1..n for a mirrored board (both sides use the same local layout). */
+  function mirrorSplit(db: ContentDb, layout: (iidBase: number) => PlacedUnit[], n: number): [number, number] {
+    let wins0 = 0;
+    let wins1 = 0;
+    for (let seed = 1; seed <= n; seed++) {
+      const r = simulateBattle(battle(layout(0), layout(100), seed), db);
+      if (r.outcome === 'side0') wins0++;
+      if (r.outcome === 'side1') wins1++;
+    }
+    return [wins0, wins1];
+  }
+
+  function expectFairSplit([wins0, wins1]: [number, number]): void {
+    const decided = wins0 + wins1;
+    const label = `side0 ${wins0} / side1 ${wins1}`;
+    expect(decided, label).toBeGreaterThan(0);
+    expect(wins0 / decided, label).toBeGreaterThanOrEqual(0.25);
+    expect(wins1 / decided, label).toBeGreaterThanOrEqual(0.25);
+  }
+
+  it('R11: an even-distance mirrored 1v1 approach is not decided by processing order (seeds 1..200)', () => {
+    // Crit-free, so whoever lands the first hit wins; local (0,6) puts the units 6 hexes apart. With a
+    // fixed id order side 0 always stepped into range first and side 1, acting later that tick, hit first.
+    const db = dbWith((input) => {
+      addUnit(input, 'twin', 'g1b', { critBp: 0 });
+    });
+    expectFairSplit(mirrorSplit(db, (b) => [placed(b + 1, 'twin', at(0, 6))], 200));
+  });
+
+  it('R11: a mirrored 2v2 is not decided by processing order (seeds 1..400)', () => {
+    const db = tinyDb();
+    expectFairSplit(mirrorSplit(db, (b) => [placed(b + 1, 'g1b', at(0, 1)), placed(b + 2, 'g2', at(0, 4))], 400));
+  });
+
+  it('R12: deaths settle before the end check: a death explosion resolves in the same tick from phase 2 or 5', () => {
+    const KILL_AT = 2;
+    const BOMBER = 1;
+    const db = dbWith((input) => {
+      input.items.push({ id: 'bomb', name: 'bomb', kind: 'component', stats: {}, effect: 'bomb', text: 't' });
+    });
+    let mode: 'callback' | 'tickHook' = 'callback';
+    // Temporary hook (the afterEach clears the registries). The bomber is killed at KILL_AT either by a
+    // scheduled callback (phase 1, so it dies in phase 2) or by a tick hook (phase 3, so it dies in phase 5).
+    // Any bomb holder's death deals lethal true damage to every living adjacent enemy.
+    itemHooks.bomb = (holder) => ({
+      battleStart: (ctx) => {
+        if (mode === 'callback' && holder.iid === BOMBER) {
+          ctx.schedule(KILL_AT, () => void ctx.dealDamage(holder, holder, 100000, 'true'));
+        }
+      },
+      tick: (ctx) => {
+        if (mode === 'tickHook' && holder.iid === BOMBER && ctx.t === KILL_AT) {
+          ctx.dealDamage(holder, holder, 100000, 'true');
+        }
+      },
+      onDeath: (ctx, dead) => {
+        if (dead !== holder) return;
+        for (const u of ctx.units) {
+          if (u.alive && u.side !== holder.side && distance(u.hex, holder.hex) <= 1) {
+            ctx.dealDamage(holder, u, 100000, 'true');
+          }
+        }
+      },
+    });
+    // Bomber B: side 0 local (0,3) -> (4,3). Victim V (also a bomb): side 1 local (0,3) -> (3,3), next to B.
+    // Bystander W: side 1 local (3,0) -> (0,6), far away. Optional ally A: side 0 local (0,4) -> (4,4),
+    // next to V but not an enemy of B, so only V's explosion (a second death pass) kills it.
+    for (const withAlly of [false, true]) {
+      const side0 = [placed(BOMBER, 'g1b', at(0, 3), 1, ['bomb'])];
+      if (withAlly) side0.push(placed(2, 'g1b', at(0, 4)));
+      const side1 = [placed(11, 'g1b', at(0, 3), 1, ['bomb']), placed(12, 'g1b', at(3, 0))];
+      const runs: { result: BattleResult; units: BattleUnit[] }[] = [];
+      for (const m of ['callback', 'tickHook'] as const) {
+        mode = m;
+        runs.push(simulateBattleDebug(battle(side0, side1), db));
+      }
+      const label = withAlly ? 'with ally' : 'without ally';
+      const summary = runs.map(({ result }) => ({
+        outcome: result.outcome,
+        ticks: result.ticks,
+        survivors: result.survivors,
+        deaths: (result.events ?? []).filter((e) => e.k === 'death'),
+      }));
+      expect(summary[1], label).toEqual(summary[0]);
+      expect(summary[0]?.outcome, label).toBe('side1');
+      expect(summary[0]?.ticks, label).toBe(KILL_AT);
+      expect(summary[0]?.survivors, label).toEqual([[], [{ iid: 12, unitId: 'g1b', star: 1, summoned: false }]]);
+      const units = runs[0]?.units ?? [];
+      const idOf = (iid: number): number => units.findIndex((u) => u.iid === iid);
+      expect(summary[0]?.deaths, label).toEqual([
+        { k: 'death', t: KILL_AT, id: idOf(BOMBER), killer: idOf(BOMBER) },
+        { k: 'death', t: KILL_AT, id: idOf(11), killer: idOf(BOMBER) },
+        ...(withAlly ? [{ k: 'death', t: KILL_AT, id: idOf(2), killer: idOf(11) }] : []),
+      ]);
+      for (const { units: final } of runs) {
+        for (const u of final) if (u.alive) expect(u.hp, `${label}: survivor ${u.id}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('R13: nearestEmptyHex in side 1 frame mirrors side 0 for every origin, with mirrored blockers', () => {
+    const db = tinyDb();
+    const def = db.units.g1b as UnitDef;
+    const mk = (id: number, side: 0 | 1, hex: Hex): BattleUnit =>
+      makeUnit(id, id, 'g1b', side, 1, deriveStats(def, 1, [], db), hex, false);
+    const mirror = (h: Hex): Hex => ({ row: ROWS - 1 - h.row, col: COLS - 1 - h.col });
+    const blockers = [at(3, 3), at(4, 3), at(4, 4), at(4, 2), at(3, 2), at(2, 1), at(5, 5), at(0, 0), at(7, 6)];
+    const a = blockers.map((h, i) => mk(i, 0, h));
+    const b = blockers.map((h, i) => mk(i, 1, mirror(h)));
+    let differs = 0;
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const h0 = nearestEmptyHex(a, at(row, col), 0);
+        const h1 = nearestEmptyHex(b, mirror(at(row, col)), 1);
+        expect(h0).not.toBeNull();
+        expect(h1).toEqual(mirror(h0 as Hex));
+        if (hexKey(h1 as Hex) !== hexKey(nearestEmptyHex(b, mirror(at(row, col))) as Hex)) differs++;
+      }
+    }
+    // The side-0 frame (the default) gives different answers for side 1 from some origins.
+    expect(differs).toBeGreaterThan(0);
+    // A full board but one hex still finds it, in either frame.
+    const full: Hex[] = [];
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) if (row !== 6 || col !== 1) full.push(at(row, col));
+    }
+    const crowd = full.map((h, i) => mk(i, 0, h));
+    expect(nearestEmptyHex(crowd, at(0, 0), 0)).toEqual(at(6, 1));
+    expect(nearestEmptyHex(crowd, at(0, 0), 1)).toEqual(at(6, 1));
+  });
+
+  it('R13: summons at mirrored origins with mirrored blockers land on mirrored hexes', () => {
+    const db = dbWith((input) => {
+      addProbeTrait(input, 'probe');
+      addUnit(input, 'pu', 'g1b', {}, ['probe']);
+      addUnit(input, 'minion', 'g1b', { hp: 400, ad: 40 });
+      const m = input.units.at(-1);
+      if (m) m.kind = 'summon';
+    });
+    // Each side summons at its own probe unit's (occupied) hex.
+    traitHooks.probe = (_level, side) => ({
+      battleStart: (ctx) => {
+        const own = ctx.units.find((u) => u.side === side && u.unitId === 'pu');
+        if (own) ctx.summon(side, 'minion', own.hex, 10000);
+      },
+    });
+    // Same local layout on both sides: the probe unit at local (0,3), blockers on both sides of it.
+    const layout = (b: number): PlacedUnit[] => [
+      placed(b + 1, 'pu', at(0, 3)),
+      placed(b + 2, 'g1b', at(0, 2)),
+      placed(b + 3, 'g1b', at(0, 4)),
+    ];
+    const events = eventsOf(battle(layout(0), layout(10)), db);
+    const spawns = events.filter((e) => e.k === 'spawn' && e.summoned);
+    expect(spawns).toHaveLength(2);
+    const [s0, s1] = spawns;
+    if (s0?.k !== 'spawn' || s1?.k !== 'spawn') return;
+    expect([s0.side, s1.side]).toEqual([0, 1]);
+    // Side 0 from (4,3): E (4,4), W (4,2), NE (3,3) and NW (3,2) are taken, so SE (5,3).
+    expect(s0.hex).toEqual(at(5, 3));
+    expect(s1.hex).toEqual(at(ROWS - 1 - 5, COLS - 1 - 3));
+    expect(toLocal(1, s1.hex)).toEqual(toLocal(0, s0.hex));
+  });
+
+  it('R14: the cast event carries the unitId, so renaming a skill leaves the hash unchanged', () => {
+    const input = battle(
+      [placed(1, 'g1b', at(0, 2)), placed(2, 'g1a', at(3, 4)), placed(3, 'g2', at(1, 3))],
+      [placed(4, 'g2', at(0, 3)), placed(5, 'g3', at(2, 1)), placed(6, 'g1b', at(0, 5))],
+      4242,
+    );
+    const r = simulateBattle(input, tinyDb(), { record: true });
+    const unitIdOf = new Map<number, string>();
+    for (const e of r.events ?? []) if (e.k === 'spawn') unitIdOf.set(e.id, e.unitId);
+    const casts = (r.events ?? []).filter((e) => e.k === 'cast');
+    expect(casts.length).toBeGreaterThan(0);
+    for (const e of casts) expect(e.skill).toBe(unitIdOf.get(e.id));
+    const renamed = dbWith((ci) => {
+      for (const u of ci.units) u.skill = { ...u.skill, name: `renamed ${u.id}` };
+    });
+    expect(simulateBattle(input, renamed).hash).toBe(r.hash);
+  });
+
+  it('AttackInfo attacker and target are readonly for hooks', () => {
+    // Type-level check (pnpm typecheck): the assignments below must be rejected.
+    const swap = (atk: AttackInfo): void => {
+      // @ts-expect-error attacker is readonly
+      atk.attacker = atk.target;
+      // @ts-expect-error target is readonly
+      atk.target = atk.attacker;
+    };
+    expect(typeof swap).toBe('function');
   });
 });

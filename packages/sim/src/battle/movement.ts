@@ -16,20 +16,33 @@ export function occupiedCells(units: readonly BattleUnit[]): boolean[] {
 }
 
 /**
+ * Side 1 searches the board rotated 180 degrees, so the neighbour-order tie-breaks are mirrored
+ * and a mirrored board moves (and places summons) as a mirror image. The rotation preserves
+ * adjacency and distance, and is its own inverse.
+ */
+function view(side: Side, h: Hex): Hex {
+  return side === 0 ? h : { row: ROWS - 1 - h.row, col: COLS - 1 - h.col };
+}
+
+/**
  * BFS from `origin` over all hexes in neighbour order (E, W, NE, NW, SE, SW), returning the first
  * free hex: the origin itself when it is free. An out-of-bounds origin is clamped onto the board.
+ * For side 1 the search runs in its 180-degree-rotated frame (R13), so mirrored origins on
+ * mirrored boards give mirrored hexes.
  */
-export function nearestEmptyHex(units: readonly BattleUnit[], origin: Hex): Hex | null {
+export function nearestEmptyHex(units: readonly BattleUnit[], origin: Hex, side: Side = 0): Hex | null {
   const occ = occupiedCells(units);
-  const start = inBounds(origin)
+  const clamped = inBounds(origin)
     ? { row: origin.row, col: origin.col }
     : { row: clamp(origin.row, 0, ROWS - 1), col: clamp(origin.col, 0, COLS - 1) };
+  const start = view(side, clamped);
   const seen = new Array<boolean>(CELLS).fill(false);
   seen[hexKey(start)] = true;
   const queue: Hex[] = [start];
   for (let i = 0; i < queue.length; i++) {
     const h = queue[i] as Hex;
-    if (occ[hexKey(h)] !== true) return h;
+    const onBoard = view(side, h);
+    if (occ[hexKey(onBoard)] !== true) return onBoard;
     for (const n of neighbors(h)) {
       const k = hexKey(n);
       if (seen[k] === true) continue;
@@ -38,14 +51,6 @@ export function nearestEmptyHex(units: readonly BattleUnit[], origin: Hex): Hex 
     }
   }
   return null;
-}
-
-/**
- * Side 1 searches the board rotated 180 degrees, so the neighbour-order tie-breaks are mirrored
- * and a mirrored board moves as a mirror image. The rotation preserves adjacency and distance.
- */
-function view(side: Side, h: Hex): Hex {
-  return side === 0 ? h : { row: ROWS - 1 - h.row, col: COLS - 1 - h.col };
 }
 
 /**

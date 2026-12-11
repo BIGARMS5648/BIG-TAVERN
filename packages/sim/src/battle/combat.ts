@@ -58,6 +58,7 @@ export function gainMana(ctx: EngineCtx, u: BattleUnit, amount: number): void {
 function mitigate(target: BattleUnit, raw: number, dmg: DamageType, t: number): number {
   const r = Math.max(0, raw);
   if (dmg === 'true') return r;
+  // Negative armor or mr (after buffs) is clamped to 0: it never amplifies damage.
   const resist = Math.max(0, statWithBuffs(target, dmg === 'physical' ? 'armor' : 'mr', t));
   return idiv(r * MITIGATION_BASE, MITIGATION_BASE + resist);
 }
@@ -72,7 +73,9 @@ export function overtimeAmp(amount: number, t: number): number {
 /**
  * Mitigation by type -> overtime amp -> shields (soonest expiry first) -> hp. Emits one `damage`
  * event, gives the target mana for the damage taken, then calls `afterDamage` hooks.
- * Returns the amount dealt including the shield-absorbed part; 0 if the target is not alive.
+ * The amount dealt (R10, no overkill) is the shield-absorbed part plus the hp actually removed:
+ * absorbed + min(max(0, hp before), rest). It is what the event, the mana gain, the hooks and the
+ * return value carry; hp itself still drops by the full rest. 0 if the target is not alive.
  */
 export function dealDamage(
   ctx: EngineCtx,
@@ -94,13 +97,15 @@ export function dealDamage(
     rest -= take;
   }
   target.shields = shields.filter((s) => s.amount > 0);
+  const absorbed = total - rest;
   const hpBefore = target.hp;
   target.hp -= rest;
   if (hpBefore > 0 && target.hp <= 0 && target.killerId === null) target.killerId = src.id;
-  ctx.emit({ k: 'damage', id: target.id, src: src.id, amount: total, dmg, crit: flags.crit, absorbed: total - rest });
-  gainMana(ctx, target, Math.min(MANA_FROM_DAMAGE_CAP, mulBp(total, MANA_FROM_DAMAGE_BP)));
-  for (const h of ctx.hooks) h.afterDamage?.(ctx, target, src, total, dmg, flags);
-  return total;
+  const dealt = absorbed + Math.min(Math.max(0, hpBefore), rest);
+  ctx.emit({ k: 'damage', id: target.id, src: src.id, amount: dealt, dmg, crit: flags.crit, absorbed });
+  gainMana(ctx, target, Math.min(MANA_FROM_DAMAGE_CAP, mulBp(dealt, MANA_FROM_DAMAGE_BP)));
+  for (const h of ctx.hooks) h.afterDamage?.(ctx, target, src, dealt, dmg, flags);
+  return dealt;
 }
 
 /** Heal reduced by healReduceBp while active, capped at maxHp. Units at hp <= 0 are dying and get nothing. */

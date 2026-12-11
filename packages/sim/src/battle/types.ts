@@ -85,11 +85,12 @@ export type BattleEvent =
   | { k: 'move'; t: number; id: number; to: Hex; ticks: number }
   | { k: 'leap'; t: number; id: number; to: Hex }
   | { k: 'attack'; t: number; id: number; target: number; hitAt: number }
-  /** `id` took the damage from `src`; `amount` includes the shield-absorbed part. */
+  /** `id` took the damage from `src`; `amount` = absorbed + hp actually removed (no overkill, R10). */
   | { k: 'damage'; t: number; id: number; src: number; amount: number; dmg: DamageType; crit: boolean; absorbed: number }
   | { k: 'heal'; t: number; id: number; src: number; amount: number }
   | { k: 'shield'; t: number; id: number; amount: number; until: number }
   | { k: 'mana'; t: number; id: number; value: number }
+  /** `skill` is the caster's unitId: a stable key, so display-text edits never change battle hashes (R14). */
   | { k: 'cast'; t: number; id: number; skill: string }
   | { k: 'status'; t: number; id: number; status: 'stun' | 'frozen' | 'frost' | 'shatter'; value: number; until: number }
   | { k: 'death'; t: number; id: number; killer: number | null }
@@ -120,8 +121,8 @@ export type BattleResult = {
 // ---------------------------------------------------------------- hooks
 
 export type AttackInfo = {
-  attacker: BattleUnit;
-  target: BattleUnit;
+  readonly attacker: BattleUnit;
+  readonly target: BattleUnit;
   /** Raw damage before mitigation: ad (with buffs), or mulBp(ad, critDmgBp) on a crit. */
   raw: number;
   crit: boolean;
@@ -143,9 +144,9 @@ export type BattleHooks = {
   tick?(ctx: BattleCtx): void;
   /** When a basic hit lands, after the crit roll and before damage. May change raw, crit and bonusBp. */
   modifyBasicAttack?(ctx: BattleCtx, atk: AttackInfo): void;
-  /** After a basic hit's damage; `dealt` includes the shield-absorbed part. */
+  /** After a basic hit's damage; `dealt` is what dealDamage returned (absorbed + hp removed, no overkill). */
   afterBasicHit?(ctx: BattleCtx, atk: AttackInfo, dealt: number): void;
-  /** After any damage; `opts` carries the isBasic / crit flags given to dealDamage. */
+  /** After any damage; `dealt` as dealDamage returns it; `opts` holds the isBasic / crit flags passed to it. */
   afterDamage?(ctx: BattleCtx, target: BattleUnit, src: BattleUnit, dealt: number, dmg: DamageType, opts: Required<DamageOpts>): void;
   /** After a unit casts (Task 8). */
   afterCast?(ctx: BattleCtx, caster: BattleUnit): void;
@@ -181,17 +182,23 @@ export interface BattleCtx {
    * A tick that has already had its callback phase is moved to the next tick. Ticks past the end never run.
    */
   schedule(atTick: number, fn: () => void): void;
-  /** Mitigation -> overtime amp -> shields -> hp. Returns the amount dealt incl. absorbed; 0 if the target is dead. */
+  /**
+   * Mitigation -> overtime amp -> shields -> hp. Returns the amount dealt: shield-absorbed + hp actually
+   * removed, never overkill (R10). hp may still drop below 0. Returns 0 if the target is dead.
+   */
   dealDamage(src: BattleUnit, target: BattleUnit, raw: number, dmg: DamageType, opts?: DamageOpts): number;
   /** Returns the hp restored (heal reduction applied, capped at maxHp). Dying or dead units are not healed. */
   heal(src: BattleUnit, target: BattleUnit, amount: number): number;
   addShield(target: BattleUnit, amount: number, ticks: number): void;
   /** Returns false if the target is dead or CC-immune. Never shortens a longer stun or freeze. */
   applyStun(target: BattleUnit, ticks: number, kind: StunKind): boolean;
-  /** Star-1 stats, no items, hp and ad x powerBp; placed at nearestEmptyHex(origin). Null if the board is full. */
+  /** Star-1 stats, no items, hp and ad x powerBp, at nearestEmptyHex(origin, side). Null if the board is full. */
   summon(side: Side, unitId: string, origin: Hex, powerBp: number): BattleUnit | null;
-  /** BFS from origin (origin itself first) in neighbour order; the first hex no living unit stands on. */
-  nearestEmptyHex(origin: Hex): Hex | null;
+  /**
+   * BFS from origin (origin itself first) in neighbour order; the first hex no living unit stands on.
+   * With side 1 the search runs in side 1's 180-degree-rotated frame (R13); the default is side 0.
+   */
+  nearestEmptyHex(origin: Hex, side?: Side): Hex | null;
   /** Adds mana, capped at maxMana; nothing while dead or cast-locked. */
   gainMana(unit: BattleUnit, amount: number): void;
   /** Resolves one basic hit now: crit roll, modifyBasicAttack, damage, afterBasicHit. Returns the damage dealt. */

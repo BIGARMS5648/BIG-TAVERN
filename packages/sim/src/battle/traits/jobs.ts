@@ -3,55 +3,20 @@
 // of each job.
 // This file must not import skills.ts (skills -> init -> traits would make a cycle).
 import { distance } from '../../core/hex';
-import { BP, clamp, idiv, mulBp } from '../../core/math';
-import { BATTLE_TICKS, MANA_PER_ATTACK, OVERTIME_TICKS } from '../../rules';
-import { addBuff, applyHealReduction, isDisabled } from '../status';
-import type { AttackInfo, BattleCtx, BattleUnit, BuffStat, Side, TraitHookFactory } from '../types';
-
-/** A buff with this `until` outlasts every battle, overtime included (R19 h). */
-const PERMANENT_UNTIL = BATTLE_TICKS + OVERTIME_TICKS + 1;
-
-function param(ctx: BattleCtx, trait: string, name: string, level: number): number {
-  const v = ctx.db.traits[trait]?.params[name]?.[level];
-  if (v === undefined) throw new Error(`battle: trait "${trait}" has no param "${name}" at level ${level}`);
-  return v;
-}
-
-/**
- * R21 (b): a non-summoned unit of `side` whose definition carries `trait`, alive or not. Attacker-side
- * effects use this, because a ranged shot still lands after its shooter has died.
- */
-function firedByJobUnit(ctx: BattleCtx, u: BattleUnit, side: Side, trait: string): boolean {
-  return !u.summoned && u.side === side && (ctx.db.units[u.unitId]?.traits.includes(trait) ?? false);
-}
-
-/** R19 (a): a living job unit. The duelist's target, the pulses and battleStart use this. */
-function isJobUnit(ctx: BattleCtx, u: BattleUnit, side: Side, trait: string): boolean {
-  return u.alive && firedByJobUnit(ctx, u, side, trait);
-}
+import { clamp, idiv, mulBp } from '../../core/math';
+import { MANA_PER_ATTACK } from '../../rules';
+import { applyHealReduction, isDisabled } from '../status';
+import type { AttackInfo, BattleCtx, BattleUnit, Side, TraitHookFactory } from '../types';
+import { addPermanentBuff, allies, firedByJobUnit, isJobUnit, jobUnits, param, splashAdjacent } from './common';
 
 /** R19 (e) and R20: the duelist can answer: a job unit with hp > 0, not stunned or frozen, its attacker alive. */
 function canCounter(ctx: BattleCtx, duelist: BattleUnit, attacker: BattleUnit, side: Side): boolean {
   return isJobUnit(ctx, duelist, side, 'duelist') && duelist.hp > 0 && !isDisabled(duelist, ctx.t) && attacker.alive;
 }
 
-/** The side's job units, in id order. */
-function jobUnits(ctx: BattleCtx, side: Side, trait: string): BattleUnit[] {
-  return ctx.units.filter((u) => isJobUnit(ctx, u, side, trait));
-}
-
-/** Living units of `side`, in id order. */
-function allies(ctx: BattleCtx, side: Side): BattleUnit[] {
-  return ctx.units.filter((u) => u.alive && u.side === side);
-}
-
 /** R19 (g): pulses fire at t = k x pulseTicks for k >= 1. */
 function isPulseTick(t: number, pulseTicks: number): boolean {
   return pulseTicks > 0 && t > 0 && t % pulseTicks === 0;
-}
-
-function addPermanentBuff(ctx: BattleCtx, u: BattleUnit, stat: BuffStat, amount: number): void {
-  addBuff(u, stat, amount, PERMANENT_UNTIL - ctx.t, ctx.t);
 }
 
 /**
@@ -170,19 +135,13 @@ export const jobHooks: Record<string, TraitHookFactory> = {
   }),
 
   /**
-   * R19 (f): after a basic hit fired by a job unit (R21 b), splashBp of the pre-mitigation hit (after crit
-   * and modifiers) goes as physical, non-basic damage to each living enemy next to the target, in id order.
-   * The splash is not a basic hit, so it never splashes again. R20: a 0 splash is skipped (no damage call,
-   * no event).
+   * R19 (f): after a basic hit fired by a job unit (R21 b), splashBp of the hit goes to the enemies next to the
+   * target through the shared splashAdjacent (common.ts), which the gearworks masterwork also uses (R22 d).
    */
   artillery: (level, side) => ({
     afterBasicHit(ctx, atk) {
-      const a = atk.attacker;
-      if (!firedByJobUnit(ctx, a, side, 'artillery')) return;
-      const raw = mulBp(mulBp(atk.raw, BP + atk.bonusBp), param(ctx, 'artillery', 'splashBp', level));
-      if (raw <= 0) return;
-      const hit = ctx.units.filter((e) => e.alive && e.side !== a.side && distance(e.hex, atk.target.hex) === 1);
-      for (const e of hit) ctx.dealDamage(a, e, raw, 'physical', { isBasic: false, crit: atk.crit });
+      if (!firedByJobUnit(ctx, atk.attacker, side, 'artillery')) return;
+      splashAdjacent(ctx, atk, param(ctx, 'artillery', 'splashBp', level));
     },
   }),
 

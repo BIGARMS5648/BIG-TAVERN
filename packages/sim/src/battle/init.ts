@@ -120,33 +120,44 @@ export function countTraits(units: readonly BattleUnit[], db: ContentDb): [Trait
   return out;
 }
 
+/** The active hooks: `all` in the order of every hook point but preBattle, `bySide` for preBattle (R22a). */
+export type HookLists = { all: BattleHooks[]; bySide: [BattleHooks[], BattleHooks[]] };
+
 /**
  * The active hook list (R8): side 0 traits in sorted id order, then side 1, for implemented traits
  * with a reached breakpoint; then item hooks for units in id order, item slots in order, one
- * instance per copy.
+ * instance per copy. `bySide[s]` holds the same instances of side s: its traits, then its holders' items.
  */
 export function buildHooks(
   units: readonly BattleUnit[],
   items: readonly (readonly string[])[],
   traits: readonly [TraitLevels, TraitLevels],
   db: ContentDb,
-): BattleHooks[] {
-  const hooks: BattleHooks[] = [];
+): HookLists {
+  const out: HookLists = { all: [], bySide: [[], []] };
   for (const side of SIDES) {
     const levels = traits[side];
     for (const trait of Object.keys(levels).sort()) {
       const def = db.traits[trait];
       const level = levels[trait];
       const factory = Object.hasOwn(traitHooks, trait) ? traitHooks[trait] : undefined;
-      if (def?.implemented === true && level !== undefined && factory !== undefined) hooks.push(factory(level, side));
+      if (def?.implemented === true && level !== undefined && factory !== undefined) {
+        const h = factory(level, side);
+        out.all.push(h);
+        out.bySide[side].push(h);
+      }
     }
   }
   for (const u of units) {
     for (const itemId of items[u.id] ?? []) {
       const effect = db.items[itemId]?.effect ?? null;
       const factory = effect !== null && Object.hasOwn(itemHooks, effect) ? itemHooks[effect] : undefined;
-      if (factory !== undefined) hooks.push(factory(u));
+      if (factory !== undefined) {
+        const h = factory(u);
+        out.all.push(h);
+        out.bySide[u.side].push(h);
+      }
     }
   }
-  return hooks;
+  return out;
 }

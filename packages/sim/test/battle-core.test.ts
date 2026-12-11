@@ -392,7 +392,8 @@ describe('battle core: attacks and damage', () => {
   it('a ranged hit lands at t + 2 x distance', () => {
     const db = tinyDb();
     // g1a has range 3. Side 0 local (0,3) -> battle (4,3); side 1 local (1,3) -> battle (2,3): distance 2.
-    const events = eventsOf(battle([placed(1, 'g1a', at(0, 3))], [placed(2, 'g1b', at(1, 3))]), db);
+    // Both are g1a, already in range, so neither moves at t=0 whichever side the coin lets act first (R11).
+    const events = eventsOf(battle([placed(1, 'g1a', at(0, 3))], [placed(2, 'g1a', at(1, 3))]), db);
     const atk = events.find((e) => e.k === 'attack' && e.id === 0);
     expect(atk?.k).toBe('attack');
     if (atk?.k !== 'attack') return;
@@ -411,7 +412,8 @@ describe('battle core: attacks and damage', () => {
 
   it('a hit on a target that died before it lands fizzles', () => {
     const db = dbWith((input) => {
-      addUnit(input, 'glass', 'g1b', { hp: 1, ad: 0 });
+      // Range 10: the glass never moves, so the distances hold whichever side acts first at t=0 (R11).
+      addUnit(input, 'glass', 'g1b', { hp: 1, ad: 0, range: 10 });
       addUnit(input, 'wall', 'g1b', { hp: 100000, ad: 0 });
     });
     // Two archers at distance 2 and 3 from the glass target: hits land at t=4 and t=6.

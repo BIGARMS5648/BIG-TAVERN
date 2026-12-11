@@ -32,8 +32,10 @@ const END_TICK = BATTLE_TICKS + OVERTIME_TICKS;
  * per-tick coin flip never shifts crit rolls. Changing it changes every battle hash.
  */
 const SIDE_ORDER_SEED_TAG = 0x51de;
-/** chance(bp) for side 0 to act first in a tick: a fair coin. */
+/** chance(bp) for side 0 to go first (each tick's actions, and once for the preBattle hooks): a fair coin. */
 const SIDE_ORDER_FIRST_BP = 5000;
+/** A death phase still finding new deaths after this many passes is a hook bug (R22h): throw, never hang. */
+const MAX_DEATH_PASSES = 1000;
 const SIDES_0_FIRST: readonly Side[] = [0, 1];
 const SIDES_1_FIRST: readonly Side[] = [1, 0];
 
@@ -64,11 +66,15 @@ function act(ctx: EngineCtx, u: BattleUnit): void {
  * Repeats death passes until one finds no new deaths (R12), so what follows sees settled state.
  * In each pass every living unit at hp <= 0 is marked dead and gets a `death` event (id order)
  * before any `onDeath` hook runs; units those hooks bring to hp <= 0 die in the next pass.
+ * Throws once MAX_DEATH_PASSES passes have all found deaths (R22h).
  */
 function deathPhase(ctx: EngineCtx): void {
-  for (;;) {
+  for (let pass = 0; ; pass++) {
     const dying = ctx.units.filter((u) => u.alive && u.hp <= 0);
     if (dying.length === 0) return;
+    if (pass >= MAX_DEATH_PASSES) {
+      throw new Error(`battle: the death phase at tick ${ctx.t} found new deaths in ${MAX_DEATH_PASSES} passes`);
+    }
     for (const u of dying) {
       u.alive = false;
       ctx.emit({ k: 'death', id: u.id, killer: u.killerId });
@@ -97,8 +103,9 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
   const { units, items } = buildUnits(input, db);
   const traits = countTraits(units, db);
   const activeTraits: BattleResult['activeTraits'] = [{ ...traits[0] }, { ...traits[1] }];
-  const hooks = buildHooks(units, items, traits, db);
-  // One coin flip per tick decides which side acts first (R11); never used for anything else.
+  const { all: hooks, bySide } = buildHooks(units, items, traits, db);
+  // One coin flip for the preBattle hooks, then one per tick, decides which side goes first (R11, R22a);
+  // never used for anything else.
   const sideOrder = createRng(deriveSeed(input.seed, SIDE_ORDER_SEED_TAG));
   const hasher = new Fnv32();
   const events: BattleEvent[] = [];
@@ -136,6 +143,9 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
     addShield: (target, amount, ticks) => addShield(ctx, target, amount, ticks),
     applyStun: (target, ticks, kind) => applyStun(ctx, target, ticks, kind),
     summon(side, unitId, origin, powerBp) {
+      if (!Number.isInteger(powerBp) || powerBp <= 0) {
+        throw new Error(`battle: summon "${unitId}" with powerBp ${powerBp}; it must be a positive integer`);
+      }
       const stats = summonStats(db, unitId, powerBp);
       const hex = nearestEmptyHex(units, origin, side);
       if (hex === null) return null;
@@ -153,6 +163,11 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
 
   for (const u of units) {
     ctx.emit({ k: 'spawn', id: u.id, iid: u.iid, unitId: u.unitId, side: u.side, hex: { ...u.hex }, summoned: false });
+  }
+  // Positional setup (R22a): all of one side's preBattle hooks, then the other's, the first side drawn once.
+  const setupFirst: Side = sideOrder.chance(SIDE_ORDER_FIRST_BP) ? 0 : 1;
+  for (const side of setupFirst === 0 ? SIDES_0_FIRST : SIDES_1_FIRST) {
+    for (const h of bySide[side]) h.preBattle?.(ctx);
   }
   for (const h of hooks) h.battleStart?.(ctx);
 

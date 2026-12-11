@@ -92,6 +92,11 @@ export type BattleEvent =
   | { k: 'mana'; t: number; id: number; value: number }
   /** `skill` is the caster's unitId: a stable key, so display-text edits never change battle hashes (R14). */
   | { k: 'cast'; t: number; id: number; skill: string }
+  /**
+   * stun / frozen: `value` = the ticks asked for, `until` = the end tick. frost (Task 10): `value` = the
+   * target's frost stacks after the change, `until` = 0 (stacks never expire). shatter: `value` = the hp it
+   * removed, `until` = 0.
+   */
   | { k: 'status'; t: number; id: number; status: 'stun' | 'frozen' | 'frost' | 'shatter'; value: number; until: number }
   | { k: 'death'; t: number; id: number; killer: number | null }
   | { k: 'trait'; t: number; side: Side; trait: string; detail: string }
@@ -134,11 +139,17 @@ export type AttackInfo = {
 export type DamageOpts = { isBasic?: boolean; crit?: boolean };
 
 /**
- * Trait and item behaviour. Every hook point calls the active hook list in order:
+ * Trait and item behaviour. Every hook point except `preBattle` calls the active hook list in order:
  * side 0 traits (sorted ids), side 1 traits (sorted ids), then items (unit id order, slot order).
  */
 export type BattleHooks = {
-  /** Once, after the spawn events, before tick 0. */
+  /**
+   * Positional setup (R21c, R22a): summons and leaps. Once, after the spawn events and before any battleStart
+   * hook. One chance(5000) draw from the side-order stream picks the side whose preBattle hooks all run first;
+   * within a side: its traits (sorted ids), then its holders' items (unit id order, slot order).
+   */
+  preBattle?(ctx: BattleCtx): void;
+  /** Once, after every preBattle hook, before tick 0, so it sees the final layout and the summons. */
   battleStart?(ctx: BattleCtx): void;
   /** Every tick, after scheduled callbacks and deaths, before units act. */
   tick?(ctx: BattleCtx): void;
@@ -195,7 +206,10 @@ export interface BattleCtx {
   addShield(target: BattleUnit, amount: number, ticks: number): void;
   /** Returns false if the target is dead or CC-immune. Never shortens a longer stun or freeze. */
   applyStun(target: BattleUnit, ticks: number, kind: StunKind): boolean;
-  /** Star-1 stats, no items, hp and ad x powerBp, at nearestEmptyHex(origin, side). Null if the board is full. */
+  /**
+   * Star-1 stats, no items, hp and ad x powerBp, at nearestEmptyHex(origin, side). Null if the board is full.
+   * Throws unless powerBp is a positive integer (R22h).
+   */
   summon(side: Side, unitId: string, origin: Hex, powerBp: number): BattleUnit | null;
   /**
    * BFS from origin (origin itself first) in neighbour order; the first hex no living unit stands on.

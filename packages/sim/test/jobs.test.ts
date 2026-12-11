@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { simulateBattleDebug } from '../src/battle/sim';
+import { simulateBattle, simulateBattleDebug } from '../src/battle/sim';
 import { traitHooks } from '../src/battle/traits';
 import type { BattleEvent, BattleInput, PlacedUnit } from '../src/battle/types';
 import type { ContentDb, ContentInput, UnitDef } from '../src/content/types';
@@ -83,6 +83,17 @@ function firstHits(events: readonly BattleEvent[]): [number, number][] {
   const seen: [number, number][] = [];
   for (const e of only(events, 'damage')) if (!seen.some(([src]) => src === e.src)) seen.push([e.src, e.amount]);
   return seen.sort((a, b) => a[0] - b[0]);
+}
+
+/** Registers a probe tick hook: at tick `t` the unit `killer` deals 1000000 true damage to the unit `victim`. */
+function killAt(t: number, victim: string, killer: string): void {
+  traitHooks.probe = () => ({
+    tick(ctx) {
+      const v = ctx.units.find((u) => u.unitId === victim);
+      const k = ctx.units.find((u) => u.unitId === killer);
+      if (ctx.t === t && v !== undefined && k !== undefined) ctx.dealDamage(k, v, 1000000, 'true');
+    },
+  });
 }
 
 describe('job traits: registry', () => {
@@ -252,6 +263,25 @@ describe('duelist', () => {
     expect(active).toEqual(run('plain'));
   });
 
+  it('a queued counter re-checks its guards: a stun from a later hook of the same hit drops it (R21a)', () => {
+    // A side-1 probe runs after side 0's duelist hook: on X's t=29 hit it stuns D for 1 tick, after the roll.
+    const probeDb = jobDb({ ...units, prober: [DUMMY, ['probe']] }, { duelist: { counterBp: [10000, 10000, 10000] } }, (input) =>
+      addProbeTrait(input, 'probe'),
+    );
+    traitHooks.probe = () => ({
+      afterBasicHit(ctx, atk) {
+        if (ctx.t === 29 && !atk.isCounter && atk.target.unitId === 'duelA') ctx.applyStun(atk.target, 1, 'stun');
+      },
+    });
+    const events = eventsOf(battle(side0('duelB'), side1('striker', 'prober')), probeDb);
+    expect(early(events).filter((e) => e.src === 0).map((e) => [e.t, e.id, e.amount])).toEqual([
+      [2, 2, 100],
+      [4, 2, 100],
+      [54, 2, 100],
+      [79, 2, 100],
+    ]);
+  });
+
   it('a stunned or frozen duelist never counters and never rolls (R20)', () => {
     // A side-1 probe disables D (id 0) for the whole battle at battleStart. X (id 2) crits half its hits, so a
     // roll would shift X's crit rolls; with counterBp 10000 a roll would also counter.
@@ -359,7 +389,8 @@ describe('marksman', () => {
     markA: [ONE_SHOT, ['marksman']],
     markB: [DUMMY, ['marksman']],
     plain: [DUMMY],
-  });
+    prober: [DUMMY, ['probe']],
+  }, {}, (input) => addProbeTrait(input, 'probe'));
   // The marksman (4,3) hits the foe once: at (3,3) 1 hex away, or at (0,3) 4 hexes away.
   const firstHit = (second: string, foeLocal: PlacedUnit['local']): number[] => {
     const events = eventsOf(battle([placed(1, 'markA', at(0, 3)), placed(2, second, at(3, 6))], [placed(3, 'plain', foeLocal)]), db);
@@ -375,6 +406,30 @@ describe('marksman', () => {
   it('one marksman: the job is inactive', () => {
     expect(firstHit('plain', at(3, 3))).toEqual([8, 100]);
   });
+
+  it('a marksman that dies with its shot in flight still adds the bonus (R21b)', () => {
+    // A side-1 probe (prober at (1,6), 5 hexes away) kills the marksman at t=1; its t=0 shot at the foe
+    // 4 hexes away still lands at t=8.
+    killAt(1, 'markA', 'prober');
+    const run = (second: string): number[][] => {
+      const events = eventsOf(
+        battle([placed(1, 'markA', at(0, 3)), placed(2, second, at(3, 6))], [placed(3, 'prober', at(2, 0)), placed(4, 'plain', at(3, 3))]),
+        db,
+      );
+      return [
+        ...only(events, 'death').map((e) => [e.t, e.id]),
+        ...only(events, 'damage').filter((e) => e.src === 0).map((e) => [e.t, e.id, e.amount]),
+      ];
+    };
+    expect(run('markB')).toEqual([
+      [1, 0],
+      [8, 3, 118],
+    ]);
+    expect(run('plain')).toEqual([
+      [1, 0],
+      [8, 3, 100],
+    ]);
+  });
 });
 
 describe('artillery', () => {
@@ -385,7 +440,8 @@ describe('artillery', () => {
     artMarkA: [ALWAYS_CRIT, ['artillery', 'marksman']],
     artMarkB: [DUMMY, ['artillery', 'marksman']],
     plain: [DUMMY],
-  });
+    prober: [DUMMY, ['probe']],
+  }, {}, (input) => addProbeTrait(input, 'probe'));
   // Side 0: ally (0,4) = (4,4) id 0, artillery (2,3) = (6,3) id 1, second (3,0) id 2.
   // Side 1: target (0,2) = (3,4) id 3; (0,3) = (3,3) id 4 and (1,2) = (2,4) id 5 touch it; (1,3) = (2,3) id 6
   // touches ids 4 and 5 but not the target. The ally (4,4) touches the target too.
@@ -423,6 +479,30 @@ describe('artillery', () => {
     // The 0-ad artillery (id 2) at (7,0) hits id 4 at (3,3) for 0 at t=10. Ids 3, 5 and 6 touch id 4 but get
     // no 0-amount splash events.
     expect(run('artA', 'artB', 2).map((e) => [e.t, e.id, e.amount])).toEqual([[10, 4, 0]]);
+  });
+
+  it('an artillery unit that dies with its shot in flight still splashes (R21b)', () => {
+    // A side-1 probe (prober at (0,0), id 7) kills the artillery (id 1) at t=1; its shot lands at t=6.
+    killAt(1, 'artA', 'prober');
+    const events = eventsOf(
+      battle(
+        [placed(1, 'plain', at(0, 4)), placed(2, 'artA', at(2, 3)), placed(3, 'artB', at(3, 0))],
+        [
+          placed(4, 'plain', at(0, 2)),
+          placed(5, 'plain', at(0, 3)),
+          placed(6, 'plain', at(1, 2)),
+          placed(7, 'plain', at(1, 3)),
+          placed(8, 'prober', at(3, 6)),
+        ],
+      ),
+      db,
+    );
+    expect(only(events, 'death').map((e) => [e.t, e.id])).toEqual([[1, 1]]);
+    expect(only(events, 'damage').filter((e) => e.src === 1).map((e) => [e.t, e.id, e.amount])).toEqual([
+      [6, 3, 140],
+      [6, 4, 42],
+      [6, 5, 42],
+    ]);
   });
 
   it('one artillery: the job is inactive', () => {
@@ -651,5 +731,61 @@ describe('commander', () => {
     ];
     expect(byIid(battle(layout('cmdB', 'cmdC'), foe))).toEqual(expected);
     expect(byIid(battle(foe, layout('cmdB', 'cmdC')))).toEqual(expected);
+  });
+});
+
+describe('on-hit reactions (R21a)', () => {
+  // A probe takes the berserker to 60/1000 at battleStart. Its hit on the duelist at t=2 lifesteals 9 (940bp of
+  // 100) and draws the duelist's 65 counter. Every hook of the hit resolves before the queued counter, on either
+  // side: 60 + 9 - 65 = 4, so it survives t=2 and dies to the duelist's own melee hit at t=4 (4 dealt, R10).
+  // Were the counter inline, the duelist's hook would run first whenever its side is 0, killing it at t=2.
+  const db = jobDb(
+    {
+      zerk: [{ hp: 1000, ad: 100, armor: 0, range: 2, asMilli: 800, maxMana: 0, critBp: 0 }, ['berserker']],
+      zerk2: [DUMMY, ['berserker']],
+      duel: [{ ...DUMMY, ad: 65, range: 1 }, ['duelist']],
+      duel2: [DUMMY, ['duelist', 'probe']],
+    },
+    { duelist: { counterBp: [10000, 10000, 10000] } },
+    (input) => addProbeTrait(input, 'probe'),
+  );
+  const zerkSide = [placed(1, 'zerk', at(0, 3)), placed(2, 'zerk2', at(3, 6))];
+  const duelSide = [placed(3, 'duel', at(0, 3)), placed(4, 'duel2', at(3, 0))];
+
+  it('berserker vs duelist: mirrored boards give mirrored results', () => {
+    traitHooks.probe = () => ({
+      battleStart(ctx) {
+        const zerk = ctx.units.find((u) => u.unitId === 'zerk');
+        const src = ctx.units.find((u) => u.unitId === 'duel2');
+        if (zerk !== undefined && src !== undefined) ctx.dealDamage(src, zerk, 940, 'true');
+      },
+    });
+    const view = (input: BattleInput) => {
+      const r = simulateBattle(input, db, { record: true });
+      const events = r.events ?? [];
+      const iid = iids(events);
+      const early = events.flatMap((e): (string | number | null)[][] => {
+        if (e.t > 4) return [];
+        if (e.k === 'damage' || e.k === 'heal') return [[e.k, e.t, iid(e.src), iid(e.id), e.amount]];
+        if (e.k === 'death') return [[e.k, e.t, iid(e.id)]];
+        return [];
+      });
+      return { early, survivors: r.survivors, outcome: r.outcome };
+    };
+    const expectedEarly = [
+      ['damage', 0, 4, 1, 940],
+      ['damage', 2, 1, 3, 100],
+      ['heal', 2, 1, 1, 9],
+      ['damage', 2, 3, 1, 65],
+      ['damage', 4, 3, 1, 4],
+      ['death', 4, 1],
+    ];
+    const asSide0 = view(battle(zerkSide, duelSide));
+    const asSide1 = view(battle(duelSide, zerkSide));
+    expect(asSide0.early).toEqual(expectedEarly);
+    expect(asSide1.early).toEqual(expectedEarly);
+    expect(asSide0.survivors[0].map((u) => u.iid)).toEqual([2]);
+    expect(asSide1.survivors).toEqual([asSide0.survivors[1], asSide0.survivors[0]]);
+    expect([asSide0.outcome, asSide1.outcome]).toEqual(['draw', 'draw']);
   });
 });

@@ -7,7 +7,16 @@ import {
   MOVE_TICKS_PER_HEX,
   OVERTIME_TICKS,
 } from '../rules';
-import { addShield, basicHit, dealDamage, gainMana, heal, startAttack, type EngineCtx } from './combat';
+import {
+  addShield,
+  basicHit,
+  dealDamage,
+  gainMana,
+  heal,
+  queueReaction,
+  startAttack,
+  type EngineCtx,
+} from './combat';
 import { buildHooks, buildUnits, countTraits, makeUnit, summonStats } from './init';
 import { nearestEmptyHex, stepTowardRange } from './movement';
 import { castSkill } from './skills';
@@ -107,6 +116,8 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
     traits,
     gearParts: [input.sides[0].gearParts, input.sides[1].gearParts],
     hooks,
+    reactions: [],
+    hitDepth: 0,
     emit(e) {
       const full = { t: ctx.t, ...e } as BattleEvent;
       feedJson(hasher, full);
@@ -136,6 +147,7 @@ function run(input: BattleInput, db: ContentDb, record: boolean): { result: Batt
     nearestEmptyHex: (origin, side) => nearestEmptyHex(units, origin, side),
     gainMana: (unit, amount) => gainMana(ctx, unit, amount),
     basicHit: (attacker, target, isCounter) => basicHit(ctx, attacker, target, isCounter),
+    queueReaction: (fn) => queueReaction(ctx, fn),
     stat: (unit, stat) => statWithBuffs(unit, stat, ctx.t),
   };
 

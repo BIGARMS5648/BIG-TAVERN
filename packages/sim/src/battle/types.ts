@@ -206,6 +206,14 @@ export interface BattleCtx {
   gainMana(unit: BattleUnit, amount: number): void;
   /** Resolves one basic hit now: crit roll, modifyBasicAttack, damage, afterBasicHit. Returns the damage dealt. */
   basicHit(attacker: BattleUnit, target: BattleUnit, isCounter: boolean): number;
+  /**
+   * Defers an on-hit reaction such as a duelist's counter (R21a). While a basic hit resolves, `fn` is queued;
+   * the outermost basicHit runs the queue FIFO after its whole afterBasicHit loop, so every hook of the
+   * triggering hit (either side) resolves before any reaction. Reactions queued while the queue drains run
+   * in the same drain, and a nested basicHit (the reaction's own hit included) never drains early.
+   * Outside any basic hit, `fn` runs at once.
+   */
+  queueReaction(fn: () => void): void;
   /** A stat including active buffs. */
   stat(unit: BattleUnit, stat: BuffStat): number;
 }

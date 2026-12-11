@@ -1,5 +1,6 @@
 // The ten job traits. Each factory gets its reached level and side (R8) and reads every number as
-// db.traits[id].params[name][level] (R19 j). Rulings R19 (a)-(i) fix the behaviour of each job.
+// db.traits[id].params[name][level] (R19 j). Rulings R19 (a)-(i), R20 and R21 (a)-(b) fix the behaviour
+// of each job.
 // This file must not import skills.ts (skills -> init -> traits would make a cycle).
 import { distance } from '../../core/hex';
 import { BP, clamp, idiv, mulBp } from '../../core/math';
@@ -16,9 +17,22 @@ function param(ctx: BattleCtx, trait: string, name: string, level: number): numb
   return v;
 }
 
-/** R19 (a): a living, non-summoned unit of `side` whose definition carries `trait`. */
+/**
+ * R21 (b): a non-summoned unit of `side` whose definition carries `trait`, alive or not. Attacker-side
+ * effects use this, because a ranged shot still lands after its shooter has died.
+ */
+function firedByJobUnit(ctx: BattleCtx, u: BattleUnit, side: Side, trait: string): boolean {
+  return !u.summoned && u.side === side && (ctx.db.units[u.unitId]?.traits.includes(trait) ?? false);
+}
+
+/** R19 (a): a living job unit. The duelist's target, the pulses and battleStart use this. */
 function isJobUnit(ctx: BattleCtx, u: BattleUnit, side: Side, trait: string): boolean {
-  return u.alive && !u.summoned && u.side === side && (ctx.db.units[u.unitId]?.traits.includes(trait) ?? false);
+  return u.alive && firedByJobUnit(ctx, u, side, trait);
+}
+
+/** R19 (e) and R20: the duelist can answer: a job unit with hp > 0, not stunned or frozen, its attacker alive. */
+function canCounter(ctx: BattleCtx, duelist: BattleUnit, attacker: BattleUnit, side: Side): boolean {
+  return isJobUnit(ctx, duelist, side, 'duelist') && duelist.hp > 0 && !isDisabled(duelist, ctx.t) && attacker.alive;
 }
 
 /** The side's job units, in id order. */
@@ -82,25 +96,30 @@ export const jobHooks: Record<string, TraitHookFactory> = {
 
   /**
    * R19 (e): when a job unit survives a non-counter basic hit from a living attacker within its range,
-   * roll counterBp (the only rng draw of any job) and on success hit back at once: isCounter, no attack
-   * event, nextAttackTick untouched, + MANA_PER_ATTACK mana. R20: a stunned or frozen duelist neither
-   * rolls nor counters.
+   * roll counterBp (the only rng draw of any job) at once. R20: a stunned or frozen duelist neither rolls
+   * nor counters. R21 (a): on success the counter is queued as a reaction, so it lands after every hook
+   * of the triggering hit, whichever side the hooks belong to; its guards are checked again then. The
+   * counter is a basic hit with isCounter, no attack event and nextAttackTick untouched, + MANA_PER_ATTACK.
    */
   duelist: (level, side) => ({
     afterBasicHit(ctx, atk) {
       const duelist = atk.target;
       const attacker = atk.attacker;
-      if (atk.isCounter || !isJobUnit(ctx, duelist, side, 'duelist') || duelist.hp <= 0 || !attacker.alive) return;
-      if (isDisabled(duelist, ctx.t) || distance(duelist.hex, attacker.hex) > duelist.stats.range) return;
+      if (atk.isCounter || !canCounter(ctx, duelist, attacker, side)) return;
+      if (distance(duelist.hex, attacker.hex) > duelist.stats.range) return;
       if (!ctx.rng.chance(param(ctx, 'duelist', 'counterBp', level))) return;
-      ctx.basicHit(duelist, attacker, true);
-      ctx.gainMana(duelist, MANA_PER_ATTACK);
+      ctx.queueReaction(() => {
+        if (!canCounter(ctx, duelist, attacker, side)) return;
+        ctx.basicHit(duelist, attacker, true);
+        ctx.gainMana(duelist, MANA_PER_ATTACK);
+      });
     },
   }),
 
   /**
-   * R19 (c): when a job unit's hit lands, its missing-hp fraction sets its AS share (for the next
-   * interval) and that hit's lifesteal, paid in afterBasicHit as mulBp(dealt, lifestealBp).
+   * R19 (c): when a hit fired by a job unit lands (R21 b: even after its death), the shooter's missing-hp
+   * fraction sets its AS share (for the next interval) and that hit's lifesteal, paid in afterBasicHit as
+   * mulBp(dealt, lifestealBp) (ctx.heal pays nothing to a dead unit).
    */
   berserker: (level, side) => {
     const setAs = asShare();
@@ -109,7 +128,7 @@ export const jobHooks: Record<string, TraitHookFactory> = {
     return {
       modifyBasicAttack(ctx, atk) {
         const u = atk.attacker;
-        if (!isJobUnit(ctx, u, side, 'berserker')) return;
+        if (!firedByJobUnit(ctx, u, side, 'berserker')) return;
         const missing = missingHp(u);
         const maxHp = Math.max(1, u.maxHp);
         setAs(u, idiv(param(ctx, 'berserker', 'maxAsBp', level) * missing, maxHp));
@@ -126,14 +145,14 @@ export const jobHooks: Record<string, TraitHookFactory> = {
     };
   },
 
-  /** R19 (d): each landed basic hit by a job unit (counters included) adds a stack, up to maxStacks. */
+  /** R19 (d): each landed basic hit fired by a job unit (counters included) adds a stack, up to maxStacks. */
   blademaster: (level, side) => {
     const setAs = asShare();
     const stacks: number[] = [];
     return {
       afterBasicHit(ctx, atk) {
         const u = atk.attacker;
-        if (!isJobUnit(ctx, u, side, 'blademaster')) return;
+        if (!firedByJobUnit(ctx, u, side, 'blademaster')) return;
         const n = Math.min((stacks[u.id] ?? 0) + 1, param(ctx, 'blademaster', 'maxStacks', level));
         stacks[u.id] = n;
         setAs(u, n * param(ctx, 'blademaster', 'asPerAttackBp', level));
@@ -141,24 +160,25 @@ export const jobHooks: Record<string, TraitHookFactory> = {
     };
   },
 
-  /** A job unit's basic hit gets bonusBp += dmgPerHexBp x max(0, distance - 1). */
+  /** A basic hit fired by a job unit (R21 b) gets bonusBp += dmgPerHexBp x max(0, distance - 1). */
   marksman: (level, side) => ({
     modifyBasicAttack(ctx, atk) {
-      if (!isJobUnit(ctx, atk.attacker, side, 'marksman')) return;
+      if (!firedByJobUnit(ctx, atk.attacker, side, 'marksman')) return;
       const hexes = Math.max(0, distance(atk.attacker.hex, atk.target.hex) - 1);
       atk.bonusBp += param(ctx, 'marksman', 'dmgPerHexBp', level) * hexes;
     },
   }),
 
   /**
-   * R19 (f): after a job unit's basic hit, splashBp of the pre-mitigation hit (after crit and modifiers)
-   * goes as physical, non-basic damage to each living enemy next to the target, in id order. The splash
-   * is not a basic hit, so it never splashes again. R20: a 0 splash is skipped (no damage call, no event).
+   * R19 (f): after a basic hit fired by a job unit (R21 b), splashBp of the pre-mitigation hit (after crit
+   * and modifiers) goes as physical, non-basic damage to each living enemy next to the target, in id order.
+   * The splash is not a basic hit, so it never splashes again. R20: a 0 splash is skipped (no damage call,
+   * no event).
    */
   artillery: (level, side) => ({
     afterBasicHit(ctx, atk) {
       const a = atk.attacker;
-      if (!isJobUnit(ctx, a, side, 'artillery')) return;
+      if (!firedByJobUnit(ctx, a, side, 'artillery')) return;
       const raw = mulBp(mulBp(atk.raw, BP + atk.bonusBp), param(ctx, 'artillery', 'splashBp', level));
       if (raw <= 0) return;
       const hit = ctx.units.filter((e) => e.alive && e.side !== a.side && distance(e.hex, atk.target.hex) === 1);
@@ -186,7 +206,7 @@ export const jobHooks: Record<string, TraitHookFactory> = {
 
   /**
    * R19 (g): each pulse, each living job unit in id order heals the lowest hp% living ally (itself
-   * included) for healPerPulse. Job units' basic hits apply heal reduction (status.ts).
+   * included) for healPerPulse. Basic hits fired by job units (R21 b) apply heal reduction (status.ts).
    */
   herbalist: (level, side) => ({
     tick(ctx) {
@@ -198,7 +218,7 @@ export const jobHooks: Record<string, TraitHookFactory> = {
       }
     },
     afterBasicHit(ctx, atk) {
-      if (!isJobUnit(ctx, atk.attacker, side, 'herbalist')) return;
+      if (!firedByJobUnit(ctx, atk.attacker, side, 'herbalist')) return;
       const bp = param(ctx, 'herbalist', 'healReduceBp', level);
       applyHealReduction(atk.target, bp, param(ctx, 'herbalist', 'healReduceTicks', level), ctx.t);
     },

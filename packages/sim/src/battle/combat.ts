@@ -19,6 +19,10 @@ import type { AttackInfo, BattleCtx, BattleHooks, BattleUnit, DamageOpts, Damage
 export interface EngineCtx extends BattleCtx {
   t: number;
   readonly hooks: readonly BattleHooks[];
+  /** Reactions waiting for the outermost basic hit to finish its afterBasicHit loop (R21a). */
+  readonly reactions: (() => void)[];
+  /** basicHit calls currently resolving, nested ones included. */
+  hitDepth: number;
 }
 
 /** Attack interval with asBp = stats.asBp + active asBp buffs + asBonusBp (R1). */
@@ -118,12 +122,20 @@ export function addShield(ctx: EngineCtx, target: BattleUnit, amount: number, ti
   ctx.emit({ k: 'shield', id: target.id, amount, until });
 }
 
+/** Queues `fn` while a basic hit resolves; runs it at once otherwise (R21a, see BattleCtx.queueReaction). */
+export function queueReaction(ctx: EngineCtx, fn: () => void): void {
+  if (ctx.hitDepth === 0) fn();
+  else ctx.reactions.push(fn);
+}
+
 /**
  * Resolves one basic hit now (R9): crit roll, AttackInfo, modifyBasicAttack hooks,
- * raw' = mulBp(raw, BP + bonusBp), physical damage, afterBasicHit hooks.
+ * raw' = mulBp(raw, BP + bonusBp), physical damage, afterBasicHit hooks. The outermost hit then
+ * drains the queued reactions FIFO, including any queued while it drains (R21a).
  */
 export function basicHit(ctx: EngineCtx, attacker: BattleUnit, target: BattleUnit, isCounter: boolean): number {
   if (!target.alive) return 0;
+  ctx.hitDepth += 1;
   const ad = statWithBuffs(attacker, 'ad', ctx.t);
   const crit = ctx.rng.chance(attacker.stats.critBp);
   const info: AttackInfo = {
@@ -138,6 +150,11 @@ export function basicHit(ctx: EngineCtx, attacker: BattleUnit, target: BattleUni
   const raw = mulBp(info.raw, BP + info.bonusBp);
   const dealt = dealDamage(ctx, attacker, target, raw, 'physical', { isBasic: true, crit: info.crit });
   for (const h of ctx.hooks) h.afterBasicHit?.(ctx, info, dealt);
+  if (ctx.hitDepth === 1) {
+    for (let i = 0; i < ctx.reactions.length; i++) (ctx.reactions[i] as () => void)();
+    ctx.reactions.length = 0;
+  }
+  ctx.hitDepth -= 1;
   return dealt;
 }
 

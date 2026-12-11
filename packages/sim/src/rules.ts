@@ -9,6 +9,8 @@ export const MOVE_TICKS_PER_HEX = 10;
 export const MELEE_WINDUP_TICKS = 4;
 export const PROJECTILE_TICKS_PER_HEX = 2;
 export const CAST_LOCK_TICKS = 10;
+/** Skill ap scaling: amount = base x ap / AP_SCALE_BASE, so ap 100 casts the base amount. */
+export const AP_SCALE_BASE = 100;
 /** A unit with no free path toward its target waits this long before trying again. */
 export const MOVE_BLOCKED_WAIT_TICKS = 5;
 export const MIN_ATTACK_INTERVAL_TICKS = 4;

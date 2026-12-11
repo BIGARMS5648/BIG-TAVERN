@@ -13,8 +13,7 @@ import type {
   BattleUnit,
   PlacedUnit,
 } from '../src/battle/types';
-import { buildContentDb } from '../src/content/db';
-import type { ContentDb, ContentInput, UnitDef } from '../src/content/types';
+import type { ContentDb, UnitDef } from '../src/content/types';
 import { Fnv32, feedJson } from '../src/core/hash';
 import { COLS, ROWS, distance, hexKey, toLocal, type Hex } from '../src/core/hex';
 import { mulBp } from '../src/core/math';
@@ -30,68 +29,20 @@ import {
   PROJECTILE_TICKS_PER_HEX,
   TICKS_PER_SECOND,
 } from '../src/rules';
-import { tinyDb, tinyInput } from './fixtures';
+import {
+  addProbeTrait,
+  addUnit,
+  at,
+  battle,
+  clearHookRegistries,
+  dbWith,
+  eventsOf,
+  expectUniqueOccupancy,
+  placed,
+  tinyDb,
+} from './fixtures';
 
 const END_TICK = BATTLE_TICKS + OVERTIME_TICKS;
-
-function at(row: number, col: number): Hex {
-  return { row, col };
-}
-
-function placed(iid: number, unitId: string, local: Hex, star: 1 | 2 | 3 = 1, items: string[] = []): PlacedUnit {
-  return { iid, unitId, star, items, local };
-}
-
-function battle(side0: PlacedUnit[], side1: PlacedUnit[], seed = 1, stage = 2): BattleInput {
-  return { seed, stage, sides: [{ units: side0, gearParts: 0 }, { units: side1, gearParts: 0 }] };
-}
-
-function baseUnit(input: ContentInput, id: string): UnitDef {
-  const u = input.units.find((x) => x.id === id);
-  if (u === undefined) throw new Error(`no unit ${id}`);
-  return u;
-}
-
-/** Adds a unit cloned from an existing fixture unit, with stat overrides. */
-function addUnit(
-  input: ContentInput,
-  id: string,
-  from: string,
-  stats: Partial<UnitDef['stats']>,
-  traits: string[] = [],
-): void {
-  const src = structuredClone(baseUnit(input, from));
-  input.units.push({ ...src, id, name: id, traits, stats: { ...src.stats, ...stats } });
-}
-
-function addProbeTrait(input: ContentInput, id: string, implemented = true): void {
-  input.traits.push({ id, name: id, kind: 'unique', breakpoints: [1], params: {}, text: 'test', implemented });
-}
-
-function dbWith(mod: (input: ContentInput) => void): ContentDb {
-  const input = tinyInput();
-  mod(input);
-  return buildContentDb(input);
-}
-
-function eventsOf(input: BattleInput, db: ContentDb): BattleEvent[] {
-  const r = simulateBattle(input, db, { record: true });
-  if (r.events === undefined) throw new Error('events not recorded');
-  return r.events;
-}
-
-/** Rebuilds occupancy from spawn/move/leap/death events and checks it after every event. */
-function expectUniqueOccupancy(events: readonly BattleEvent[]): void {
-  const pos = new Map<number, number>();
-  for (const e of events) {
-    if (e.k === 'spawn') pos.set(e.id, hexKey(e.hex));
-    else if (e.k === 'move' || e.k === 'leap') pos.set(e.id, hexKey(e.to));
-    else if (e.k === 'death') pos.delete(e.id);
-    else continue;
-    const keys = [...pos.values()];
-    expect(new Set(keys).size, `two units share a hex at t=${e.t}`).toBe(keys.length);
-  }
-}
 
 function collectNumbers(v: unknown, path: string, out: [string, number][]): void {
   if (typeof v === 'number') out.push([path, v]);
@@ -101,10 +52,7 @@ function collectNumbers(v: unknown, path: string, out: [string, number][]): void
   }
 }
 
-afterEach(() => {
-  for (const k of Object.keys(traitHooks)) delete traitHooks[k];
-  for (const k of Object.keys(itemHooks)) delete itemHooks[k];
-});
+afterEach(clearHookRegistries);
 
 describe('battle core: brief tests', () => {
   it('(a) an empty side loses at tick 0; both empty is a draw', () => {

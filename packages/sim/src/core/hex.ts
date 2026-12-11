@@ -55,6 +55,16 @@ export function toLocal(side: 0 | 1, battle: Hex): Hex {
     : { row: SIDE_ROWS - 1 - battle.row, col: COLS - 1 - battle.col };
 }
 
+/**
+ * The battle board as `side` sees it: unchanged for side 0, rotated 180 degrees for side 1. Searches and
+ * tie-breaks that run in this frame give mirrored results on mirrored boards (R13). The rotation keeps
+ * adjacency and distance, and is its own inverse, so `sideView(side, ·)` also maps a result back.
+ * For side 0 it returns `h` itself (no allocation on the movement hot path): copy before storing it.
+ */
+export function sideView(side: 0 | 1, h: Hex): Hex {
+  return side === 0 ? h : { row: ROWS - 1 - h.row, col: COLS - 1 - h.col };
+}
+
 function stepDirToward(from: Hex, to: Hex): number {
   if (from.row === to.row && from.col === to.col) return -1;
   let best = -1;
@@ -74,6 +84,17 @@ function stepDirToward(from: Hex, to: Hex): number {
 export function stepToward(from: Hex, to: Hex): Hex | null {
   const dir = stepDirToward(from, to);
   return dir < 0 ? null : stepIn(from, dir);
+}
+
+/**
+ * The hex one step past `toward`, in the direction `line(from, toward, ·)` takes from `from`.
+ * Null when `from` equals `toward` or that hex is off the board.
+ */
+export function stepBeyond(from: Hex, toward: Hex): Hex | null {
+  const dir = stepDirToward(from, toward);
+  if (dir < 0) return null;
+  const beyond = stepIn(toward, dir);
+  return inBounds(beyond) ? beyond : null;
 }
 
 export function line(from: Hex, toward: Hex, length: number): Hex[] {

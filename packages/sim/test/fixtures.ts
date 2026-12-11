@@ -1,5 +1,10 @@
+import { expect } from 'vitest';
+import { simulateBattle } from '../src/battle/sim';
+import { itemHooks, traitHooks } from '../src/battle/traits';
+import type { BattleEvent, BattleInput, PlacedUnit } from '../src/battle/types';
 import { buildContentDb } from '../src/content/db';
-import type { ContentDb, ContentInput, UnitDef } from '../src/content/types';
+import type { ContentDb, ContentInput, SkillDef, UnitDef } from '../src/content/types';
+import { hexKey, type Hex } from '../src/core/hex';
 
 function unit(id: string, cost: UnitDef['cost'], traits: string[], role: UnitDef['role']): UnitDef {
   return {
@@ -80,4 +85,72 @@ export function tinyInput(): ContentInput {
 
 export function tinyDb(): ContentDb {
   return buildContentDb(tinyInput());
+}
+
+// ---------------------------------------------------------------- battle helpers
+
+export function at(row: number, col: number): Hex {
+  return { row, col };
+}
+
+export function placed(iid: number, unitId: string, local: Hex, star: 1 | 2 | 3 = 1, items: string[] = []): PlacedUnit {
+  return { iid, unitId, star, items, local };
+}
+
+export function battle(side0: PlacedUnit[], side1: PlacedUnit[], seed = 1, stage = 2): BattleInput {
+  return { seed, stage, sides: [{ units: side0, gearParts: 0 }, { units: side1, gearParts: 0 }] };
+}
+
+function baseUnit(input: ContentInput, id: string): UnitDef {
+  const u = input.units.find((x) => x.id === id);
+  if (u === undefined) throw new Error(`no unit ${id}`);
+  return u;
+}
+
+/** Adds a unit cloned from an existing fixture unit, with stat overrides and optionally its own skill. */
+export function addUnit(
+  input: ContentInput,
+  id: string,
+  from: string,
+  stats: Partial<UnitDef['stats']>,
+  traits: string[] = [],
+  skill?: SkillDef,
+): void {
+  const src = structuredClone(baseUnit(input, from));
+  input.units.push({ ...src, id, name: id, traits, stats: { ...src.stats, ...stats }, skill: skill ?? src.skill });
+}
+
+export function addProbeTrait(input: ContentInput, id: string, implemented = true): void {
+  input.traits.push({ id, name: id, kind: 'unique', breakpoints: [1], params: {}, text: 'test', implemented });
+}
+
+export function dbWith(mod: (input: ContentInput) => void): ContentDb {
+  const input = tinyInput();
+  mod(input);
+  return buildContentDb(input);
+}
+
+export function eventsOf(input: BattleInput, db: ContentDb): BattleEvent[] {
+  const r = simulateBattle(input, db, { record: true });
+  if (r.events === undefined) throw new Error('events not recorded');
+  return r.events;
+}
+
+/** Rebuilds occupancy from spawn/move/leap/death events and checks it after every event. */
+export function expectUniqueOccupancy(events: readonly BattleEvent[]): void {
+  const pos = new Map<number, number>();
+  for (const e of events) {
+    if (e.k === 'spawn') pos.set(e.id, hexKey(e.hex));
+    else if (e.k === 'move' || e.k === 'leap') pos.set(e.id, hexKey(e.to));
+    else if (e.k === 'death') pos.delete(e.id);
+    else continue;
+    const keys = [...pos.values()];
+    expect(new Set(keys).size, `two units share a hex at t=${e.t}`).toBe(keys.length);
+  }
+}
+
+/** Empties the trait and item hook registries (use in afterEach when a test registers probe hooks). */
+export function clearHookRegistries(): void {
+  for (const k of Object.keys(traitHooks)) delete traitHooks[k];
+  for (const k of Object.keys(itemHooks)) delete itemHooks[k];
 }

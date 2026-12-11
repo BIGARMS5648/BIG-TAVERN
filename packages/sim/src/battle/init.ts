@@ -7,7 +7,8 @@ import type { BattleHooks, BattleInput, BattleUnit, Side, Star, TraitLevels } fr
 
 const SIDES: readonly Side[] = [0, 1];
 
-function unitDef(db: ContentDb, unitId: string): UnitDef {
+/** The unit's definition; throws on an unknown id. */
+export function unitDef(db: ContentDb, unitId: string): UnitDef {
   const def = Object.hasOwn(db.units, unitId) ? db.units[unitId] : undefined;
   if (def === undefined) throw new Error(`battle: unknown unit id "${unitId}"`);
   return def;

@@ -7,20 +7,11 @@ import {
   MOVE_TICKS_PER_HEX,
   OVERTIME_TICKS,
 } from '../rules';
-import {
-  addShield,
-  applyStun,
-  basicHit,
-  dealDamage,
-  gainMana,
-  heal,
-  setMana,
-  startAttack,
-  statWithBuffs,
-  type EngineCtx,
-} from './combat';
+import { addShield, basicHit, dealDamage, gainMana, heal, startAttack, type EngineCtx } from './combat';
 import { buildHooks, buildUnits, countTraits, makeUnit, summonStats } from './init';
 import { nearestEmptyHex, stepTowardRange } from './movement';
+import { castSkill } from './skills';
+import { applyStun, isDisabled, statWithBuffs } from './status';
 import { chooseTarget, inRange } from './targeting';
 import type { BattleEvent, BattleInput, BattleResult, BattleUnit, Outcome, Side, Survivor } from './types';
 
@@ -37,15 +28,9 @@ const SIDE_ORDER_FIRST_BP = 5000;
 const SIDES_0_FIRST: readonly Side[] = [0, 1];
 const SIDES_1_FIRST: readonly Side[] = [1, 0];
 
-/** Placeholder cast (skills arrive in Task 8): reset mana and emit `cast` keyed by the unitId (R14). */
-function castSkill(ctx: EngineCtx, u: BattleUnit): void {
-  ctx.emit({ k: 'cast', id: u.id, skill: u.unitId });
-  setMana(ctx, u, 0);
-}
-
 function act(ctx: EngineCtx, u: BattleUnit): void {
   const t = ctx.t;
-  if (t < u.statuses.stunUntil || t < u.statuses.frozenUntil || t < u.busyUntil) return;
+  if (isDisabled(u, t) || t < u.busyUntil) return;
   const target = chooseTarget(ctx.units, u);
   if (target === null) return;
   if (u.stats.maxMana > 0 && u.mana >= u.stats.maxMana) {

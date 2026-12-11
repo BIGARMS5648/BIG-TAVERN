@@ -1,6 +1,6 @@
-import { COLS, ROWS, distance, hexKey, inBounds, neighbors, type Hex } from '../core/hex';
+import { COLS, ROWS, distance, hexKey, inBounds, neighbors, sideView, type Hex } from '../core/hex';
 import { clamp } from '../core/math';
-import type { BattleUnit, Side } from './types';
+import type { BattleCtx, BattleUnit, Side } from './types';
 
 const CELLS = ROWS * COLS;
 
@@ -16,15 +16,6 @@ export function occupiedCells(units: readonly BattleUnit[]): boolean[] {
 }
 
 /**
- * Side 1 searches the board rotated 180 degrees, so the neighbour-order tie-breaks are mirrored
- * and a mirrored board moves (and places summons) as a mirror image. The rotation preserves
- * adjacency and distance, and is its own inverse.
- */
-function view(side: Side, h: Hex): Hex {
-  return side === 0 ? h : { row: ROWS - 1 - h.row, col: COLS - 1 - h.col };
-}
-
-/**
  * BFS from `origin` over all hexes in neighbour order (E, W, NE, NW, SE, SW), returning the first
  * free hex: the origin itself when it is free. An out-of-bounds origin is clamped onto the board.
  * For side 1 the search runs in its 180-degree-rotated frame (R13), so mirrored origins on
@@ -35,13 +26,13 @@ export function nearestEmptyHex(units: readonly BattleUnit[], origin: Hex, side:
   const clamped = inBounds(origin)
     ? { row: origin.row, col: origin.col }
     : { row: clamp(origin.row, 0, ROWS - 1), col: clamp(origin.col, 0, COLS - 1) };
-  const start = view(side, clamped);
+  const start = sideView(side, clamped);
   const seen = new Array<boolean>(CELLS).fill(false);
   seen[hexKey(start)] = true;
   const queue: Hex[] = [start];
   for (let i = 0; i < queue.length; i++) {
     const h = queue[i] as Hex;
-    const onBoard = view(side, h);
+    const onBoard = sideView(side, h);
     if (occ[hexKey(onBoard)] !== true) return onBoard;
     for (const n of neighbors(h)) {
       const k = hexKey(n);
@@ -66,8 +57,8 @@ export function stepTowardRange(
 ): Hex | null {
   const side = mover.side;
   const occ = occupiedCells(units);
-  const start = view(side, mover.hex);
-  const goal = view(side, target.hex);
+  const start = sideView(side, mover.hex);
+  const goal = sideView(side, target.hex);
   if (distance(start, goal) <= range) return null;
   const startKey = hexKey(start);
   const parent = new Array<number>(CELLS).fill(-1);
@@ -77,15 +68,28 @@ export function stepTowardRange(
     const h = queue[i] as Hex;
     for (const n of neighbors(h)) {
       const k = hexKey(n);
-      if (parent[k] !== -1 || occ[hexKey(view(side, n))] === true) continue;
+      if (parent[k] !== -1 || occ[hexKey(sideView(side, n))] === true) continue;
       parent[k] = hexKey(h);
       if (distance(n, goal) <= range) {
         let cur = k;
         while (parent[cur] !== startKey) cur = parent[cur] as number;
-        return view(side, hexOf(cur));
+        return sideView(side, hexOf(cur));
       }
       queue.push(n);
     }
   }
   return null;
+}
+
+/**
+ * Teleports `u` to the free hex nearest to `destination`, searched in u's side frame (R13) while u still
+ * stands on its old hex, then emits `leap`. Occupancy follows the unit's hex, so moving the hex frees the
+ * old one and takes the new one. Returns false (and does nothing) when no hex is free.
+ */
+export function leapTo(ctx: BattleCtx, u: BattleUnit, destination: Hex): boolean {
+  const to = ctx.nearestEmptyHex(destination, u.side);
+  if (to === null) return false;
+  u.hex = { row: to.row, col: to.col };
+  ctx.emit({ k: 'leap', id: u.id, to: { row: to.row, col: to.col } });
+  return true;
 }

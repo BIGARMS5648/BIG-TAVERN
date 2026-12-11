@@ -12,28 +12,13 @@ import {
   TICKS_PER_SECOND,
 } from '../rules';
 import { attackIntervalTicks } from './stats';
-import type {
-  AttackInfo,
-  BattleCtx,
-  BattleHooks,
-  BattleUnit,
-  BuffStat,
-  DamageOpts,
-  DamageType,
-  StunKind,
-} from './types';
+import { reducedHeal, statWithBuffs } from './status';
+import type { AttackInfo, BattleCtx, BattleHooks, BattleUnit, DamageOpts, DamageType } from './types';
 
 /** The engine's view of the ctx: the public ctx plus what only the engine touches. */
 export interface EngineCtx extends BattleCtx {
   t: number;
   readonly hooks: readonly BattleHooks[];
-}
-
-/** A stat including active buffs (`until > t`). */
-export function statWithBuffs(u: BattleUnit, stat: BuffStat, t: number): number {
-  let v = u.stats[stat];
-  for (const b of u.buffs) if (b.stat === stat && b.until > t) v += b.amount;
-  return v;
 }
 
 /** Attack interval with asBp = stats.asBp + active asBp buffs + asBonusBp (R1). */
@@ -108,13 +93,13 @@ export function dealDamage(
   return dealt;
 }
 
-/** Heal reduced by healReduceBp while active, capped at maxHp. Units at hp <= 0 are dying and get nothing. */
+/**
+ * The one heal path (skills, traits, items): heal reduction (status.ts) first, then capped at maxHp.
+ * Units at hp <= 0 are dying and get nothing.
+ */
 export function heal(ctx: EngineCtx, src: BattleUnit, target: BattleUnit, amount: number): number {
   if (!target.alive || target.hp <= 0) return 0;
-  const st = target.statuses;
-  let a = Math.max(0, amount);
-  if (ctx.t < st.healReduceUntil) a = mulBp(a, Math.max(0, BP - st.healReduceBp));
-  const healed = Math.min(a, target.maxHp - target.hp);
+  const healed = Math.min(reducedHeal(target, amount, ctx.t), target.maxHp - target.hp);
   if (healed <= 0) return 0;
   target.hp += healed;
   ctx.emit({ k: 'heal', id: target.id, src: src.id, amount: healed });
@@ -131,17 +116,6 @@ export function addShield(ctx: EngineCtx, target: BattleUnit, amount: number, ti
   list.splice(i, 0, { amount, until });
   target.shields = list;
   ctx.emit({ k: 'shield', id: target.id, amount, until });
-}
-
-/** Stun or freeze for `ticks`; never shortens a longer one. Blocked while CC-immune. */
-export function applyStun(ctx: EngineCtx, target: BattleUnit, ticks: number, kind: StunKind): boolean {
-  const st = target.statuses;
-  if (!target.alive || ctx.t < st.ccImmuneUntil) return false;
-  const until = Math.max(kind === 'stun' ? st.stunUntil : st.frozenUntil, ctx.t + ticks);
-  if (kind === 'stun') st.stunUntil = until;
-  else st.frozenUntil = until;
-  ctx.emit({ k: 'status', id: target.id, status: kind, value: ticks, until });
-  return true;
 }
 
 /**

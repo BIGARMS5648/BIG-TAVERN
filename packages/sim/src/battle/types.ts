@@ -148,7 +148,10 @@ export type BattleHooks = {
   afterBasicHit?(ctx: BattleCtx, atk: AttackInfo, dealt: number): void;
   /** After any damage; `dealt` as dealDamage returns it; `opts` holds the isBasic / crit flags passed to it. */
   afterDamage?(ctx: BattleCtx, target: BattleUnit, src: BattleUnit, dealt: number, dmg: DamageType, opts: Required<DamageOpts>): void;
-  /** After a unit casts (Task 8). */
+  /**
+   * After a cast has resolved (R15): `cast` event, mana 0, cast lock and busy until t + CAST_LOCK_TICKS,
+   * every skill effect, then this. gainMana is blocked here (the caster is cast-locked).
+   */
   afterCast?(ctx: BattleCtx, caster: BattleUnit): void;
   /** In the death phase, after every unit dying in that phase is marked dead. */
   onDeath?(ctx: BattleCtx, dead: BattleUnit, killer: BattleUnit | null): void;
@@ -187,7 +190,7 @@ export interface BattleCtx {
    * removed, never overkill (R10). hp may still drop below 0. Returns 0 if the target is dead.
    */
   dealDamage(src: BattleUnit, target: BattleUnit, raw: number, dmg: DamageType, opts?: DamageOpts): number;
-  /** Returns the hp restored (heal reduction applied, capped at maxHp). Dying or dead units are not healed. */
+  /** Returns the hp restored (heal reduction applied, capped at maxHp). Dying or dead units are not healed. Every heal goes through here. */
   heal(src: BattleUnit, target: BattleUnit, amount: number): number;
   addShield(target: BattleUnit, amount: number, ticks: number): void;
   /** Returns false if the target is dead or CC-immune. Never shortens a longer stun or freeze. */

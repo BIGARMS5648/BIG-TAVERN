@@ -57,9 +57,11 @@
 
 ### Task 4: Model supply and retarget trial
 
-- [ ] Inventory the 31 downloaded Sketchfab models (re-download from `reference/look-prototype/units.json` if scratch was wiped): clips, triangle count, texture sizes, licence, which stage-1 faction each visibly reads as (or none).
-- [ ] Search Sketchfab (API, licence filter) for more animated stylized candidates per stage-1 faction until each faction has ≥ 7 candidates, ≥ 2 of them non-humanoid. Exclude fan art.
-- [ ] Retarget trial: put the CC0 Universal Animation Library clips on 2 humanoid candidates without clips, once with a Node three.js retarget and once with headless Blender (`bpy` wheel), and compare by rendered frames. Pick one; record why.
+- [x] Inventory the 31 downloaded Sketchfab models (re-download from `reference/look-prototype/units.json` if scratch was wiped): clips, triangle count, texture sizes, licence, which stage-1 faction each visibly reads as (or none).
+- [x] Search Sketchfab (API, licence filter) for more animated stylized candidates per stage-1 faction until each faction has ≥ 7 candidates, ≥ 2 of them non-humanoid. Exclude fan art.
+- [x] Retarget trial: put the CC0 Universal Animation Library clips on 2 humanoid candidates without clips, once with a Node three.js retarget and once with headless Blender (`bpy` wheel), and compare by rendered frames. Pick one; record why.
+  - Decision (2026-12-11): Node + three.js. World-rotation bone map with per-bone rest correction, two-bone foot IK and a floor clamp. Both methods gave the same frames (within 0.5°) on Steampunk Character (ljungman) and Druke (Zorry), but the Node route takes about 1.2 s per model and adds no dependency. The Blender route needs a 1.1 GB Python 3.13-only venv (GPL), its own glTF export lost spec-gloss materials and collapsed Biped rigs, and it hid rest-pose bugs. Foot slip after planting matches the source clips (about 14%). Known limits: models without finger bones keep open hands; horned heads can prop up a death pose. Task 5 reuses this logic (bone maps for Rigify DEF-*, Unreal, HumanIK and Biped names).
+  - Supply after the strict re-check: elderwood and frostfang each have 9 usable (3 non-humanoid). Backalley has 9 usable, but only 1 is non-humanoid. Gearworks has 9 on paper, but all 5 ready models are VGDC uploads whose Sketchfab field says CC-BY while every description says "Free for personal use". Under the spec's "unclear licence" rule that leaves 4 humanoid retargets and no non-humanoid. These went to the user as the pack request below.
 - [ ] If a faction cannot reach 5 usable guests, prepare a pack request (links, licences) for the user before using the reuse rule.
 
 ### Task 5: `tools/assets` pipeline (in repo, TDD)

@@ -5,5 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@big-tavern/ai": "workspace:*",
+    "@big-tavern/content": "workspace:*",
+    "@big-tavern/sim": "workspace:*"
   }
 }

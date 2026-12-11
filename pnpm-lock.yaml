@@ -38,7 +38,17 @@ importers:
 
   packages/sim: {}
 
-  tools/balance: {}
+  tools/balance:
+    dependencies:
+      '@big-tavern/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@big-tavern/content':
+        specifier: workspace:*
+        version: link:../../packages/content
+      '@big-tavern/sim':
+        specifier: workspace:*
+        version: link:../../packages/sim
 
 packages:
 

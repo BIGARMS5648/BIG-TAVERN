@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - Free assets only; login-required sources are allowed. Licences: CC0, CC-BY, CC-BY-SA, OGA-BY, CC-BY-NC. Never ND, never "no redistribution" licences (the repo is public), never Mixamo, never fan art or characters from existing works, never assets ripped from commercial games.
-- Never draw anything: no CSS-gradient panels, clip-path badges, procedural vignettes or drawn bevels. Every frame, button, icon, bar, badge and background is an asset image. Allowed processing: crop, resize, recolour, combine pieces, glow/outline/toon shaders on assets, particles from asset textures. If a slot has no asset, leave it visibly empty and say so.
+- Never draw anything beyond basic geometry. Allowed in code (user answer "나", 2026-12-11): flat translucent panels, 1–2px hairlines, hexagon outlines and fills, one 4px chamfer, plain bars — no gradients, shadows, procedural vignettes or drawn bevels. Icons, ornaments, textures, portraits, card art and fonts are always assets. Allowed processing: crop, resize, recolour, combine pieces, glow/outline/toon shaders on assets, particles from asset textures. If a slot has no asset, leave it visibly empty and say so.
+- HUD direction (confirmed 2026-12-11, "확정"): the modern v3 mock — navy translucent panels, brass hairlines on main panels, hex trait badges, full-bleed portrait shop cards with cost-tier borders, Pretendard with tabular numerals; contrast ≥ 8:1 for names/numbers and ≥ 5.5:1 for labels on rendered pixels. See spec §14.
 - Art bar: stylized hand-painted look at the level of a top commercial auto-battler; unified and weighty; not cute, not low-poly, not realistic scans, nothing that reads as AI-generated. Rejected before: KayKit/Quaternius-style chunky models, 2000s RTS models, realistic sculpts, the hand-made CSS HUD, Ravenmore glossy icons and card frame, JardsonJean metal frame.
 - Unit treatment (approved: "카툰렌더링 좋다"): `reference/look-prototype/unit.js` — 4-step toon ramp, inverted-hull ink outline, warm rim light — identical on every unit.
 - Shop cards and unit info panels may show renders of the toon-treated models (user answer "2a").
@@ -38,21 +39,21 @@
 
 ### Task 1: UI kit and Korean font survey
 
-- [ ] Delegate a survey of free UI kits on reachable hosts (opengameart, kenney, GitHub, Wikimedia) and manual-download candidates (itch.io etc.), scored on 18 HUD pieces, with contact sheets and licence quotes; and 3–5 OFL Korean fonts with a specimen sheet. Output: `scratchpad/1b/ui-survey/REPORT.md`.
-- [ ] Read the sheets myself; keep the 2–3 kits that can carry the whole HUD. If no reachable kit clears the bar, prepare a pack list with links for the user to download by hand (asset-sourcing rule 3a) and ask.
+- [x] Delegate a survey of free UI kits on reachable hosts (opengameart, kenney, GitHub, Wikimedia) and manual-download candidates (itch.io etc.), scored on 18 HUD pieces, with contact sheets and licence quotes; and 3–5 OFL Korean fonts with a specimen sheet. Output: `scratchpad/1b/ui-survey/REPORT.md`.
+- [x] Read the sheets myself; keep the 2–3 kits that can carry the whole HUD. If no reachable kit clears the bar, prepare a pack list with links for the user to download by hand (asset-sourcing rule 3a) and ask.
 
 ### Task 2: HUD mock (checkpoint A)
 
-- [ ] Build the §8.2 layout once as a mock page fed by fixed sample data (round 2-3 combat, 18 s, 4 traits, 8 players, 5 shop cards with model renders, bench of 9, level 5, 37 coins), skinnable per kit.
-- [ ] Skin it with each shortlisted kit + font pair, over the same board screenshot.
-- [ ] Loop: screenshot PC and phone → defect list (alignment, number sockets centred, legibility at phone size, missing pieces, anything drawn) → fix → re-screenshot, until clean.
-- [ ] Show the user the candidates side by side (PC + phone each) with kit names, licences and gaps. Record the choice in the design doc §14 and in the manifest.
+- [x] Build the §8.2 layout once as a mock page fed by fixed sample data (round 2-3 combat, 18 s, 4 traits, 8 players, 5 shop cards with model renders, bench of 9, level 5, 37 coins), skinnable per kit.
+- [x] Skin it with each shortlisted kit + font pair, over the same board screenshot.
+- [x] Loop: screenshot PC and phone → defect list (alignment, number sockets centred, legibility at phone size, missing pieces, anything drawn) → fix → re-screenshot, until clean.
+- [x] Show the user the candidates side by side (PC + phone each) with kit names, licences and gaps. Record the choice in the design doc §14 and in the manifest.
 
 ### Task 3: Board treatment pair (checkpoint B)
 
-- [ ] Rebuild the prototype tavern scene (table, board, props from Poly Haven CC0) in two versions: (i) realistic PBR as in the prototype, (ii) the same assets with a light version of the unit treatment (toon ramp + thin outline).
-- [ ] Same camera, same units, same lighting; PC screenshots; loop until both are at their best.
-- [ ] Show both to the user; record the choice in §14.
+- [x] Rebuild the prototype tavern scene (table, board, props from Poly Haven CC0) in two versions: (i) realistic PBR as in the prototype, (ii) the same assets with a light version of the unit treatment (toon ramp + thin outline).
+- [x] Same camera, same units, same lighting; PC screenshots; loop until both are at their best.
+- [x] Show both to the user; record the choice in §14.
 
 ### Task 4: Model supply and retarget trial
 

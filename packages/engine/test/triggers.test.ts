@@ -19,4 +19,17 @@ describe('triggers', () => {
     const r = applyAction(s, { t: 'play', p: 0, card: idOf(s, 0, 'hand', 0), target: idOf(s, 1, 'board', 0) }, FIX_DB);
     expect(r.events.filter(e => e.e === 'loopGuard')).toHaveLength(1); expect(r.state.phase).toBe('main');
   });
+  it('turn-end triggers fire for the owner only', () => {
+    const s = scenario(FIX_DB).board(0, ['t-tock']).board(1, ['t-tock']).deck(1, ['t-vanilla-1-1']).build();
+    const r = applyAction(s, { t: 'endTurn', p: 0 }, FIX_DB);
+    expect(r.state.players[1].hp).toBe(29); expect(r.state.players[0].hp).toBe(30);
+  });
+  it('a lethal turn-end trigger ends the game: no flip, no draw', () => {
+    const s = scenario(FIX_DB).hero(1, { hp: 1 }).board(0, ['t-tock']).deck(1, ['t-vanilla-1-1']).build();
+    const r = applyAction(s, { t: 'endTurn', p: 0 }, FIX_DB);
+    expect(r.state.phase).toBe('over'); expect(r.state.winner).toBe(0);
+    expect(r.state.active).toBe(0); expect(r.state.turn).toBe(s.turn);
+    expect(r.state.players[1].deck).toHaveLength(1); expect(r.state.players[1].hand).toHaveLength(0);
+    expect(r.events.some(e => e.e === 'turnStart')).toBe(false);
+  });
 });

@@ -1,9 +1,12 @@
 // Odd-r offset hex grid (odd rows shoved right). Integers only.
+import { BATTLE_COLS, BATTLE_ROWS, BOARD_ROWS } from '../rules';
+
 export type Hex = { row: number; col: number };
 
-export const ROWS = 8;
-export const COLS = 7;
-export const SIDE_ROWS = 4;
+export const ROWS = BATTLE_ROWS;
+export const COLS = BATTLE_COLS;
+/** Rows of one side's half of the battle grid: the board's rows. */
+export const SIDE_ROWS = BOARD_ROWS;
 
 // Order: E, W, NE, NW, SE, SW. Each entry is [dRow, dCol].
 const EVEN: ReadonlyArray<readonly [number, number]> = [[0, 1], [0, -1], [-1, 0], [-1, -1], [1, 0], [1, -1]];

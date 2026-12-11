@@ -1,13 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { testContent } from '@big-tavern/content/testing';
-import { applyIntent, closeOpening, countBoard, createMatch, createRng, recipeKey } from '@big-tavern/sim';
+import { applyIntent, closeOpening, countBoard, createMatch, createRng, FILL_COLS, recipeKey } from '@big-tavern/sim';
 import type { Intent, MatchState, PlayerState, Star, UnitInstance } from '@big-tavern/sim';
 import { pickOpening, planPrep } from '../src/index';
-import { boardLayout, buyScore, focusTraits, levelTarget, reserveGold, unitValue } from '../src/bot';
+import {
+  boardLayout,
+  buyScore,
+  DEFENSIVE_COMPONENTS,
+  focusTraits,
+  levelTarget,
+  OFFENSIVE_COMPONENTS,
+  reserveGold,
+  unitValue,
+} from '../src/bot';
 import { playReference } from './loop';
 
 const db = testContent();
-const FILL_COLS = [3, 2, 4, 1, 5, 0, 6];
+
+describe('component map', () => {
+  it('the bot sorts every db component into exactly one of its two lists (no missing, no extra ids)', () => {
+    const all = [...OFFENSIVE_COMPONENTS, ...DEFENSIVE_COMPONENTS];
+    expect(new Set(all).size).toBe(all.length);
+    expect([...all].sort()).toEqual([...db.components].sort());
+  });
+});
 
 // ---------------------------------------------------------------- fixtures
 

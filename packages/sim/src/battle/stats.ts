@@ -1,6 +1,6 @@
 import type { ContentDb, StatBlock, UnitDef } from '../content/types';
-import { mulBp } from '../core/math';
-import { STAR_MULT_BP } from '../rules';
+import { BP, mulBp } from '../core/math';
+import { ATTACK_INTERVAL_NUMERATOR, MIN_ATTACK_INTERVAL_TICKS, STAR_MULT_BP } from '../rules';
 
 export type Stats = StatBlock & { asBp: number };
 
@@ -35,6 +35,6 @@ export function deriveStats(
 }
 
 export function attackIntervalTicks(s: Stats): number {
-  const effMilli = Math.floor((s.asMilli * (10000 + s.asBp)) / 10000);
-  return Math.max(4, Math.floor(20000 / Math.max(1, effMilli)));
+  const effMilli = Math.floor((s.asMilli * (BP + s.asBp)) / BP);
+  return Math.max(MIN_ATTACK_INTERVAL_TICKS, Math.floor(ATTACK_INTERVAL_NUMERATOR / Math.max(1, effMilli)));
 }

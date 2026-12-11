@@ -1,6 +1,6 @@
 // Unit placement, acquisition and star-ups.
 import type { ContentDb } from '../content/types';
-import { BENCH_SLOTS, BOARD_COLS, BOARD_ROWS } from '../rules';
+import { BENCH_SLOTS, BOARD_COLS, BOARD_ROWS, FILL_COLS } from '../rules';
 import { addItem } from './items';
 import { ownedUnits, starCopies } from './pool';
 import type { Loc, MatchState, PlayerState, UnitInstance } from './types';
@@ -49,9 +49,6 @@ export function copiesOwned(p: PlayerState, unitId: string): number {
   for (const u of ownedUnits(p)) if (u.unitId === unitId) n += starCopies(u.star);
   return n;
 }
-
-/** Auto-fill column order within a row: the centre first, then outward. */
-const FILL_COLS: readonly number[] = [3, 2, 4, 1, 5, 0, 6];
 
 /**
  * Before a battle: while the board holds fewer units than the level and the bench has units, the first

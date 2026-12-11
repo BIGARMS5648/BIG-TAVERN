@@ -48,6 +48,8 @@ export const LOOT_OVERFLOW_GOLD = 2;
 export const MAX_ITEMS_PER_UNIT = 3;
 export const BOARD_ROWS = 4;
 export const BOARD_COLS = 7;
+/** Column order within a board row for auto-fill and bot placement: the centre first, then outward. */
+export const FILL_COLS: readonly number[] = [3, 2, 4, 1, 5, 0, 6];
 export const BATTLE_ROWS = 8;
 export const BATTLE_COLS = 7;
 export const REFRESH_COST = 2;
@@ -119,7 +121,6 @@ export const PAIRING_ATTEMPTS = 50;
 export const RECENT_OPPONENTS_WINDOW = 2;
 
 // Creep loot (per player, independent of the result)
-export const CREEP_LOOT_OVERFLOW_GOLD = 2;
 export const CREEP_LOOT_STAGE1: readonly { components: number; gold: number }[] = [
   { components: 1, gold: 0 }, // 1-2
   { components: 1, gold: 2 }, // 1-3

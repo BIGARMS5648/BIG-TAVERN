@@ -7,7 +7,7 @@ import type { Star } from '../battle/types';
 import type { ContentDb } from '../content/types';
 import type { Rng } from '../core/rng';
 import { POOL_COPIES } from '../rules';
-import type { MatchState, PlayerState, UnitInstance } from './types';
+import type { Loc, MatchState, PlayerState, UnitInstance } from './types';
 
 /** Base copies held by a unit of this star: 1, 3 or 9. */
 export function starCopies(star: Star): number {
@@ -64,12 +64,23 @@ export function returnCopies(s: MatchState, unitId: string, copies: number): voi
   s.pool[unitId] = (s.pool[unitId] ?? 0) + copies;
 }
 
+/** Every unit the player owns with where it sits: the board in row-major order, then the bench by slot. */
+export function ownedUnitsAt(p: PlayerState): { u: UnitInstance; loc: Loc }[] {
+  const out: { u: UnitInstance; loc: Loc }[] = [];
+  p.board.forEach((row, r) =>
+    row.forEach((u, c) => {
+      if (u !== null) out.push({ u, loc: { zone: 'board', row: r, col: c } });
+    }),
+  );
+  p.bench.forEach((u, slot) => {
+    if (u !== null) out.push({ u, loc: { zone: 'bench', slot } });
+  });
+  return out;
+}
+
 /** Every unit the player owns: the board in row-major order, then the bench by slot. */
 export function ownedUnits(p: PlayerState): UnitInstance[] {
-  const units: UnitInstance[] = [];
-  for (const row of p.board) for (const u of row) if (u !== null) units.push(u);
-  for (const u of p.bench) if (u !== null) units.push(u);
-  return units;
+  return ownedUnitsAt(p).map(({ u }) => u);
 }
 
 /**

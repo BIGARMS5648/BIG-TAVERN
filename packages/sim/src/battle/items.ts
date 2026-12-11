@@ -2,7 +2,8 @@
 // so several copies stack by running once each (R24 b). R24 fixes every value and hook point.
 // Attacker-side effects follow the shooter (R21 b, R24 c): they act on hits fired by the holder even after it died.
 // Holder-side effects (reflect, startShield, ccImmuneEarly, regen) need the holder standing: alive with hp > 0.
-// No item draws from the rng.
+// Only the crit roll of a basic hit (everyThirdDouble's extra hit, via ctx.basicHit) draws from the rng; no item
+// rolls anything itself.
 // This file must not import skills.ts (skills -> init -> traits -> items would make a cycle).
 import { mulBp } from '../core/math';
 import { hitRaw } from './combat';

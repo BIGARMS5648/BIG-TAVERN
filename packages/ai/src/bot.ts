@@ -1,12 +1,22 @@
 // The Normal bot: an opening pick and a prep plan from fixed heuristics. It never draws from the match
 // rng. planPrep tries every intent on a JSON deep copy of the state, so the plan holds only intents the
 // engine accepted, in order, and each step sees the gold, bench and shop the earlier steps left.
-import { applyIntent, BOARD_COLS, BOARD_ROWS, countBoard, REFRESH_COST, XP_COST } from '@big-tavern/sim';
+import {
+  applyIntent,
+  BOARD_COLS,
+  BOARD_ROWS,
+  countBoard,
+  FILL_COLS,
+  ownedUnitsAt,
+  REFRESH_COST,
+  unitDef,
+  XP_COST,
+} from '@big-tavern/sim';
 import type { ContentDb, Intent, Loc, MatchState, PlayerState, Rng, UnitDef, UnitInstance } from '@big-tavern/sim';
 
 /** Components for back-role units (damage and mana); DEFENSIVE_COMPONENTS go to front-role units. */
-const OFFENSIVE_COMPONENTS: readonly string[] = ['iron-blade', 'light-string', 'star-dust', 'blue-cup', 'gambler-glove'];
-const DEFENSIVE_COMPONENTS: readonly string[] = ['plate-vest', 'silver-cloak', 'thick-belt'];
+export const OFFENSIVE_COMPONENTS: readonly string[] = ['iron-blade', 'light-string', 'star-dust', 'blue-cup', 'gambler-glove'];
+export const DEFENSIVE_COMPONENTS: readonly string[] = ['plate-vest', 'silver-cloak', 'thick-belt'];
 
 /** The level the bot wants from each (stage, round) on; none before 2-1. */
 const LEVEL_MILESTONES: readonly { stage: number; round: number; level: number }[] = [
@@ -32,34 +42,12 @@ const MAX_REFRESHES = 10;
 const VALUE_PER_COST_STAR = 10;
 const VALUE_PER_FOCUS = 5;
 
-/** Column order within a board row: the centre first, then outward. */
-const FILL_COLS: readonly number[] = [3, 2, 4, 1, 5, 0, 6];
 const FRONT_ROWS: readonly number[] = [0, 1];
 const BACK_ROWS: readonly number[] = [3, 2];
 
 export type BoardHex = { row: number; col: number };
 
-type Owned = { u: UnitInstance; loc: Loc };
-
-function unitDef(db: ContentDb, unitId: string): UnitDef {
-  const def = Object.hasOwn(db.units, unitId) ? db.units[unitId] : undefined;
-  if (def === undefined) throw new Error(`unknown unit ${unitId}`);
-  return def;
-}
-
-/** Owned units: the board in row-major order, then the bench by slot. */
-function ownedUnits(p: PlayerState): Owned[] {
-  const out: Owned[] = [];
-  p.board.forEach((row, r) =>
-    row.forEach((u, c) => {
-      if (u !== null) out.push({ u, loc: { zone: 'board', row: r, col: c } });
-    }),
-  );
-  p.bench.forEach((u, slot) => {
-    if (u !== null) out.push({ u, loc: { zone: 'bench', slot } });
-  });
-  return out;
-}
+type Owned = ReturnType<typeof ownedUnitsAt>[number];
 
 function byId(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -71,7 +59,7 @@ function byId(a: string, b: string): number {
  */
 export function focusTraits(p: PlayerState, db: ContentDb): string[] {
   const sums = new Map<string, number>();
-  for (const { u } of ownedUnits(p)) {
+  for (const { u } of ownedUnitsAt(p)) {
     const def = unitDef(db, u.unitId);
     for (const t of def.traits) sums.set(t, (sums.get(t) ?? 0) + def.cost);
   }
@@ -103,7 +91,7 @@ function focusCount(def: UnitDef, focus: readonly string[]): number {
 export function buyScore(p: PlayerState, unitId: string, stage: number, focus: readonly string[], db: ContentDb): number {
   const def = unitDef(db, unitId);
   let score = 0;
-  if (ownedUnits(p).some(({ u }) => u.unitId === unitId)) score += SCORE_OWNED;
+  if (ownedUnitsAt(p).some(({ u }) => u.unitId === unitId)) score += SCORE_OWNED;
   if (focusCount(def, focus) > 0) score += SCORE_FOCUS;
   if (def.cost >= stage - 1) score += SCORE_COST;
   return score;
@@ -162,11 +150,11 @@ function hasEmptyBenchSlot(p: PlayerState): boolean {
 }
 
 function oneStarCopies(p: PlayerState, unitId: string): number {
-  return ownedUnits(p).filter(({ u }) => u.unitId === unitId && u.star === 1).length;
+  return ownedUnitsAt(p).filter(({ u }) => u.unitId === unitId && u.star === 1).length;
 }
 
 function locOf(p: PlayerState, iid: number): Loc {
-  const found = ownedUnits(p).find(({ u }) => u.iid === iid);
+  const found = ownedUnitsAt(p).find(({ u }) => u.iid === iid);
   if (found === undefined) throw new Error(`no owned unit ${iid}`);
   return found.loc;
 }
@@ -221,7 +209,7 @@ function refreshAndRebuy(planner: Planner): void {
  */
 function sellOverflow({ p, db, attempt }: Planner): void {
   while (!hasEmptyBenchSlot(p)) {
-    const owned = ownedUnits(p);
+    const owned = ownedUnitsAt(p);
     const unpaired = owned.filter(
       ({ u, loc }) => loc.zone === 'bench' && !owned.some(({ u: o }) => o.iid !== u.iid && o.unitId === u.unitId && o.star === u.star),
     );
@@ -240,7 +228,7 @@ function sellOverflow({ p, db, attempt }: Planner): void {
  * every other move lands on an empty hex or swaps, so the board ends holding exactly the desired units.
  */
 function arrangeBoard({ p, db, attempt }: Planner): void {
-  const ranked = rankByValue(ownedUnits(p), focusTraits(p, db), db);
+  const ranked = rankByValue(ownedUnitsAt(p), focusTraits(p, db), db);
   const desired = ranked.slice(0, p.level).map(({ u }) => u);
   const keep = new Set(desired.map((u) => u.iid));
   const layout = boardLayout(desired, db);
@@ -252,7 +240,7 @@ function arrangeBoard({ p, db, attempt }: Planner): void {
     if (from.zone === 'board' && from.row === hex.row && from.col === hex.col) continue;
     const occupied = (p.board[hex.row]?.[hex.col] ?? null) !== null;
     if (from.zone === 'bench' && !occupied && countBoard(p) >= p.level) {
-      const evict = ownedUnits(p).find(({ u: o, loc }) => loc.zone === 'board' && !keep.has(o.iid));
+      const evict = ownedUnitsAt(p).find(({ u: o, loc }) => loc.zone === 'board' && !keep.has(o.iid));
       if (evict === undefined || !attempt({ kind: 'move', from, to: evict.loc })) continue;
       from = { ...evict.loc };
     }
@@ -267,7 +255,7 @@ function arrangeBoard({ p, db, attempt }: Planner): void {
  */
 function equipItems({ p, db, attempt }: Planner): void {
   const board = rankByValue(
-    ownedUnits(p).filter(({ loc }) => loc.zone === 'board'),
+    ownedUnitsAt(p).filter(({ loc }) => loc.zone === 'board'),
     focusTraits(p, db),
     db,
   );

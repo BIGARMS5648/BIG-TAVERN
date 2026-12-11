@@ -1,6 +1,7 @@
 // Helpers shared by the job, faction and item hook files. A "job unit" of a trait is a unit carrying that trait,
 // whether the trait is a job or a faction (R19 a).
 // This file must not import skills.ts (skills -> init -> traits would make a cycle).
+import type { ContentDb } from '../../content/types';
 import { distance } from '../../core/hex';
 import { mulBp } from '../../core/math';
 import { BATTLE_TICKS, OVERTIME_TICKS } from '../../rules';
@@ -11,11 +12,17 @@ import type { AttackInfo, BattleCtx, BattleUnit, BuffStat, Side } from '../types
 /** A buff with this `until` outlasts every battle, overtime included (R19 h). */
 export const PERMANENT_UNTIL = BATTLE_TICKS + OVERTIME_TICKS + 1;
 
-/** R19 (j): db.traits[trait].params[name][level]; throws when it is missing. */
-export function param(ctx: BattleCtx, trait: string, name: string, level: number): number {
-  const v = ctx.db.traits[trait]?.params[name]?.[level];
-  if (v === undefined) throw new Error(`battle: trait "${trait}" has no param "${name}" at level ${level}`);
+/** R19 (j): db.traits[trait].params[name][level]; throws when it is missing. The one param lookup of the sim. */
+export function traitParam(db: ContentDb, trait: string, name: string, level: number): number {
+  const def = Object.hasOwn(db.traits, trait) ? db.traits[trait] : undefined;
+  const v = def?.params[name]?.[level];
+  if (v === undefined) throw new Error(`trait "${trait}" has no param "${name}" at level ${level}`);
   return v;
+}
+
+/** traitParam for the battle's own db. */
+export function param(ctx: BattleCtx, trait: string, name: string, level: number): number {
+  return traitParam(ctx.db, trait, name, level);
 }
 
 /**

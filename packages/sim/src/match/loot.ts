@@ -1,4 +1,5 @@
 // What players take home from battles: creep loot, backalley components and gearworks parts.
+import { traitParam } from '../battle/traits/common';
 import type { TraitLevels } from '../battle/types';
 import type { ContentDb } from '../content/types';
 import type { Rng } from '../core/rng';
@@ -14,14 +15,6 @@ import type { MatchState, PlayerState } from './types';
 
 const GEARWORKS = 'gearworks';
 const BACKALLEY = 'backalley';
-
-/** A trait's param at a reached level (db.traits[trait].params[name][level]); throws when it is missing. */
-function traitParam(db: ContentDb, trait: string, name: string, level: number): number {
-  const def = Object.hasOwn(db.traits, trait) ? db.traits[trait] : undefined;
-  const value = def?.params[name]?.[level];
-  if (value === undefined) throw new Error(`trait ${trait} has no param ${name}[${level}]`);
-  return value;
-}
 
 /** One component drawn uniformly from db.components with the match rng. */
 function randomComponent(rng: Rng, db: ContentDb): string {

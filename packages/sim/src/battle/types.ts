@@ -224,7 +224,12 @@ export interface BattleCtx {
   nearestEmptyHex(origin: Hex, side?: Side): Hex | null;
   /** Adds mana, capped at maxMana; nothing while dead or cast-locked. */
   gainMana(unit: BattleUnit, amount: number): void;
-  /** Resolves one basic hit now: crit roll, modifyBasicAttack, damage, afterBasicHit. Returns the damage dealt. */
+  /**
+   * Resolves one basic hit now: crit roll, modifyBasicAttack, damage, afterBasicHit. Returns the damage dealt.
+   * A hook may call it only from inside a queued reaction (see queueReaction), never inline in a hook point such
+   * as afterBasicHit: an inline nested hit would push its reaction group before the enclosing hit's own and
+   * bring back a side-dependent order. It draws from the rng (crit), so it is no "item draws no rng" case.
+   */
   basicHit(attacker: BattleUnit, target: BattleUnit, isCounter: boolean): number;
   /**
    * Defers an on-hit reaction such as a duelist's counter (R21a, R25). While a basic hit resolves, `fn` is queued

@@ -1,3 +1,4 @@
+import { FILL_COLS } from '@big-tavern/sim';
 import type { CreepTeam, UnitDef } from '@big-tavern/sim';
 import { NO_SKILL, plainStats } from './summons';
 
@@ -20,8 +21,8 @@ export const creeps: UnitDef[] = [
   creep('barrel-golem', '술통 골렘', { hp: 1400, ad: 60, armor: 40, asMilli: 550, range: 1 }),
 ];
 
-// Columns fill outward from the centre; row 0 fills first, then row 1.
-const COL_ORDER = [3, 2, 4, 1, 5, 0, 6];
+// Columns fill outward from the centre (FILL_COLS); row 0 fills first, then row 1.
+const COL_ORDER = FILL_COLS;
 
 function team(key: string, groups: [string, number, 1 | 2 | 3][]): CreepTeam {
   const units: CreepTeam['units'] = [];

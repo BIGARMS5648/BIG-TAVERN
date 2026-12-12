@@ -7,3 +7,5 @@ export { legalActions } from './legal';
 export { viewFor } from './view';
 export type { PlayerView } from './view';
 export { stateHash } from './hash';
+export { validateDeck } from './deck';
+export type { DeckProblem } from './deck';

@@ -11,6 +11,7 @@ export type { JosaPair } from './josa';
 export { renderCardText, renderHeroText } from './text';
 export { expectedBudget, statBudget } from './budget';
 export { TOKENS, HEROES, MACHINE, TAVERN };
+export { STARTER_DECKS } from './decks';
 
 /** Build the game's card database, filling every card's `text` from its data. */
 export function buildDb(cards: CardDef[], heroes: HeroDef[]): CardDb {

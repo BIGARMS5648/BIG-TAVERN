@@ -6,6 +6,8 @@ const minion = (id: string, cost: number, atk: number, hp: number): CardDef => (
 });
 
 export const FIX_CARDS: CardDef[] = [
+  { ...minion('t-legend', 5, 5, 6), rarity: 'legendary' },
+  { ...minion('t-other', 1, 1, 1), faction: 'tavern' },
   minion('t-vanilla-1-1', 1, 1, 1),
   minion('t-vanilla-3-3', 3, 3, 3),
   {

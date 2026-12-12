@@ -36,7 +36,7 @@ export const TAVERN_BRIEFS: ArtBrief[] = [
   {
     id: 'tv-twin-brewers', aspect: '3:2', shot: 'waist',
     subject: 'Identical twin dwarf brewers, two stocky women in their thirties with the same copper braids, the same burn-scarred forearms and the same frown of concentration, work a steaming copper mash tun side by side. One drives a long oak paddle through the mash while her twin empties a heavy sack of malted barley into the tun, the pair moving in perfect step.',
-    background: 'a vaulted brewing cellar beneath the tavern, copper kettles and stacked plain casks in rising steam',
+    background: 'a vaulted brewing cellar beneath the tavern, copper kettles and stacked plain unmarked casks in rising steam',
   },
   {
     id: 'tv-busy-barmaid', aspect: '3:2', shot: 'knee',
@@ -77,7 +77,7 @@ export const TAVERN_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'tv-arm-wrestling-bet', aspect: '3:2', shot: 'scene', focus: 'the locked hands straining above the heap of wagered coins',
-    subject: 'Across a scarred oak table, a stocky young dwarf and a grey-haired half-orc woman lock hands in an arm-wrestling match, veins standing out, the wood cracking under their elbows. The dwarf\'s arm is being forced down, his face red with strain and his knuckles scraped raw against the splintering wood, yet he grins through it. Around them, onlookers slap more coins onto the growing heap of bets, and coins are already changing hands.',
+    subject: 'Across a scarred oak table, a stocky young dwarf and a grey-haired half-orc woman lock hands in an arm-wrestling match, veins standing out, the wood cracking under their elbows. The dwarf\'s arm is being forced down, his face red with strain and his shoulder wrenched as his forearm is ground toward the splintering wood, yet he grins through the pain. Around them, onlookers slap more coins onto the growing heap of bets, and coins are already changing hands.',
     background: 'a smoky gambling den under the tavern, a single low lamp hanging over the table',
   },
   {
@@ -92,7 +92,7 @@ export const TAVERN_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'tv-ledger-noble', aspect: '3:2', shot: 'waist',
-    subject: 'A gaunt human noblewoman in her sixties, fallen on hard times, sits very straight at a rickety table in a threadbare velvet gown with tarnished silver buttons and a frayed lace collar. A heavy ledger lies open before her, its pages marked only with plain tally scratches. As she does every morning, she sets one more silver coin onto the neat stack at her elbow, with the cold dignity of someone who once owned the whole street.',
+    subject: 'A gaunt human noblewoman in her sixties, fallen on hard times, sits very straight at a rickety table in a threadbare velvet gown with tarnished silver buttons and a frayed lace collar. A closed leather-bound ledger with a plain, unmarked cover rests under her gloved hand. As she does every morning, she sets one more silver coin onto the neat, growing stack at her elbow, with the cold dignity of someone who once owned the whole street.',
     background: 'a cramped attic room under the eaves of an inn, grey dawn light through a cracked window',
   },
   {
@@ -134,7 +134,7 @@ export const TAVERN_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'tv-bloody-nosed-brawler', aspect: '3:2', shot: 'knee',
-    subject: 'A rangy young human brawler in his twenties, bare-armed in an open leather vest, steps into the torchlit ring already fighting. A red trickle runs from his swollen, freshly broken nose; he wipes it on the back of a wrapped fist and grins, and instead of slowing him, the hit drives him straight forward into a charge, fists up and eyes blazing.',
+    subject: 'A rangy young human brawler in his twenties, bare-armed in an open leather vest, steps into the torchlit ring already fighting. His nose is swollen and knocked crooked by a fresh punch and his lower lip is fat and puffy; he rubs his nose with the back of a wrapped fist and grins, and instead of slowing him, the hit drives him straight forward into a charge, fists up and eyes blazing.',
     background: 'a tavern back yard at night, a ring of barrels and torches marking out a fighting space',
   },
   {
@@ -144,12 +144,12 @@ export const TAVERN_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'tv-bandaged-pit-fighter', aspect: '3:2', shot: 'knee',
-    subject: 'Wrapped from wrists to waist in grimy, sweat-stained bandages, a massive half-orc woman pit fighter in her thirties, one eye swollen half shut and a bruise across her jaw, drives a heavy wrapped fist forward at an unseen opponent with a savage roar. The more battered she gets, the harder she hits: a warm glow seeps out from under her bandages with the blow, as if each punch she lands knits her back together.',
+    subject: 'Wrapped from wrists to waist in grimy, sweat-stained bandages, a massive half-orc woman pit fighter in her thirties, one cheekbone puffed and purpled and her jaw bruised dark, drives a heavy wrapped fist forward at an unseen opponent with a savage roar. The more battered she gets, the harder she hits: a warm glow seeps out from under her bandages with the blow, as if each punch she lands knits her back together.',
     background: 'a sunken sand fighting pit beneath a tavern, shouting spectators behind a timber rail',
   },
   {
     id: 'tv-one-eyed-brawl-king', aspect: '3:2', shot: 'full',
-    subject: 'The undisputed king of the tavern brawl, a huge, barrel-chested half-orc in his fifties with an iron patch over one eye, a broken tusk and a battered crown hammered out of a flattened pewter tankard, stands on top of a table with his arms flung wide and roars as the whole hall erupts into a closing-time brawl around him. He is bruised all over and his knuckles are skinned raw, and he looks all the more dangerous for it.',
+    subject: 'The undisputed king of the tavern brawl, a huge, barrel-chested half-orc in his fifties with an iron patch over one eye, a broken tusk and a heavy, battered pewter crown, stands on top of a table with his arms flung wide and roars as the whole hall erupts into a closing-time brawl around him. He is bruised all over, his big fists swollen from a long night of fighting, and he looks all the more dangerous for it.',
     background: 'a tavern hall at closing time, the last lamps swinging over upturned tables',
   },
 
@@ -170,8 +170,8 @@ export const TAVERN_BRIEFS: ArtBrief[] = [
     background: 'the muddy street outside a tavern\'s front door at night, warm light spilling from the doorway',
   },
   {
-    id: 'tv-cellar-trapdoor', aspect: '3:2', shot: 'scene', focus: 'the oak trapdoor dropping open beneath the newcomer',
-    subject: 'The moment a swaggering newcomer in a long travelling cloak steps into the inn, the heavy oak trapdoor in the floor drops open beneath his boots and he plunges toward the dark cellar below, arms flung out, his lantern tumbling after him. Down in the gloom, a steep stone stair and rows of casks wait at the bottom of the drop.',
+    id: 'tv-cellar-trapdoor', aspect: '3:2', shot: 'scene', focus: 'the heavy oak trapdoor swinging open beneath the newcomer\'s boots',
+    subject: 'The moment a swaggering newcomer in a long travelling cloak steps into the inn, the heavy, iron-banded oak trapdoor under his boots swings down on its hinges with a crash. He is caught at the very instant the floor vanishes, still upright and rigid with grim shock, his cloak lifting around him, and beneath him the open hatch drops away into deep, cold darkness, a thin shaft of lamplight slanting down into the black.',
     background: 'the flagstoned entrance passage of an old inn, the front door ajar on the night',
   },
   {
@@ -181,7 +181,7 @@ export const TAVERN_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'tv-tankard-juggler', aspect: '3:2', shot: 'knee',
-    subject: 'A lean goblin juggler in his thirties, in a patched crimson doublet, with a scarred cheek and hard, narrowed eyes, keeps a ring of heavy pewter tankards wheeling in a high arc above his head without spilling a drop. Two of them are already peeling off the arc toward his waiting hands, and his gaze has fixed on a target across the tent.',
+    subject: 'A lean goblin juggler in his thirties, in a patched crimson doublet, with a scarred cheek and hard, narrowed eyes, has a ring of heavy pewter tankards wheeling in a high arc above his head without spilling a drop. Now he snatches two of them out of the air, one gripped firmly in each fist, and cocks both arms back to hurl them at a target across the tent while the rest still turn overhead.',
     background: 'a fairground beer tent at dusk, lanterns strung along the canvas over crowded trestle tables',
   },
 ];

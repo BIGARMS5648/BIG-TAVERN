@@ -26,7 +26,7 @@ describe('tavern briefs', () => {
     expect(Math.max(...uses.values())).toBeLessThanOrEqual(6);
   });
   it('stays clear of gore and slapstick words', () => {
-    for (const b of TAVERN_BRIEFS) expect(`${b.subject} ${b.background} ${b.focus ?? ''}`, b.id).not.toMatch(/\b(blood|bloody|gore|vomit|corpse|puke)\b/i);
+    for (const b of TAVERN_BRIEFS) expect(`${b.subject} ${b.background} ${b.focus ?? ''}`, b.id).not.toMatch(/\b(blood|bloody|gore|vomit|corpse|puke|red trickle|gash|gush|spurt)\b/i);
   });
   it('keeps quotes, digits and trailing periods out of the brief fields', () => {
     for (const b of TAVERN_BRIEFS) {

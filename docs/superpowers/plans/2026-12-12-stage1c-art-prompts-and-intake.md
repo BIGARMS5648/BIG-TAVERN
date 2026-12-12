@@ -12,7 +12,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-11-big-tavern-design.md` (section 10 in full; section 12 stages 0 and 1; section 13 risks on output volume, style drift and frame precision).
 
-**Already done outside this plan:** `art-prompts/01-frames.md` (the 11 frame, board and UI-piece images) was written by hand in the same one-paste format and handed over on 2026-12-12; intake handles its images through the UI id table in Task 3.
+**Already done outside this plan:** `art-prompts/01-frames.md` (the 11 frame, board and UI-piece images) was written by hand in the same one-paste format and handed over on 2026-12-12; intake handles its images through the UI id table in Task 4.
 
 **Out of scope here:** the battle client and the card renderer (next plan), the assembled stage-0 sample screenshot (next plan), free sound/particle/font/icon assets (next plan), cards of the other four theme groups (stage 2).
 
@@ -20,11 +20,11 @@
 
 - A prompt file is the paste payload: English only from the first line to the last (the single Korean word allowed is `계속` inside the quoted resume instruction). Usage instructions for the owner go in the chat, not in the file. Follow the layout of `art-prompts/01-frames.md`.
 - One prompt file = one palette (one theme group), so the style's rim light is fixed per file.
-- Style template (exact, from `art-prompts/00-style-test.md` style C, chosen by the owner 2026-12-12), with `{rim}` = the palette's `warm` or `cold` and `{focus}` = `subject` for character shots or `focal object` for object and scene shots:
+- Style template (exact, from `art-prompts/00-style-test.md` style C, chosen by the owner 2026-12-12), with `{rim}` = the file palette's `warm` or `cold` and `{focus}` = `subject`:
   `Premium cel-shaded fantasy illustration in a mature graphic-novel look. Confident dark ink outlines of varying weight. Two-to-three-step toon shading with soft ramps between the steps. Flat graphic colour areas with a few painted texture accents. A {rim} rim light separates the {focus} from a darker, simplified background. Heavy, solid forms. Not cute, not chibi, not anime.`
 - World block (exact): `An original fantasy world of crossroads taverns, guilds and steam-and-clockwork workshops. Late-medieval fantasy with early steam technology. No modern objects.`
 - Card-art rules block (exact): `No text, letters, numbers, logos, watermark or signature. No border, frame, card layout, comic panels, speech bubbles or user interface. Hands, faces and equipment anatomically and structurally correct. Avoid cluttered, meaningless ornament.`
-- Aspect lines (exact first line of each prompt): `Create an image in landscape 3:2 aspect ratio.` / `Create an image in portrait 2:3 aspect ratio.` / `Create an image in square 1:1 aspect ratio.`
+- Aspect words in item headers (exact): `landscape 3:2`, `portrait 2:3`, `square 1:1`.
 - Card art: landscape 3:2, one focal subject inside the middle 70% of the image. Hero portraits and hero-ability art: square 1:1. Frames and card back: portrait 2:3. Board: landscape 3:2. UI sheets: square 1:1 or landscape 3:2.
 - Key colour: flat pure magenta `#FF00FF` for art windows, portrait windows and sheet backgrounds.
 - No names of existing games, studios, artists or characters anywhere in a prompt (the banned list in Task 1 is enforced by a test).
@@ -40,10 +40,10 @@
 
 ## Review Focus
 
-1. **Uploads keep ChatGPT's own file names** (e.g. `ChatGPT Image 2026년 12월 12일 오후 03_12_45.png`, including 오전/오후 and 12-hour clocks): ordering by the time in the name puts them in generation order; a name with no time sorts last and is never silently assigned. Test in Task 3.
-2. **A wrong-shaped or wrong-format upload** (a square card image, a JPEG or WebP): the check reports the aspect mismatch; any format sharp can read is accepted. Test in Task 3.
-3. **The same picture uploaded twice** (the owner re-uploads a batch): the check reports the duplicate pair and the proposal assigns only one of them. Test in Task 3.
-4. **Magenta that is not exactly #FF00FF** (ChatGPT adds noise and soft edges): keying uses a tolerance and a soft edge, and a frame whose window cannot be found is reported, not output. Test in Task 4.
+1. **Uploads keep ChatGPT's own file names** (e.g. `ChatGPT Image 2026년 12월 12일 오후 03_12_45.png`, including 오전/오후 and 12-hour clocks): ordering by the time in the name puts them in generation order; a name with no time sorts last and is never silently assigned. Test in Task 4.
+2. **A wrong-shaped or wrong-format upload** (a square card image, a JPEG or WebP): the check reports the aspect mismatch; any format sharp can read is accepted. Test in Task 4.
+3. **The same picture uploaded twice** (the owner re-uploads a batch): the check reports the duplicate pair and the proposal assigns only one of them. Test in Task 4.
+4. **Magenta that is not exactly #FF00FF** (ChatGPT adds noise and soft edges): keying uses a tolerance and a soft edge, and a frame whose window cannot be found is reported, not output. Test in Task 5.
 5. **A Korean card name, a card id or a quoted word leaking into a paste file** (it invites lettering on the image): no Hangul except the resume word, no ids, no double quotes inside items. Test in Task 1.
 
 ---
@@ -54,7 +54,7 @@
 tools/art/
   package.json               @big-tavern/art; deps: @big-tavern/cards, @big-tavern/engine, sharp
   src/types.ts               ArtBrief, Shot, Aspect, Palette, ExpectedImage
-  src/blocks.ts              STYLE template, WORLD, CARD_RULES, UI_RULES, PALETTES, BANNED_WORDS
+  src/blocks.ts              STYLE template, WORK_ORDER, WORLD, CARD_RULES, PALETTES, BANNED_WORDS
   src/paste.ts               renderPasteFile(file), checkBrief(brief)
   src/files.ts               PASTE_FILES (02-machine, 03-tavern) and UI_IMAGES (the 01-frames ids)
   src/briefs/machine.ts      MACHINE_BRIEFS (30 cards + tok-cog + hero-machine + its ability)

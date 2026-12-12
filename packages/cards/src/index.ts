@@ -4,12 +4,13 @@ import { renderCardText } from './text';
 import { TOKENS } from './tokens';
 import { HEROES } from './heroes';
 import { MACHINE } from './sets/machine';
+import { TAVERN } from './sets/tavern';
 
 export { josa } from './josa';
 export type { JosaPair } from './josa';
 export { renderCardText, renderHeroText } from './text';
 export { expectedBudget, statBudget } from './budget';
-export { TOKENS, HEROES, MACHINE };
+export { TOKENS, HEROES, MACHINE, TAVERN };
 
 /** Build the game's card database, filling every card's `text` from its data. */
 export function buildDb(cards: CardDef[], heroes: HeroDef[]): CardDb {
@@ -18,7 +19,7 @@ export function buildDb(cards: CardDef[], heroes: HeroDef[]): CardDb {
 }
 
 /** Every card in the game: tokens first, then each theme group's set. */
-export const ALL_CARDS: CardDef[] = [...TOKENS, ...MACHINE];
+export const ALL_CARDS: CardDef[] = [...TOKENS, ...MACHINE, ...TAVERN];
 
 /** The game's card database. */
 export const DB: CardDb = buildDb(ALL_CARDS, HEROES);

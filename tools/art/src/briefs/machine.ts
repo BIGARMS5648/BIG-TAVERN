@@ -136,8 +136,8 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
     background: 'a crossroads market street at dusk, scattered crates and swinging lanterns',
   },
   {
-    id: 'mc-shovel-of-coal', aspect: '3:2', shot: 'object', focus: 'the shovel of glowing coal pouring into the firebox',
-    subject: 'A riveted mechanical stoker arm tips a heaped iron shovel of glowing coal into the open firebox door in the belly of a machine. Flames roar up out of the door, the iron plates around it glow from dull red to bright orange, and the pipes above shudder and hiss with fresh steam.',
+    id: 'mc-shovel-of-coal', aspect: '3:2', shot: 'scene', focus: 'the shovel of glowing coal pouring into the firebox',
+    subject: 'Seen past his shoulder, a grizzled dwarf stoker with soot-black bare arms heaves a heaped iron shovel of glowing coal into the open firebox door in the belly of a big iron machine. Flames roar up out of the door, the iron plates around it glow from dull red to bright orange, and the pipes above shudder and hiss with fresh steam.',
     background: 'the boiler room of a foundry, coal heaps and iron ductwork in deep shadow',
   },
   {
@@ -164,7 +164,7 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'mc-rivet-gun-shot', aspect: '3:2', shot: 'scene', focus: 'the red-hot rivet in flight',
-    subject: 'A heavy brass rivet gun clamped on a swivel mount atop a workbench fires with a thunderous puff of steam. A single red-hot rivet streaks across the scene trailing sparks and punches straight through a thick oak-and-iron tower shield propped against a pillar, splinters and molten droplets bursting out of the far side.',
+    subject: 'Seen past her shoulder, a stout middle-aged gnome riveter in a scorched leather apron fires a heavy brass rivet gun from its swivel mount on a workbench, in a thunderous puff of steam. A single red-hot rivet streaks across the scene trailing sparks and punches straight through a thick oak-and-iron tower shield propped against a pillar, splinters and molten droplets bursting out of the far side.',
     background: 'a long firing range inside a foundry, brick walls and hanging smoke',
   },
   {

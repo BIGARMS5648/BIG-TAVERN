@@ -28,8 +28,8 @@ Subject: The master tinker who owns the gearworks: a broad-shouldered human woma
 Background: her own cavernous workshop, half-built machines, hanging chains and a furnace glow fading into haze.
 
 #2 — square 1:1
-Shot: no characters; one clear focal point: the freshly stamped cog automaton tumbling out of the press.
-Subject: No characters. A massive blackened-iron stamping press has just slammed down and lifted again in a burst of steam. Out of its open jaws tumbles a freshly made cog automaton, its body a single thick toothed cog wheel standing on edge, with an amber eye-lamp flickering on in its hub, two short piston legs and two clamp hands, its edges still glowing orange from the die as it clatters onto the flagstones.
+Shot: no people; one clear focal point: the freshly stamped cog automaton tumbling out of the press.
+Subject: No people. A massive blackened-iron stamping press has just slammed down and lifted again in a burst of steam. Out of its open jaws tumbles a freshly made cog automaton, its body a single thick toothed cog wheel standing on edge, with an amber eye-lamp flickering on in its hub, two short piston legs and two clamp hands, its edges still glowing orange from the die as it clatters onto the flagstones.
 Background: the press floor of the gearworks, drive belts, chains and racks of dies fading into furnace-lit gloom.
 
 #3 — landscape 3:2
@@ -53,23 +53,23 @@ Subject: A colossal unfinished steel war machine stands caged in timber scaffold
 Background: a cathedral-sized foundry hall at night, crane hooks and chains hanging in the furnace haze.
 
 #7 — landscape 3:2
-Shot: no characters; one clear focal point: the brass spyglass lens being clamped onto the machine.
-Subject: No characters. A heavy brass spyglass lens on a jointed arm, freshly clamped onto the riveted iron head of a hulking machine, its telescoping tubes extending forward and its polished glass catching a bright glint as if peering far ahead. A wrench still hangs from a half-tightened bolt on the new mount, and a coil of copper wire trails from the fitting.
+Shot: no people; one clear focal point: the brass spyglass lens being clamped onto the machine.
+Subject: No people. A heavy brass spyglass lens on a jointed arm, freshly clamped onto the riveted iron head of a hulking machine, its telescoping tubes extending forward and its polished glass catching a bright glint as if peering far ahead. A wrench still hangs from a half-tightened bolt on the new mount, and a coil of copper wire trails from the fitting.
 Background: a rooftop workshop platform at sunset, chimneys and distant hills behind.
 
 #8 — landscape 3:2
-Shot: no characters; one clear focal point: the polished copper plate stopping the crossbow bolt.
-Subject: No characters. A broad, polished copper armour plate newly bolted across the iron chest of a heavy machine, its fresh rivets still glowing orange. An incoming crossbow bolt strikes the plate and shatters against it in a bright burst of sparks, leaving the gleaming copper without a scratch.
+Shot: no people; one clear focal point: the polished copper plate stopping the crossbow bolt.
+Subject: No people. A broad, polished copper armour plate newly bolted across the iron chest of a heavy machine, its fresh rivets still glowing orange. An incoming crossbow bolt strikes the plate and shatters against it in a bright burst of sparks, leaving the gleaming copper without a scratch.
 Background: a smoky foundry yard with stacked copper sheets and cooling racks.
 
 #9 — landscape 3:2
-Shot: no characters; one clear focal point: the spinning spiral drill.
-Subject: No characters. A heavy spiral drill of tempered steel being locked onto the forearm socket of a battle machine that already wears other bolted-on parts, a brass spyglass lens on its head and a polished copper plate on its chest. The drill is already spinning up with a howl, throwing hot metal shavings and sparks, its point aimed forward.
+Shot: no people; one clear focal point: the spinning spiral drill.
+Subject: No people. A heavy spiral drill of tempered steel being locked onto the forearm socket of a battle machine that already wears other bolted-on parts, a brass spyglass lens on its head and a polished copper plate on its chest. The drill is already spinning up with a howl, throwing hot metal shavings and sparks, its point aimed forward.
 Background: a narrow cobbled street outside a workshop, lamplit windows and steam drifting across.
 
 #10 — landscape 3:2
-Shot: no characters; one clear focal point: the massive iron hull being lowered into place.
-Subject: No characters. A massive curved iron hull, thick as a castle gate and studded with heavy rivets, is lowered on crane chains over the frame of a squat machine, the first fist-sized bolts slamming home in bursts of sparks. Wide and immovable, the armoured machine looks like a fortress wall standing on legs.
+Shot: no people; one clear focal point: the massive iron hull being lowered into place.
+Subject: No people. A massive curved iron hull, thick as a castle gate and studded with heavy rivets, is lowered on crane chains over the frame of a squat machine, the first fist-sized bolts slamming home in bursts of sparks. Wide and immovable, the armoured machine looks like a fortress wall standing on legs.
 Background: a dockside assembly gantry at night, pulleys and chains overhead and dark water beyond.
 
 #11 — landscape 3:2
@@ -103,8 +103,8 @@ Subject: A colossal iron gantry machine on four splayed legs wakes with a groan,
 Background: a quarry road at dawn, broken carts and scattered rubble.
 
 #17 — landscape 3:2
-Shot: no characters; one clear focal point: the turning winding key.
-Subject: No characters. A large brass winding key turning in the back of a sleeping iron machine, the open hatch beside it showing the mainspring coiling tight and the gears starting to move. The machine's eye-lamp is flickering awake, and the burst of steam from the hatch lifts a single loose blueprint sheet into the air.
+Shot: no people; one clear focal point: the turning winding key.
+Subject: No people. A large brass winding key turning in the back of a sleeping iron machine, the open hatch beside it showing the mainspring coiling tight and the gears starting to move. The machine's eye-lamp is flickering awake, and the burst of steam from the hatch lifts a single loose blueprint sheet into the air.
 Background: a quiet workshop at night, a single lantern and racks of tools in shadow.
 
 #18 — landscape 3:2
@@ -143,13 +143,13 @@ Subject: A massive black steam locomotive tears off the end of its rails and bar
 Background: a crossroads market street at dusk, scattered crates and swinging lanterns.
 
 #25 — landscape 3:2
-Shot: no characters; one clear focal point: the shovel of glowing coal pouring into the firebox.
-Subject: No characters. A riveted mechanical stoker arm tips a heaped iron shovel of glowing coal into the open firebox door in the belly of a machine. Flames roar up out of the door, the iron plates around it glow from dull red to bright orange, and the pipes above shudder and hiss with fresh steam.
+Shot: wide scene; one clear focal point: the shovel of glowing coal pouring into the firebox; any people in it stay secondary to the focal point.
+Subject: Seen past his shoulder, a grizzled dwarf stoker with soot-black bare arms heaves a heaped iron shovel of glowing coal into the open firebox door in the belly of a big iron machine. Flames roar up out of the door, the iron plates around it glow from dull red to bright orange, and the pipes above shudder and hiss with fresh steam.
 Background: the boiler room of a foundry, coal heaps and iron ductwork in deep shadow.
 
 #26 — landscape 3:2
-Shot: no characters; one clear focal point: the bursting valve.
-Subject: No characters. A close view of a riveted copper boiler at the exact instant its brass safety valve blows off. A violent jet of white scalding steam and orange sparks erupts diagonally across the image, the valve cap spins away through the air, and the needle of a pressure gauge, marked only with plain ticks, is jammed against the red end. Pipes shake loose.
+Shot: no people; one clear focal point: the bursting valve.
+Subject: No people. A close view of a riveted copper boiler at the exact instant its brass safety valve blows off. A violent jet of white scalding steam and orange sparks erupts diagonally across the image, the valve cap spins away through the air, and the needle of a pressure gauge, marked only with plain ticks, is jammed against the red end. Pipes shake loose.
 Background: a dark workshop lit from below by a furnace.
 
 #27 — landscape 3:2
@@ -168,23 +168,23 @@ Subject: A heavy walking tool chest of dented iron and oak on four jointed crab 
 Background: the back storeroom of a tavern, barrels, crates and the warm glow of a doorway.
 
 #30 — landscape 3:2
-Shot: no characters; one clear focal point: the red-hot rivet in flight.
-Subject: No characters. A heavy brass rivet gun clamped on a swivel mount atop a workbench fires with a thunderous puff of steam. A single red-hot rivet streaks across the scene trailing sparks and punches straight through a thick oak-and-iron tower shield propped against a pillar, splinters and molten droplets bursting out of the far side.
+Shot: wide scene; one clear focal point: the red-hot rivet in flight; any people in it stay secondary to the focal point.
+Subject: Seen past her shoulder, a stout middle-aged gnome riveter in a scorched leather apron fires a heavy brass rivet gun from its swivel mount on a workbench, in a thunderous puff of steam. A single red-hot rivet streaks across the scene trailing sparks and punches straight through a thick oak-and-iron tower shield propped against a pillar, splinters and molten droplets bursting out of the far side.
 Background: a long firing range inside a foundry, brick walls and hanging smoke.
 
 #31 — landscape 3:2
-Shot: no characters; one clear focal point: the blueprint sheets fanning out of the bundle.
-Subject: No characters. A thick bundle of rolled blueprints bursts its leather tie on a drafting table, the sheets springing open and fanning upward into the air. The deep blue sheets carry only white line drawings of gears, pistons and machine silhouettes, without any writing. A brass compass, a set square and a flickering oil lamp sit beside them.
+Shot: no people; one clear focal point: the blueprint sheets fanning out of the bundle.
+Subject: No people. A thick bundle of rolled blueprints bursts its leather tie on a drafting table, the sheets springing open and fanning upward into the air. The deep blue sheets carry only white line drawings of gears, pistons and machine silhouettes, without any writing. A brass compass, a set square and a flickering oil lamp sit beside them.
 Background: a drafting loft in a guildhall, tall arched windows and night outside.
 
 #32 — landscape 3:2
-Shot: no characters; one clear focal point: the iron jaws snapping shut on the battering ram.
-Subject: No characters. A heavy spring-loaded iron clamp bursts up out of the cobblestones and bites shut around the front axle of a charging steam-driven battering ram, stopping it dead just short of a stout oak door. Its cog-toothed jaws lock tight, its chains snap taut to anchors in the ground, and dust and sparks explode around the ram, now held fast.
+Shot: wide scene; one clear focal point: the iron jaws snapping shut on the battering ram; any people in it stay secondary to the focal point.
+Subject: A heavy spring-loaded iron clamp bursts up out of the cobblestones and bites shut around the front axle of a charging steam-driven battering ram, stopping it dead just short of a stout oak door. Its cog-toothed jaws lock tight, its chains snap taut to anchors in the ground, and dust and sparks explode around the ram, now held fast.
 Background: a narrow street before a fortified workshop door, lantern light on wet stone.
 
 #33 — landscape 3:2
-Shot: no characters; one clear focal point: the enemy siege engine being torn apart.
-Subject: No characters. Three heavy mechanical arms reach in from different sides, a crane claw, a spinning circular saw and a giant steam-driven wrench, and tear apart a hostile armoured siege engine in the middle of a foundry floor. Its plates peel away, rivets burst out like hail, and its frame buckles and collapses in a storm of sparks.
+Shot: wide scene; one clear focal point: the enemy siege engine being torn apart; any people in it stay secondary to the focal point.
+Subject: Three heavy mechanical arms reach in from different sides, a crane claw, a spinning circular saw and a giant steam-driven wrench, and tear apart a hostile armoured siege engine in the middle of a foundry floor. Its plates peel away, rivets burst out like hail, and its frame buckles and collapses in a storm of sparks.
 Background: a foundry floor under a high roof, molten metal channels glowing in the dark.
 
 Start with #1 now.

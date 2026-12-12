@@ -42,8 +42,12 @@ export function renderPasteFile(f: PasteFile): string {
   }
   const palette = PALETTES[f.palette];
   const items = f.briefs.map((b, i) => {
-    const shot = b.shot === 'object' || b.shot === 'scene' ? `no characters; one clear focal point: ${b.focus}.` : SHOT_LINES[b.shot];
-    const subject = b.shot === 'object' || b.shot === 'scene' ? `No characters. ${b.subject}` : b.subject;
+    // Machines and automatons are not people, so an object shot may show them; a scene may hold secondary people.
+    const shot =
+      b.shot === 'object' ? `no people; one clear focal point: ${b.focus}.`
+      : b.shot === 'scene' ? `wide scene; one clear focal point: ${b.focus}; any people in it stay secondary to the focal point.`
+      : SHOT_LINES[b.shot];
+    const subject = b.shot === 'object' ? `No people. ${b.subject}` : b.subject;
     return [`#${i + 1} — ${ASPECT_LABEL[b.aspect]}`, `Shot: ${shot}`, `Subject: ${subject}`, `Background: ${b.background}.`].join('\n');
   });
   const blocks = [

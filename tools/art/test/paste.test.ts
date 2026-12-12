@@ -9,6 +9,8 @@ const inventor: ArtBrief = { id: 'mc-wandering-inventor', aspect: '3:2', shot: '
   subject: 'A weathered travelling dwarf inventor in his fifties, stocky and broad-shouldered, with a braided grey beard and brass goggles pushed up on his forehead, carrying a towering brass-and-oak backpack workshop and holding up a heavy spiral drill attachment with a proud, crooked grin.' };
 const valve: ArtBrief = { id: 'mc-burst-safety-valve', aspect: '3:2', shot: 'object', focus: 'the bursting valve', background: 'a dark workshop lit from below by a furnace',
   subject: 'A riveted copper boiler at the exact instant its brass safety valve blows off, a violent jet of white steam and orange sparks erupting diagonally, the valve cap spinning away and a pressure gauge with plain tick marks jammed against the red end.' };
+const clamp: ArtBrief = { id: 'mc-clamp-trap', aspect: '3:2', shot: 'scene', focus: 'the snapping iron jaws', background: 'a narrow street before a workshop door',
+  subject: 'A heavy spring-loaded iron clamp bursts up out of the cobblestones and bites shut around the front axle of a charging steam-driven battering ram, stopping it dead just short of a stout oak door.' };
 const file: PasteFile = { file: 'test.md', palette: 'machine', briefs: [inventor, valve] };
 
 describe('paste file', () => {
@@ -41,7 +43,9 @@ describe('paste file', () => {
     expect(md).toContain('A warm rim light separates the subject from a darker, simplified background.');
     expect(md).toContain('Palette for every image:\nBrass, copper, blackened iron and oiled oak;');
     expect(md).toContain('#1 — landscape 3:2\nShot: waist-up medium shot from a slightly low angle, to give a sense of weight.\nSubject: A weathered');
-    expect(md).toContain('#2 — landscape 3:2\nShot: no characters; one clear focal point: the bursting valve.\nSubject: No characters. A riveted');
+    expect(md).toContain('#2 — landscape 3:2\nShot: no people; one clear focal point: the bursting valve.\nSubject: No people. A riveted');
+    expect(renderPasteFile({ ...file, briefs: [clamp] })).toContain(
+      '#1 — landscape 3:2\nShot: wide scene; one clear focal point: the snapping iron jaws; any people in it stay secondary to the focal point.\nSubject: A heavy spring-loaded');
     expect(md.trimEnd().endsWith('Start with #1 now.')).toBe(true);
   });
   it('keeps ids, quotes and Hangul (except the resume word) out of the file', () => {

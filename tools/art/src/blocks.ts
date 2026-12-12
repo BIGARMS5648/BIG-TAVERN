@@ -42,7 +42,9 @@ export const WORLD =
   'An original fantasy world of crossroads taverns, guilds and steam-and-clockwork workshops. Late-medieval fantasy with early steam technology. No modern objects.';
 
 export const CARD_ART_RULES = [
-  'No text, letters, numbers, runes or symbols that look like writing, anywhere in the image. No logos, watermark or signature. No card frame, border or interface elements.',
-  'Never use flat pure magenta (#FF00FF) anywhere in the image.',
+  'No text, letters, numbers, logos, watermark or signature.',
+  'No border, frame, card layout, comic panels, speech bubbles or user interface.',
+  'Hands, faces and equipment anatomically and structurally correct.',
+  'Avoid cluttered, meaningless ornament.',
   'Unless an item says otherwise: one clear focal subject, centred, fully inside the middle 70% of the image, with background visible on every side; the illustration fills the whole image edge to edge.',
 ];

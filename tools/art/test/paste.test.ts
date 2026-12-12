@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { HOW_TO_WORK } from '../src/blocks';
 import { PASTE_FILES } from '../src/files';
 import { checkBrief, expectedImages, renderPasteFile } from '../src/paste';
 import type { ArtBrief, PasteFile } from '../src/types';
@@ -10,6 +12,28 @@ const valve: ArtBrief = { id: 'mc-burst-safety-valve', aspect: '3:2', shot: 'obj
 const file: PasteFile = { file: 'test.md', palette: 'machine', briefs: [inventor, valve] };
 
 describe('paste file', () => {
+  it('uses the exact fixed blocks of the plan', () => {
+    const md = renderPasteFile(file);
+    expect(md).toContain('Shared style for every image:\nPremium cel-shaded fantasy illustration in a mature graphic-novel look. Confident dark ink outlines of varying weight. Two-to-three-step toon shading with soft ramps between the steps. Flat graphic colour areas with a few painted texture accents. A warm rim light separates the subject from a darker, simplified background. Heavy, solid forms. Not cute, not chibi, not anime.\n\n');
+    expect(renderPasteFile({ ...file, palette: 'undead' })).toContain('A cold rim light separates the subject from');
+    expect(md).toContain('World:\nAn original fantasy world of crossroads taverns, guilds and steam-and-clockwork workshops. Late-medieval fantasy with early steam technology. No modern objects.\n\n');
+    expect(md).toContain([
+      'Shared rules for every image:',
+      '- No text, letters, numbers, logos, watermark or signature.',
+      '- No border, frame, card layout, comic panels, speech bubbles or user interface.',
+      '- Hands, faces and equipment anatomically and structurally correct.',
+      '- Avoid cluttered, meaningless ornament.',
+      '- Unless an item says otherwise: one clear focal subject, centred, fully inside the middle 70% of the image, with background visible on every side; the illustration fills the whole image edge to edge.',
+      '',
+      '#1 — ',
+    ].join('\n'));
+  });
+  it('copies the How to work bullets of 01-frames.md letter for letter', () => {
+    const frames = readFileSync(new URL('../../../art-prompts/01-frames.md', import.meta.url), 'utf8');
+    const block = frames.split('How to work:\n')[1]!.split('\n\n')[0]!;
+    expect(block).toBe(HOW_TO_WORK.map((l) => `- ${l}`).join('\n'));
+    expect(renderPasteFile(file)).toContain(`How to work:\n${block}\n\n`);
+  });
   it('renders the work order, shared blocks and numbered items', () => {
     const md = renderPasteFile(file);
     expect(md.startsWith('I need 2 illustrations for a fantasy trading card game.')).toBe(true);

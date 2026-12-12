@@ -3,3 +3,4 @@ coverage/
 *.log
 .superpowers/
 assets/source/
+.art-inbox/

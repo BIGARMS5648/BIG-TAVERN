@@ -7,7 +7,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "sim": "tsx tools/sim/src/run.ts",
-    "fuzz": "tsx tools/sim/src/fuzz.ts"
+    "fuzz": "tsx tools/sim/src/fuzz.ts",
+    "art": "tsx tools/art/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

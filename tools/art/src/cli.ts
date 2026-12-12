@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PASTE_FILES, UI_IMAGES } from './files';
+import { buildAll } from './intake/build';
 import { checkUploads, proposeMapping, type CheckReport, type Mapping } from './intake/check';
 import { uploadTime } from './intake/order';
 import { pullInbox } from './intake/pull';
@@ -62,7 +63,16 @@ async function propose(file?: string): Promise<void> {
   writeFileSync(join(ROOT, '.art-inbox', 'proposed.json'), `${JSON.stringify(proposal, null, 2)}\n`);
 }
 
-const commands: Record<string, (arg?: string) => void | Promise<void>> = { prompts, pull, check, propose };
+async function build(): Promise<void> {
+  const dir = pullInbox(ROOT);
+  const mapping = loadMapping();
+  printReport(await checkUploads(dir, mapping));
+  const r = await buildAll(dir, mapping, join(ROOT, 'assets', 'game'));
+  console.log(r.written.length ? `\n만든 파일 ${r.written.length}개\n${r.written.map((f) => `  ${f}`).join('\n')}` : '\n만든 파일 없음 (배정된 그림이 없음)');
+  if (r.problems.length) console.log(`\n문제 ${r.problems.length}개\n${r.problems.map((p) => `  ${p}`).join('\n')}`);
+}
+
+const commands: Record<string, (arg?: string) => void | Promise<void>> = { prompts, pull, check, propose, build };
 const name = process.argv[2] ?? '';
 const run = commands[name];
 if (!run) {

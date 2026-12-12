@@ -1,5 +1,11 @@
 export { validateManifest, LICENCES, HEIGHT_CLASSES, REQUIRED_CLIPS, clipSourceKind } from './manifest.js';
-export type { Manifest, UnitEntry, ManifestEntry, ClipSource, ClipName, TakeRange, Licence, HeightClass, Fit } from './manifest.js';
+export type { Manifest, UnitEntry, ClipLibraryEntry, ManifestEntry, ClipSource, ClipName, TakeRange, RetargetSource, RigSpec, RestPose, Licence, HeightClass, Fit } from './manifest.js';
+export { CANONICAL_BONES, RIG_FAMILIES, FAMILY_PRESETS } from './bones.js';
+export type { CanonicalBone, RigFamily, BodyPart, RetargetMode } from './bones.js';
+export { retargetClips, RETARGET_FPS } from './retarget.js';
+export type { ClipLibrary, RetargetResult } from './retarget.js';
+export { createLibraryCache } from './library.js';
+export type { LibraryCache } from './library.js';
 export { buildUnit } from './build.js';
 export type { BuildOptions, BuildResult } from './build.js';
 export { checkBudget } from './budget.js';

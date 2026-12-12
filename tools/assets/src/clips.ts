@@ -166,10 +166,12 @@ function writeAnimation(doc: Document, name: string, take: Animation, from: numb
 
 /**
  * Builds one animation per manifest clip (a whole take, or a time range inside a take) and removes
- * every other animation. CUBICSPLINE channels are converted to LINEAR at 30 fps.
+ * every other animation. CUBICSPLINE channels are converted to LINEAR at 30 fps. Retarget clips
+ * are built before this step (retargetClips) and passed in `retargeted`; they are kept.
  */
-export function buildClips(doc: Document, clips: Partial<Record<ClipName, ClipSource>>): string {
-  const sources = doc.getRoot().listAnimations();
+export function buildClips(doc: Document, clips: Partial<Record<ClipName, ClipSource>>, retargeted: readonly Animation[] = []): string {
+  const kept = new Set(retargeted);
+  const sources = doc.getRoot().listAnimations().filter((a) => !kept.has(a));
   const byName = new Map(sources.map((a) => [a.getName(), a] as const));
   const lines: string[] = [];
   const created: Animation[] = [];
@@ -178,6 +180,11 @@ export function buildClips(doc: Document, clips: Partial<Record<ClipName, ClipSo
     if (src === undefined) continue;
     const kind = clipSourceKind(src);
     if (kind === 'unknown') throw new Error(`clip "${clipName}": unsupported clip source`);
+    if (kind === 'retarget') {
+      if (!retargeted.some((a) => a.getName() === clipName)) throw new Error(`clip "${clipName}": retarget clip was not built`);
+      continue;
+    }
+    if (typeof src !== 'string' && !('take' in src)) continue; // narrows to a take name or a range
     const takeName = typeof src === 'string' ? src : src.take;
     const take = byName.get(takeName);
     if (!take) {
@@ -200,5 +207,6 @@ export function buildClips(doc: Document, clips: Partial<Record<ClipName, ClipSo
     a.listSamplers().forEach((s) => s.dispose());
     a.dispose();
   });
-  return `clips: built ${created.length} clip(s) from ${sources.length} take(s): ${lines.join(', ')}; other takes removed`;
+  const keptNote = retargeted.length > 0 ? `; kept ${retargeted.length} retargeted clip(s)` : '';
+  return `clips: built ${created.length} clip(s) from ${sources.length} take(s): ${lines.join(', ')}${keptNote}; other takes removed`;
 }

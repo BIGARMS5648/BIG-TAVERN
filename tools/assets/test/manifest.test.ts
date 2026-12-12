@@ -163,3 +163,96 @@ describe('validateManifest', () => {
     expect(msg).toMatch(/file/);
   });
 });
+
+const UAL1 = {
+  id: 'ual1',
+  kind: 'clipLibrary',
+  title: 'Universal Animation Library (Standard)',
+  source: {
+    url: 'https://opengameart.org/content/universal-animation-library',
+    author: 'Quaternius',
+    licence: 'CC0-1.0',
+    licenceQuote: 'CC0 1.0 Universal (CC0 1.0) Public Domain Dedication',
+    retrieved: '2026-12-11',
+  },
+  file: 'assets/source/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb',
+  rig: { family: 'rigify', rest: 'nodes' },
+};
+const UAL2 = {
+  ...UAL1,
+  id: 'ual2',
+  title: 'Universal Animation Library 2 (Standard)',
+  source: { ...UAL1.source, url: 'https://opengameart.org/content/universal-animation-library-2' },
+  file: 'assets/source/Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb',
+  rig: { family: 'unreal' },
+};
+const retargetClips = {
+  idle: { retarget: { lib: 'ual1', seq: ['Idle_Loop'] } },
+  move: { retarget: { lib: 'ual1', seq: ['Walk_Loop'] } },
+  attack: { retarget: { lib: 'ual1', seq: ['Sword_Attack'], mirror: true } },
+  attack2: { retarget: { lib: 'ual2', seq: ['Melee_Hook', 'Melee_Hook_Rec'] } },
+  death: 'Die',
+};
+const LEGS = { hips: 'Body', upperLegL: 'L.Thigh', lowerLegL: 'L.Shin', footL: 'L.Foot', upperLegR: 'R.Thigh', lowerLegR: 'R.Shin', footR: 'R.Foot' };
+
+describe('validateManifest: clip libraries and retarget clips', () => {
+  it('accepts both clip libraries and a unit that retargets from them', () => {
+    const unit = entry({
+      clips: retargetClips,
+      rig: { family: 'humanik', bones: { head: 'Head_Top' }, hips: 'Root', rest: 'take0', modes: { spine: 'delta', feet: 'align' }, attach: { Gear_joint: 'upperChest' } },
+    });
+    const m = validateManifest(manifest(UAL1, UAL2, unit));
+    expect(m.assets.map((a) => a.kind)).toEqual(['clipLibrary', 'clipLibrary', 'unit']);
+  });
+
+  it('accepts a legs-only rig given by exact bone names', () => {
+    expect(() => validateManifest(manifest(UAL1, entry({ clips: retargetClips, rig: { bones: LEGS } }), UAL2))).not.toThrow();
+  });
+
+  it('rejects a retarget lib that is not a clip library', () => {
+    const msg = errorOf(manifest(UAL1, entry({ clips: retargetClips, rig: { family: 'humanik' } })));
+    expect(msg).toMatch(/brown-bear.*clips\.attack2.*"ual2".*clipLibrary/s);
+    const unitAsLib = { ...retargetClips, attack2: { retarget: { lib: 'brown-bear', seq: ['x'] } } };
+    expect(errorOf(manifest(UAL1, entry({ clips: unitAsLib, rig: { family: 'humanik' } })))).toMatch(/clips\.attack2/);
+  });
+
+  it('requires a rig on a unit with any retarget clip', () => {
+    expect(errorOf(manifest(UAL1, UAL2, entry({ clips: retargetClips })))).toMatch(/brown-bear.*rig.*retarget/s);
+  });
+
+  it('requires the rig to resolve hips and both legs after preset and overrides', () => {
+    const msg = errorOf(manifest(UAL1, UAL2, entry({ clips: retargetClips, rig: { bones: { hips: 'Body', upperLegL: 'L.Thigh' } } })));
+    for (const c of ['lowerLegL', 'footL', 'upperLegR', 'lowerLegR', 'footR']) expect(msg).toMatch(new RegExp(`rig does not resolve ${c}`));
+    expect(msg).not.toMatch(/upperLegL/);
+    const legsWithoutHips: Record<string, string> = { ...LEGS };
+    delete legsWithoutHips.hips;
+    const noHips = errorOf(manifest({ ...UAL1, rig: { bones: legsWithoutHips } }));
+    expect(noHips).toMatch(/ual1.*rig does not resolve hips/s);
+  });
+
+  it('rejects unknown canonical bones, an unknown family and bad rig fields', () => {
+    const rig = (r: Record<string, unknown>) => entry({ clips: retargetClips, rig: r });
+    expect(errorOf(manifest(UAL1, UAL2, rig({ family: 'humanik', bones: { tail: 'Tail_01' } })))).toMatch(/rig\.bones\.tail/);
+    expect(errorOf(manifest(UAL1, UAL2, rig({ family: 'mixamo' })))).toMatch(/rig\.family/);
+    expect(errorOf(manifest(UAL1, UAL2, rig({ family: 'humanik', attach: { Gear: 'wing' } })))).toMatch(/rig\.attach/);
+    expect(errorOf(manifest(UAL1, UAL2, rig({ family: 'humanik', rest: 'tpose' })))).toMatch(/rig\.rest/);
+    expect(errorOf(manifest(UAL1, UAL2, rig({ family: 'humanik', modes: { tail: 'align' } })))).toMatch(/rig\.modes/);
+    expect(errorOf(manifest(UAL1, UAL2, rig({ family: 'humanik', modes: { arms: 'copy' } })))).toMatch(/rig\.modes\.arms/);
+    expect(errorOf(manifest(UAL1, UAL2, rig({ family: 'humanik', scale: 2 })))).toMatch(/rig\.scale/);
+  });
+
+  it('rejects malformed retarget sources', () => {
+    const bad = (attack: unknown) => entry({ clips: { ...retargetClips, attack }, rig: { family: 'humanik' } });
+    expect(errorOf(manifest(UAL1, UAL2, bad({ retarget: { lib: 'ual1', seq: [] } })))).toMatch(/clips\.attack.*seq/s);
+    expect(errorOf(manifest(UAL1, UAL2, bad({ retarget: { lib: 'ual1', seq: ['A'], mirror: 'yes' } })))).toMatch(/clips\.attack.*mirror/s);
+    expect(errorOf(manifest(UAL1, UAL2, bad({ retarget: { lib: 'ual1', seq: ['A'], speed: 2 } })))).toMatch(/clips\.attack/);
+    expect(errorOf(manifest(UAL1, UAL2, bad({ retarget: { lib: 'ual1', seq: ['A'] }, take: 'T' })))).toMatch(/clips\.attack.*unsupported/s);
+  });
+
+  it('checks the clip library entry itself', () => {
+    expect(errorOf(manifest({ ...UAL1, rig: undefined }))).toMatch(/ual1.*rig/s);
+    expect(errorOf(manifest({ ...UAL1, file: 'elsewhere/lib.glb' }))).toMatch(/ual1.*file/s);
+    expect(errorOf(manifest({ ...UAL1, source: { ...UAL1.source, retrieved: '2026-12-32' } }))).toMatch(/ual1.*source\.retrieved/s);
+    expect(errorOf(manifest(UAL1, { ...UAL2, id: 'ual1' }))).toMatch(/duplicate id "ual1"/);
+  });
+});

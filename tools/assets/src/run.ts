@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildUnit } from './build.js';
-import { validateManifest } from './manifest.js';
+import { createLibraryCache } from './library.js';
+import { isClipLibrary, isUnit, validateManifest } from './manifest.js';
 import type { Manifest } from './manifest.js';
 
 const USAGE = 'usage: pnpm assets check | pnpm assets build <id> | pnpm assets build --all';
@@ -53,12 +54,16 @@ export async function runCli(argv: string[], env: CliEnv): Promise<number> {
       return fail((e as Error).message);
     }
     const target = rest[0]!;
-    const entries = target === '--all' ? manifest.assets : manifest.assets.filter((a) => a.id === target);
-    if (entries.length === 0 && target !== '--all') return fail(`no asset with id "${target}" in the manifest`);
+    const named = manifest.assets.find((a) => a.id === target);
+    if (target !== '--all' && !named) return fail(`no asset with id "${target}" in the manifest`);
+    if (named && !isUnit(named)) return fail(`"${target}" is a clip library; only units are built`);
+    const entries = manifest.assets.filter(isUnit).filter((a) => target === '--all' || a.id === target);
+    // One cache per run: each clip library is read once.
+    const libraries = createLibraryCache(env.root, manifest.assets.filter(isClipLibrary));
     let failed = 0;
     for (const entry of entries) {
       try {
-        const r = await buildUnit(entry, { root: env.root });
+        const r = await buildUnit(entry, { root: env.root, libraries });
         line(`${r.id}: ${r.tris} tris, ${r.bytes} bytes, clips ${r.clips.map((c) => c.name).join(', ')}`);
       } catch (e) {
         failed++;

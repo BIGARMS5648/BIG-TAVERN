@@ -1,4 +1,6 @@
 // Manifest types and validation. The manifest is the committed input of the pipeline.
+import { FAMILY_PRESETS, REQUIRED_BONES, RETARGET_MODES, RIG_FAMILIES, BODY_PARTS, isCanonicalBone } from './bones.js';
+import type { BodyPart, CanonicalBone, RetargetMode, RigFamily } from './bones.js';
 
 export const LICENCES = [
   'CC0-1.0',
@@ -27,16 +29,21 @@ export type Fit = (typeof FITS)[number];
 /** A time range inside a take of the source file (seconds). */
 export type TakeRange = { take: string; start: number; end: number };
 
-/**
- * Where a clip comes from: a whole take (its name) or a range inside a take.
- * Object variants are told apart by their exact key sets; `clipSourceKind` is the single place
- * that does it, so an object with a missing or an extra key is 'unknown'.
- */
-export type ClipSource = string | TakeRange;
+/** Library takes (`seq`, played back to back) of a clip library, retargeted onto the unit's rig. */
+export type RetargetSource = { retarget: { lib: string; seq: string[]; mirror?: boolean } };
 
-export type ClipSourceKind = 'take' | 'range' | 'unknown';
+/**
+ * Where a clip comes from: a whole take (its name), a range inside a take, or library takes
+ * retargeted onto the unit. Object variants are told apart by their exact key sets;
+ * `clipSourceKind` is the single place that does it, so an object with a missing or an extra key
+ * is 'unknown'.
+ */
+export type ClipSource = string | TakeRange | RetargetSource;
+
+export type ClipSourceKind = 'take' | 'range' | 'retarget' | 'unknown';
 
 const RANGE_KEYS = ['end', 'start', 'take'];
+const RETARGET_KEYS = ['retarget'];
 
 function hasExactKeys(v: Record<string, unknown>, keys: readonly string[]): boolean {
   const own = Object.keys(v).sort();
@@ -46,10 +53,35 @@ function hasExactKeys(v: Record<string, unknown>, keys: readonly string[]): bool
 export function clipSourceKind(src: unknown): ClipSourceKind {
   if (typeof src === 'string') return 'take';
   if (isRecord(src) && hasExactKeys(src, RANGE_KEYS)) return 'range';
+  if (isRecord(src) && hasExactKeys(src, RETARGET_KEYS)) return 'retarget';
   return 'unknown';
 }
 
-export type UnitSource = {
+export function isRetargetSource(src: ClipSource | undefined): src is RetargetSource {
+  return clipSourceKind(src) === 'retarget';
+}
+
+export const REST_POSES = ['bind', 'nodes', 'take0'] as const;
+/** The rest reference of a rig: the skin bind pose, the node TRS, or the first frame of the first take. */
+export type RestPose = (typeof REST_POSES)[number];
+
+/** How a rig maps onto the canonical bones, and how the retarget treats it. */
+export type RigSpec = {
+  /** Name preset; node names match after one `_<digits>` suffix is stripped. */
+  family?: RigFamily;
+  /** Exact node names; they override or complete the preset. */
+  bones?: Partial<Record<CanonicalBone, string>>;
+  /** The joint that receives translation; default the hips bone. */
+  hips?: string;
+  /** Rest reference; default 'bind'. */
+  rest?: RestPose;
+  /** Per body part: 'align' maps rest directions onto the library's T-pose, 'delta' keeps the rest posture. */
+  modes?: Partial<Record<BodyPart, RetargetMode>>;
+  /** Re-parents a joint (e.g. a prop rigged to the root) under a canonical bone, keeping its rest transform. */
+  attach?: Record<string, CanonicalBone>;
+};
+
+export type AssetSource = {
   url: string;
   author: string;
   licence: Licence;
@@ -61,7 +93,7 @@ export type UnitEntry = {
   id: string;
   kind: 'unit';
   title: string;
-  source: UnitSource;
+  source: AssetSource;
   credits?: string[];
   file: string;
   heightClass: HeightClass;
@@ -73,11 +105,23 @@ export type UnitEntry = {
   clips: Partial<Record<ClipName, ClipSource>>;
   lockRoot?: ClipName[];
   rootJoint?: string;
+  /** Needed by retarget clips. */
+  rig?: RigSpec;
   changes?: string[];
   usedBy: string[];
 };
 
-export type ManifestEntry = UnitEntry;
+/** A shared animation library: build-time input for retarget clips, never shipped. */
+export type ClipLibraryEntry = {
+  id: string;
+  kind: 'clipLibrary';
+  title: string;
+  source: AssetSource;
+  file: string;
+  rig: RigSpec;
+};
+
+export type ManifestEntry = UnitEntry | ClipLibraryEntry;
 export type Manifest = { version: 1; assets: ManifestEntry[] };
 
 const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -105,14 +149,18 @@ function nonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0;
 }
 
-function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: string[]): void {
+type Err = (field: string, msg: string) => void;
+/** A retarget clip seen while validating a unit; its library is checked once every entry is known. */
+type LibraryRef = { err: Err; field: string; lib: string };
+
+function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: string[], refs: LibraryRef[]): void {
   if (!isRecord(raw)) {
     errors.push(`assets[${index}]: must be an object`);
     return;
   }
   const id = typeof raw.id === 'string' ? raw.id : '';
   const at = id !== '' ? `"${id}"` : `assets[${index}]`;
-  const err = (field: string, msg: string): void => {
+  const err: Err = (field, msg) => {
     errors.push(`${at}: ${field} ${msg}`);
   };
 
@@ -120,8 +168,18 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
   else if (seen.has(raw.id)) err('id', `is a duplicate id "${raw.id}"`);
   else seen.add(raw.id);
 
-  if (raw.kind !== 'unit') err('kind', 'must be "unit"');
+  if (raw.kind !== 'unit' && raw.kind !== 'clipLibrary') err('kind', 'must be "unit" or "clipLibrary"');
   if (!nonEmptyString(raw.title)) err('title', 'must be a non-empty string');
+  validateSourceAndFile(raw, err);
+  if (raw.kind === 'clipLibrary') {
+    if (raw.rig === undefined) err('rig', 'is required on a clip library');
+    else validateRig(raw.rig, err);
+    return;
+  }
+  validateUnit(raw, err, refs);
+}
+
+function validateSourceAndFile(raw: Record<string, unknown>, err: Err): void {
 
   const src = raw.source;
   if (!isRecord(src)) err('source', 'must be an object');
@@ -134,11 +192,13 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
     if (!nonEmptyString(src.licenceQuote)) err('source.licenceQuote', 'must be the licence text, verbatim');
     if (!isCalendarDate(src.retrieved)) err('source.retrieved', 'must be a real calendar date written YYYY-MM-DD');
   }
-
-  if (raw.credits !== undefined && !isStringArray(raw.credits)) err('credits', 'must be an array of strings');
   if (typeof raw.file !== 'string' || !raw.file.startsWith('assets/source/') || raw.file.includes('..')) {
     err('file', 'must be a path starting with assets/source/');
   }
+}
+
+function validateUnit(raw: Record<string, unknown>, err: Err, refs: LibraryRef[]): void {
+  if (raw.credits !== undefined && !isStringArray(raw.credits)) err('credits', 'must be an array of strings');
   if (!(HEIGHT_CLASSES as readonly unknown[]).includes(raw.heightClass)) {
     err('heightClass', `must be one of ${HEIGHT_CLASSES.join(', ')}`);
   }
@@ -152,6 +212,7 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
   if (!isStringArray(raw.usedBy)) err('usedBy', 'must be an array of strings');
 
   const clipNames: string[] = [];
+  let retargets = 0;
   if (!isRecord(raw.clips)) err('clips', 'must be an object');
   else {
     for (const [name, value] of Object.entries(raw.clips)) {
@@ -161,6 +222,11 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
         continue;
       }
       validateClipSource(value, `clips.${name}`, err);
+      if (clipSourceKind(value) === 'retarget') {
+        retargets++;
+        const lib = (value as { retarget: Record<string, unknown> }).retarget.lib;
+        if (nonEmptyString(lib)) refs.push({ err, field: `clips.${name}`, lib });
+      }
     }
     for (const req of REQUIRED_CLIPS) {
       if (!(req in raw.clips)) err(`clips.${req}`, 'is required');
@@ -175,9 +241,61 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
       }
     }
   }
+
+  if (raw.rig !== undefined) validateRig(raw.rig, err);
+  else if (retargets > 0) err('rig', 'is required on a unit with retarget clips');
 }
 
-function validateClipSource(value: unknown, field: string, err: (field: string, msg: string) => void): void {
+const RIG_KEYS: ReadonlySet<string> = new Set(['family', 'bones', 'hips', 'rest', 'modes', 'attach']);
+
+function validateRig(rig: unknown, err: Err): void {
+  if (!isRecord(rig)) {
+    err('rig', 'must be an object');
+    return;
+  }
+  for (const key of Object.keys(rig)) if (!RIG_KEYS.has(key)) err(`rig.${key}`, 'is not a rig field');
+  let preset: Readonly<Partial<Record<CanonicalBone, string>>> = {};
+  if (rig.family !== undefined) {
+    if (!(RIG_FAMILIES as readonly unknown[]).includes(rig.family)) err('rig.family', `must be one of ${RIG_FAMILIES.join(', ')}`);
+    else preset = FAMILY_PRESETS[rig.family as RigFamily];
+  }
+  const resolved = new Set<string>(Object.keys(preset));
+  if (rig.bones !== undefined) {
+    if (!isRecord(rig.bones)) err('rig.bones', 'must be an object of canonical bone -> node name');
+    else {
+      for (const [c, name] of Object.entries(rig.bones)) {
+        if (!isCanonicalBone(c)) err(`rig.bones.${c}`, 'is not a canonical bone');
+        else if (!nonEmptyString(name)) err(`rig.bones.${c}`, 'must be a node name');
+        else resolved.add(c);
+      }
+    }
+  }
+  for (const c of REQUIRED_BONES) {
+    if (!resolved.has(c)) err('rig', `does not resolve ${c} (no family preset and no rig.bones entry)`);
+  }
+  if (rig.hips !== undefined && !nonEmptyString(rig.hips)) err('rig.hips', 'must be a node name');
+  if (rig.rest !== undefined && !(REST_POSES as readonly unknown[]).includes(rig.rest)) err('rig.rest', `must be one of ${REST_POSES.join(', ')}`);
+  if (rig.modes !== undefined) {
+    if (!isRecord(rig.modes)) err('rig.modes', 'must be an object');
+    else {
+      for (const [part, mode] of Object.entries(rig.modes)) {
+        if (!(BODY_PARTS as readonly string[]).includes(part)) err('rig.modes', `has an unknown body part "${part}" (expected ${BODY_PARTS.join(', ')})`);
+        else if (!(RETARGET_MODES as readonly unknown[]).includes(mode)) err(`rig.modes.${part}`, `must be one of ${RETARGET_MODES.join(', ')}`);
+      }
+    }
+  }
+  if (rig.attach !== undefined) {
+    if (!isRecord(rig.attach)) err('rig.attach', 'must be an object of node name -> canonical bone');
+    else {
+      for (const [name, c] of Object.entries(rig.attach)) {
+        if (!isCanonicalBone(c)) err('rig.attach', `puts "${name}" under "${String(c)}", which is not a canonical bone`);
+        else if (!resolved.has(c)) err('rig.attach', `puts "${name}" under ${c}, which the rig does not resolve`);
+      }
+    }
+  }
+}
+
+function validateClipSource(value: unknown, field: string, err: Err): void {
   switch (clipSourceKind(value)) {
     case 'take':
       if (value === '') err(field, 'take name must not be empty');
@@ -193,9 +311,29 @@ function validateClipSource(value: unknown, field: string, err: (field: string, 
       }
       return;
     }
+    case 'retarget': {
+      const r = (value as { retarget: unknown }).retarget;
+      if (!isRecord(r)) {
+        err(field, 'retarget must be an object { lib, seq, mirror? }');
+        return;
+      }
+      for (const key of Object.keys(r)) if (!['lib', 'seq', 'mirror'].includes(key)) err(field, `retarget has an unknown key "${key}"`);
+      if (!nonEmptyString(r.lib)) err(field, 'retarget needs a lib (a clip library id)');
+      if (!isStringArray(r.seq) || r.seq.length === 0 || r.seq.some((t) => t === '')) err(field, 'retarget seq must be a non-empty list of take names');
+      if (r.mirror !== undefined && typeof r.mirror !== 'boolean') err(field, 'retarget mirror must be true or false');
+      return;
+    }
     default:
-      err(field, 'has an unsupported clip source (expected a take name or { take, start, end })');
+      err(field, 'has an unsupported clip source (expected a take name, { take, start, end } or { retarget })');
   }
+}
+
+export function isUnit(e: ManifestEntry): e is UnitEntry {
+  return e.kind === 'unit';
+}
+
+export function isClipLibrary(e: ManifestEntry): e is ClipLibraryEntry {
+  return e.kind === 'clipLibrary';
 }
 
 /** Validates parsed manifest JSON. Throws one error listing every problem. */
@@ -206,7 +344,14 @@ export function validateManifest(json: unknown): Manifest {
   if (!Array.isArray(json.assets)) errors.push('manifest: assets must be an array');
   else {
     const seen = new Set<string>();
-    json.assets.forEach((e, i) => validateEntry(e, i, seen, errors));
+    const refs: LibraryRef[] = [];
+    json.assets.forEach((e, i) => validateEntry(e, i, seen, errors, refs));
+    const libraries = new Set(
+      json.assets.filter((e): e is Record<string, unknown> => isRecord(e) && e.kind === 'clipLibrary').map((e) => e.id),
+    );
+    for (const ref of refs) {
+      if (!libraries.has(ref.lib)) ref.err(ref.field, `retargets from "${ref.lib}", which is not a clipLibrary entry`);
+    }
   }
   if (errors.length > 0) throw new Error(`invalid manifest:\n${errors.map((e) => `  - ${e}`).join('\n')}`);
   return json as unknown as Manifest;

@@ -82,6 +82,40 @@ describe('runCli', () => {
     expect(existsSync(join(root, 'assets/units/sample.glb'))).toBe(true);
   });
 
+  it('build --all builds units only and reads clip libraries for their retarget clips', async () => {
+    copyFileSync(`${FIX}library.glb`, join(root, 'assets/source/library.glb'));
+    copyFileSync(`${FIX}humanoid.glb`, join(root, 'assets/source/humanoid.glb'));
+    const library = {
+      id: 'lib',
+      kind: 'clipLibrary',
+      title: 'Test library',
+      source: sampleEntry.source,
+      file: 'assets/source/library.glb',
+      rig: { family: 'rigify' },
+    };
+    const rt = (seq: string[]) => ({ retarget: { lib: 'lib', seq } });
+    const unit = {
+      ...sampleEntry,
+      id: 'humanoid',
+      file: 'assets/source/humanoid.glb',
+      hide: [],
+      clips: { idle: rt(['Raise']), move: rt(['Swing']), attack: 'Take 001', death: rt(['Fall']) },
+      rig: { family: 'humanik' },
+    };
+    manifest([library, sampleEntry, unit]);
+    const r = await run(['build', '--all']);
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+    expect(r.out.trim().split('\n')).toEqual([
+      expect.stringMatching(/^sample: .*clips attack, death, idle, move$/),
+      expect.stringMatching(/^humanoid: .*clips attack, death, idle, move$/),
+    ]);
+    expect(existsSync(join(root, 'assets/units/lib.glb'))).toBe(false);
+    const lib = await run(['build', 'lib']);
+    expect(lib.code).toBe(1);
+    expect(lib.err).toMatch(/"lib" is a clip library/);
+  });
+
   it('build of an unknown id exits 1', async () => {
     manifest([sampleEntry]);
     const r = await run(['build', 'nope']);

@@ -10,16 +10,20 @@ import { DEFAULT_LIMITS } from './config.js';
 import type { Limits } from './config.js';
 import { hideParts } from './hide.js';
 import { createIO } from './io.js';
+import type { LibraryCache } from './library.js';
 import { lockRootTranslation } from './lock-root.js';
+import { isRetargetSource } from './manifest.js';
 import type { UnitEntry } from './manifest.js';
 import { normaliseUnit } from './normalise.js';
 import { dropExtraScenes } from './read.js';
 import { updateReport } from './report.js';
 import type { ReportEntry } from './report.js';
 import { countTriangles, simplifyToBudget } from './simplify.js';
+import { retargetClips } from './retarget.js';
 import { processTextures } from './textures.js';
 
-export type BuildOptions = { root: string; limits?: Limits };
+/** `libraries` reads the clip libraries for retarget clips; create one per build run and share it. */
+export type BuildOptions = { root: string; limits?: Limits; libraries?: LibraryCache };
 export type BuildResult = ReportEntry & { id: string; outPath: string };
 
 function clipDurations(doc: Document): { name: string; duration: number }[] {
@@ -42,6 +46,9 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
   const limits = opts.limits ?? DEFAULT_LIMITS;
   const sourcePath = resolve(opts.root, entry.file);
   if (!existsSync(sourcePath)) throw new Error(`build "${entry.id}": source file ${entry.file} not found`);
+  const retargets = Object.values(entry.clips).some(isRetargetSource);
+  if (retargets && !opts.libraries) throw new Error(`build "${entry.id}": retarget clips need the clip libraries (BuildOptions.libraries)`);
+  const libraries = retargets && opts.libraries ? await opts.libraries.forUnit(entry) : new Map();
   const sourceBytes = readFileSync(sourcePath);
   const sourceSha256 = createHash('sha256').update(sourceBytes).digest('hex');
   const io = await createIO();
@@ -50,8 +57,10 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
 
   steps.push(dropExtraScenes(doc));
   steps.push(hideParts(doc, entry.hide ?? []));
-  steps.push(buildClips(doc, entry.clips));
-  if (entry.lockRoot && entry.lockRoot.length > 0) steps.push(lockRootTranslation(doc, entry.lockRoot, entry.rootJoint));
+  const retargeted = retargetClips(doc, entry, libraries);
+  if (retargets) steps.push(retargeted.log);
+  steps.push(buildClips(doc, entry.clips, retargeted.animations));
+  if (entry.lockRoot && entry.lockRoot.length > 0) steps.push(lockRootTranslation(doc, entry.lockRoot, entry.rootJoint ?? entry.rig?.hips));
   steps.push(normaliseUnit(doc, { heightClass: entry.heightClass, face: entry.face ?? 0, fit: entry.fit ?? 'height' }));
 
   const simplified = await simplifyToBudget(doc, limits.maxTris);

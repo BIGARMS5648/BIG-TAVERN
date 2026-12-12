@@ -7,7 +7,8 @@ import { createIO } from '../src/io.js';
 import { bindPoseBounds } from '../src/normalise.js';
 import { DEFAULT_LIMITS } from '../src/config.js';
 import { validateManifest } from '../src/manifest.js';
-import type { UnitEntry } from '../src/manifest.js';
+import type { ClipLibraryEntry, UnitEntry } from '../src/manifest.js';
+import { createLibraryCache } from '../src/library.js';
 
 const FIX = new URL('./fixtures/', import.meta.url).pathname;
 let root: string;
@@ -17,6 +18,8 @@ beforeEach(() => {
   mkdirSync(join(root, 'assets/source'), { recursive: true });
   copyFileSync(`${FIX}sample.glb`, join(root, 'assets/source/sample.glb'));
   copyFileSync(`${FIX}big.glb`, join(root, 'assets/source/big.glb'));
+  copyFileSync(`${FIX}library.glb`, join(root, 'assets/source/library.glb'));
+  copyFileSync(`${FIX}humanoid.glb`, join(root, 'assets/source/humanoid.glb'));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -33,6 +36,28 @@ function entry(over: Partial<UnitEntry> = {}): UnitEntry {
     usedBy: [],
     ...over,
   };
+}
+
+const LIBRARY: ClipLibraryEntry = {
+  id: 'lib',
+  kind: 'clipLibrary',
+  title: 'Test library',
+  source: { url: 'https://example.org/lib', author: 'Test', licence: 'CC0-1.0', licenceQuote: 'CC0', retrieved: '2026-12-12' },
+  file: 'assets/source/library.glb',
+  rig: { family: 'rigify' },
+};
+
+function retargetEntry(over: Partial<UnitEntry> = {}): UnitEntry {
+  const rt = (seq: string[], mirror?: boolean) => ({ retarget: { lib: 'lib', seq, ...(mirror ? { mirror } : {}) } });
+  return entry({
+    id: 'humanoid',
+    file: 'assets/source/humanoid.glb',
+    hide: [],
+    clips: { idle: rt(['Raise']), move: rt(['Swing']), attack: rt(['Raise'], true), death: rt(['Fall']), hit: 'Take 001' },
+    rig: { family: 'humanik', attach: { Gear_joint_22: 'upperChest' } },
+    lockRoot: ['death'],
+    ...over,
+  });
 }
 
 async function readOut(id: string) {
@@ -133,6 +158,35 @@ describe('buildUnit', () => {
     expect((err as Error).message).toMatch(/required clip "death" is missing/);
   });
 
+  it('builds retarget clips from a clip library next to the model\'s own takes', async () => {
+    const e = retargetEntry();
+    expect(() => validateManifest({ version: 1, assets: [LIBRARY, e] })).not.toThrow();
+    const r = await buildUnit(e, { root, libraries: createLibraryCache(root, [LIBRARY]) });
+    expect(r.clips.map((c) => c.name)).toEqual(['attack', 'death', 'hit', 'idle', 'move']);
+    expect(r.clips.find((c) => c.name === 'idle')?.duration).toBeCloseTo(1, 5);
+    expect(r.clips.find((c) => c.name === 'hit')?.duration).toBeCloseTo(1, 5);
+    expect(r.steps.join('\n')).toMatch(/retarget: 4 clip\(s\)/);
+    expect(r.steps.join('\n')).toMatch(/lockRoot: pinned X\/Z of root joint "Character1_Hips_01"/);
+    const doc = await readOut('humanoid');
+    expect(doc.getRoot().listAnimations().map((a) => a.getName()).sort()).toEqual(['attack', 'death', 'hit', 'idle', 'move']);
+    expect(doc.getRoot().listNodes().find((n) => n.getName() === 'Gear_joint_22')?.getParentNode()?.getName()).toBe('Character1_Spine2_021');
+    const b = bindPoseBounds(doc);
+    expect(b.max[1] - b.min[1]).toBeCloseTo(1.15, 2);
+  });
+
+  it('builds retarget output byte-identically twice', async () => {
+    await buildUnit(retargetEntry(), { root, libraries: createLibraryCache(root, [LIBRARY]) });
+    const a = readFileSync(join(root, 'assets/units/humanoid.glb'));
+    rmSync(join(root, 'assets/units'), { recursive: true });
+    await buildUnit(retargetEntry(), { root, libraries: createLibraryCache(root, [LIBRARY]) });
+    expect(Buffer.compare(a, readFileSync(join(root, 'assets/units/humanoid.glb')))).toBe(0);
+  });
+
+  it('fails clearly when retarget clips have no libraries to read', async () => {
+    await expect(buildUnit(retargetEntry(), { root })).rejects.toThrow(/humanoid.*clip libraries/s);
+    await expect(buildUnit(retargetEntry(), { root, libraries: createLibraryCache(root, []) })).rejects.toThrow(/"lib"/);
+  });
+
   it('fails clearly when the source file is missing', async () => {
     await expect(buildUnit(entry({ file: 'assets/source/none.glb' }), { root })).rejects.toThrow(/none\.glb/);
   });
@@ -140,5 +194,23 @@ describe('buildUnit', () => {
   it('records the simplify ratio only when it simplified', async () => {
     const r = await buildUnit(entry(), { root });
     expect(r.steps.join('\n')).toMatch(/simplify: within budget/);
+  });
+});
+
+describe('createLibraryCache', () => {
+  it('reads each library once per run and hands out the same document', async () => {
+    const cache = createLibraryCache(root, [LIBRARY]);
+    const a = await cache.get('lib');
+    rmSync(join(root, 'assets/source/library.glb'));
+    const b = await cache.get('lib');
+    expect(b).toBe(a);
+    expect(a.doc.getRoot().listAnimations().map((x) => x.getName())).toContain('Raise');
+    expect(a.rig).toEqual({ family: 'rigify' });
+  });
+
+  it('names an unknown library id and a missing library file', async () => {
+    await expect(createLibraryCache(root, [LIBRARY]).get('nope')).rejects.toThrow(/"nope"/);
+    rmSync(join(root, 'assets/source/library.glb'));
+    await expect(createLibraryCache(root, [LIBRARY]).get('lib')).rejects.toThrow(/library\.glb/);
   });
 });

@@ -35,4 +35,21 @@ describe('pullInbox', () => {
     expect(existsSync(join(dir, 'ChatGPT Image 2026년 12월 12일 오후 03_12_45.png'))).toBe(true);
     expect(existsSync(join(clone, '.art-inbox', 'stale.txt'))).toBe(false);
   });
+
+  it('leaves the existing .art-inbox alone when the branch cannot be fetched', () => {
+    const origin = join(tmp, 'origin2.git');
+    const work = join(tmp, 'work2');
+    const clone = join(tmp, 'clone2');
+    git(tmp, 'init', '--bare', origin);
+    git(tmp, 'init', work);
+    writeFileSync(join(work, 'f.txt'), 'x');
+    git(work, 'add', '.');
+    git(work, 'commit', '-m', 'one');
+    git(work, 'push', origin, 'HEAD:main');
+    git(tmp, 'clone', origin, clone);
+    mkdirSync(join(clone, '.art-inbox'), { recursive: true });
+    writeFileSync(join(clone, '.art-inbox', 'keep.txt'), 'kept');
+    expect(() => pullInbox(clone)).toThrow();
+    expect(existsSync(join(clone, '.art-inbox', 'keep.txt'))).toBe(true);
+  });
 });

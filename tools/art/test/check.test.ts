@@ -44,6 +44,7 @@ describe('checkUploads', () => {
     expect(r.tooSmall.map((t) => t.id)).toEqual(['mc-auto-toolbox']);
     expect(r.duplicates).toEqual([[B, C]]);
     expect(r.unreadable).toEqual(['broken.png']);
+    expect(r.mappingProblems).toEqual([]);
   });
   it('lists expected images with no file as missing and ignores README.md', async () => {
     const r = await checkUploads(dir, {});
@@ -67,5 +68,41 @@ describe('proposeMapping', () => {
     const r = await checkUploads(dir, {});
     expect(proposeMapping(r, [{ id: 'p1', aspect: '3:2' }, { id: 'p2', aspect: '3:2' }, { id: 'p3', aspect: '3:2' }]))
       .toEqual({ [A]: 'p1', [B]: 'p2', [S]: 'p3' });
+  });
+});
+
+describe('mapping problems', () => {
+  it('reports an unknown id, a shared id and a missing file', async () => {
+    const r = await checkUploads(dir, { [A]: 'not-an-image', [B]: 'tok-cog', 'gone.png': 'board' });
+    expect(r.mappingProblems).toHaveLength(3);
+    expect(r.mappingProblems.join('\n')).toContain('기대 목록에 없음: ' + A);
+    expect(r.mappingProblems.join('\n')).toContain('여러 파일이 가리킴: tok-cog <- ' + B);
+    expect(r.mappingProblems.join('\n')).toContain('uploads에 없음: gone.png');
+  });
+  it('still flags the aspect of a file mapped twice or to a known id', async () => {
+    const r = await checkUploads(dir, { [S]: 'board' });
+    expect(r.wrongAspect.map((w) => w.id)).toEqual(['board']);
+  });
+});
+
+describe('proposeMapping without times', () => {
+  it('leaves names without a time out of the proposal', async () => {
+    const r = await checkUploads(dir, {});
+    const p = proposeMapping(r, Array.from({ length: 8 }, (_, i) => ({ id: `q${i}`, aspect: '3:2' as const })));
+    expect(Object.keys(p)).toEqual([A, B, S]);
+  });
+});
+
+describe('other formats', () => {
+  it('assigns and checks real .jpg and .webp files by exact id', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'art-fmt-'));
+    await (await pattern(7, 1536, 1024)).jpeg().toFile(join(d, 'board.jpg'));
+    await (await pattern(8, 1024, 1536)).webp().toFile(join(d, 'card-back.webp'));
+    await (await pattern(9, 1024, 1024)).webp().toFile(join(d, 'frame-minion.webp'));
+    const r = await checkUploads(d, {});
+    rmSync(d, { recursive: true });
+    expect(r.assigned.map((a) => a.id).sort()).toEqual(['board', 'card-back', 'frame-minion']);
+    expect(r.wrongAspect.map((w) => w.id)).toEqual(['frame-minion']);
+    expect(r.unreadable).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PASTE_FILES, UI_IMAGES } from './files';
 import { checkUploads, proposeMapping, type CheckReport, type Mapping } from './intake/check';
+import { uploadTime } from './intake/order';
 import { pullInbox } from './intake/pull';
 import { expectedImages, renderPasteFile } from './paste';
 import type { ExpectedImage } from './types';
@@ -24,8 +25,10 @@ function pull(): void {
   console.log(`가져옴: ${pullInbox(ROOT)}`);
 }
 
+const untimed = (r: CheckReport) => r.unassigned.filter((f) => uploadTime(f) === null);
+
 function printReport(r: CheckReport): void {
-  console.log(`배정 ${r.assigned.length} / 미배정 ${r.unassigned.length} / 아직 없음 ${r.missing.length} / 비율 틀림 ${r.wrongAspect.length} / 작음 ${r.tooSmall.length} / 중복 ${r.duplicates.length} / 못 읽음 ${r.unreadable.length}`);
+  console.log(`배정 ${r.assigned.length} / 미배정 ${r.unassigned.length} / 아직 없음 ${r.missing.length} / 비율 틀림 ${r.wrongAspect.length} / 작음 ${r.tooSmall.length} / 중복 ${r.duplicates.length} / 못 읽음 ${r.unreadable.length} / 매핑 문제 ${r.mappingProblems.length}`);
   const group = (title: string, lines: string[]) => {
     if (lines.length) console.log(`\n${title}\n${lines.map((l) => `  ${l}`).join('\n')}`);
   };
@@ -35,6 +38,8 @@ function printReport(r: CheckReport): void {
   group('작음', r.tooSmall.map((t) => `${t.id} <- ${t.file}`));
   group('중복', r.duplicates.map(([a, b]) => `${a} == ${b}`));
   group('못 읽음', r.unreadable);
+  group('시각 없는 파일 (제안에서 제외됨)', untimed(r));
+  group('매핑 문제', r.mappingProblems);
 }
 
 async function check(): Promise<void> {
@@ -47,9 +52,12 @@ async function propose(file?: string): Promise<void> {
     console.error('usage: pnpm art propose <01-frames.md|02-machine.md|03-tavern.md>');
     process.exit(1);
   }
-  const proposal = proposeMapping(await checkUploads(pullInbox(ROOT), loadMapping()), images);
+  const report = await checkUploads(pullInbox(ROOT), loadMapping());
+  const proposal = proposeMapping(report, images);
   const pairs = Object.entries(proposal);
   for (const [upload, id] of pairs) console.log(`${upload} -> ${id}`);
+  const skipped = untimed(report);
+  if (skipped.length) console.log(`시각 없는 파일 ${skipped.length}개는 제안에서 뺌: ${skipped.join(', ')}`);
   console.log(`${pairs.length}쌍 제안 (mapping.json에는 그림을 눈으로 본 뒤 손으로 옮긴다)`);
   writeFileSync(join(ROOT, '.art-inbox', 'proposed.json'), `${JSON.stringify(proposal, null, 2)}\n`);
 }
@@ -61,4 +69,11 @@ if (!run) {
   console.error(`usage: pnpm art <${Object.keys(commands).join('|')}>`);
   process.exit(1);
 }
-await run(process.argv[3]);
+try {
+  await run(process.argv[3]);
+} catch (e) {
+  const err = e as { stderr?: Buffer; message?: string };
+  const detail = (err.stderr?.toString() || err.message || String(e)).trim().split('\n')[0];
+  console.error(`오류: ${detail}`);
+  process.exit(1);
+}

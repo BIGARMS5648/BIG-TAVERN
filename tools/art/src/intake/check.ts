@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { PASTE_FILES, UI_IMAGES } from '../files';
 import { expectedImages } from '../paste';
 import type { Aspect, ExpectedImage } from '../types';
-import { sortUploads } from './order';
+import { sortUploads, uploadTime } from './order';
 
 export type Mapping = Record<string, string>;
 
@@ -16,6 +16,7 @@ export interface CheckReport {
   tooSmall: { id: string; file: string }[];
   duplicates: [string, string][];
   unreadable: string[];
+  mappingProblems: string[];
 }
 
 const MIN_SIDE = 1000;
@@ -54,7 +55,12 @@ export async function checkUploads(dir: string, mapping: Mapping): Promise<Check
     .filter((d) => d.isFile() && d.name.toLowerCase() !== 'readme.md')
     .map((d) => d.name));
 
-  const report: CheckReport = { assigned: [], unassigned: [], missing: [], wrongAspect: [], tooSmall: [], duplicates: [], unreadable: [] };
+  const report: CheckReport = { assigned: [], unassigned: [], missing: [], wrongAspect: [], tooSmall: [], duplicates: [], unreadable: [], mappingProblems: [] };
+  const present = new Set(names);
+  for (const [file, id] of Object.entries(mapping)) {
+    if (!present.has(file)) report.mappingProblems.push(`mapping.json의 파일이 uploads에 없음: ${file} -> ${id}`);
+    if (!aspectOf.has(id)) report.mappingProblems.push(`mapping.json의 id가 기대 목록에 없음: ${file} -> ${id}`);
+  }
   const hashes: { file: string; hash: bigint }[] = [];
   for (const file of names) {
     let width: number;
@@ -87,15 +93,20 @@ export async function checkUploads(dir: string, mapping: Mapping): Promise<Check
       if (hamming(hashes[i]!.hash, hashes[j]!.hash) <= DUPLICATE_DISTANCE) report.duplicates.push([hashes[i]!.file, hashes[j]!.file]);
     }
   }
+  const byId = new Map<string, string[]>();
+  for (const a of report.assigned) byId.set(a.id, [...(byId.get(a.id) ?? []), a.file]);
+  for (const [id, files] of byId) {
+    if (files.length > 1) report.mappingProblems.push(`한 id를 여러 파일이 가리킴: ${id} <- ${files.join(', ')}`);
+  }
   const have = new Set(report.assigned.map((a) => a.id));
   report.missing = expected.map((e) => e.id).filter((id) => !have.has(id));
   return report;
 }
 
-/** Pairs unassigned uploads (minus the later file of each duplicate pair) with still-missing images, both in order. */
+/** Pairs unassigned uploads with a time in the name (minus the later file of each duplicate pair) with still-missing images, both in order. */
 export function proposeMapping(report: CheckReport, images: ExpectedImage[]): Mapping {
   const later = new Set(report.duplicates.map(([, b]) => b));
-  const files = report.unassigned.filter((f) => !later.has(f));
+  const files = report.unassigned.filter((f) => !later.has(f) && uploadTime(f) !== null);
   const have = new Set(report.assigned.map((a) => a.id));
   const ids = images.filter((i) => !have.has(i.id)).map((i) => i.id);
   const out: Mapping = {};

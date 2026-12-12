@@ -2,19 +2,24 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Generate the ChatGPT prompt files the owner uses to make every stage-1 image (card frames, board, UI pieces, the 60 stage-1 cards, two tokens, two heroes) in the chosen inked cel-shaded style, and turn the PNGs the owner uploads to the `art-inbox` branch into checked, cropped, game-ready images.
+**Goal:** Generate one-paste ChatGPT prompt files for the 60 stage-1 cards, two tokens and two heroes in the chosen inked cel-shaded style, and turn the PNGs the owner uploads to the `art-inbox` branch into checked, cropped, game-ready images.
 
-**Architecture:** A new workspace package `tools/art` (`@big-tavern/art`). Prompt text is assembled from data — one style template, per-theme palette guides, a world block, a rules block and one `ArtBrief` per image — and rendered into Korean-instructed Markdown files under `art-prompts/`. An intake CLI extracts `origin/art-inbox` into a git-ignored folder, checks names, sizes and duplicates, and writes WebP outputs plus a manifest to `assets/game/`, which the battle-client plan consumes. Frames and UI sheets arrive with flat magenta (#FF00FF) areas that intake keys out to transparency and measures.
+**Owner workflow (decided 2026-12-12: "나한테 귀찮은 작업 시키지마", "한번에 그냥 붙여넣기 할 수 있게 md파일을 만들라고"):** the owner pastes a whole prompt file once into a new ChatGPT chat, types "계속" if ChatGPT stops, downloads every image and drops them all at once into one upload folder. No renaming, no per-image pasting. Matching each upload to its card is our job (by upload order and by looking).
+
+**Architecture:** A new workspace package `tools/art` (`@big-tavern/art`). A paste file is assembled from data — a work-order header, one style template with the file's rim light, the file's palette, a world block, shared rules, then one numbered `ArtBrief` item per image — and written as an all-English Markdown file under `art-prompts/` that is itself the paste payload. An intake CLI extracts `origin/art-inbox` into a git-ignored folder, checks names, sizes and duplicates, and writes WebP outputs plus a manifest to `assets/game/`, which the battle-client plan consumes. Frames and UI sheets arrive with flat magenta (#FF00FF) areas that intake keys out to transparency and measures.
 
 **Tech Stack:** Node 22, pnpm 10 workspaces, TypeScript 7.0.2 (strict), Vitest 5.1.2, tsx 4.23.15, sharp (latest 0.x from npm; prebuilt Linux binaries come from the npm registry).
 
 **Spec:** `docs/superpowers/specs/2026-12-11-big-tavern-design.md` (section 10 in full; section 12 stages 0 and 1; section 13 risks on output volume, style drift and frame precision).
 
+**Already done outside this plan:** `art-prompts/01-frames.md` (the 11 frame, board and UI-piece images) was written by hand in the same one-paste format and handed over on 2026-12-12; intake handles its images through the UI id table in Task 3.
+
 **Out of scope here:** the battle client and the card renderer (next plan), the assembled stage-0 sample screenshot (next plan), free sound/particle/font/icon assets (next plan), cards of the other four theme groups (stage 2).
 
 ## Global Constraints
 
-- Every prompt block is English; every instruction, heading and label around it is Korean.
+- A prompt file is the paste payload: English only from the first line to the last (the single Korean word allowed is `계속` inside the quoted resume instruction). Usage instructions for the owner go in the chat, not in the file. Follow the layout of `art-prompts/01-frames.md`.
+- One prompt file = one palette (one theme group), so the style's rim light is fixed per file.
 - Style template (exact, from `art-prompts/00-style-test.md` style C, chosen by the owner 2026-12-12), with `{rim}` = the palette's `warm` or `cold` and `{focus}` = `subject` for character shots or `focal object` for object and scene shots:
   `Premium cel-shaded fantasy illustration in a mature graphic-novel look. Confident dark ink outlines of varying weight. Two-to-three-step toon shading with soft ramps between the steps. Flat graphic colour areas with a few painted texture accents. A {rim} rim light separates the {focus} from a darker, simplified background. Heavy, solid forms. Not cute, not chibi, not anime.`
 - World block (exact): `An original fantasy world of crossroads taverns, guilds and steam-and-clockwork workshops. Late-medieval fantasy with early steam technology. No modern objects.`
@@ -25,7 +30,7 @@
 - No names of existing games, studios, artists or characters anywhere in a prompt (the banned list in Task 1 is enforced by a test).
 - Gearworks (톱니 공방) must read as tinkerers operating machines, not bare machines: at least half of the machine-tribe minion briefs show a tinker (any species: human, dwarf, gnome, goblin) driving, riding, winding or repairing the machine; tinker minions show the person.
 - Tone of all subjects: weighty and characterful; never cute, slapstick or gory.
-- File names the owner uploads: the image id + `.png` (card id, hero id, or the fixed UI ids of Task 3). Upload folders on branch `art-inbox`: `01-frames/` and `02-stage1/`. Upload link format: `https://github.com/bigarms5648/big-tavern/upload/art-inbox/<folder>`.
+- Uploads: every image goes to one folder, `uploads/` on branch `art-inbox` (link `https://github.com/bigarms5648/big-tavern/upload/art-inbox/uploads`), with ChatGPT's own file names. Items inside a paste file carry only a number, never a card id or name.
 - Intake never draws: it only extracts, crops, resizes, re-encodes, keys out magenta, splits sheets along keyed gaps, and colour-grades.
 - Every commit message ends with:
   ```
@@ -35,11 +40,11 @@
 
 ## Review Focus
 
-1. **An upload keeps ChatGPT's own file name** (e.g. `ChatGPT Image 2026년 12월 12일 오후 03_12_45.png`): the check lists it as unmatched and keeps going; it never guesses a card for it. Test in Task 6.
-2. **A wrong-shaped or wrong-format upload** (a square card image, a JPEG or WebP): the check reports the aspect mismatch; any format sharp can read is accepted. Test in Task 6.
-3. **The same picture uploaded under two names**: the check reports both names as a duplicate pair. Test in Task 6.
-4. **Magenta that is not exactly #FF00FF** (ChatGPT adds noise and soft edges): keying uses a tolerance and a soft edge, and a frame whose window cannot be found is reported, not output. Test in Task 7.
-5. **A Korean card name or a stray word that invites lettering leaking into a prompt**: no Hangul and no quoted words inside any prompt block. Test in Task 2.
+1. **Uploads keep ChatGPT's own file names** (e.g. `ChatGPT Image 2026년 12월 12일 오후 03_12_45.png`, including 오전/오후 and 12-hour clocks): ordering by the time in the name puts them in generation order; a name with no time sorts last and is never silently assigned. Test in Task 3.
+2. **A wrong-shaped or wrong-format upload** (a square card image, a JPEG or WebP): the check reports the aspect mismatch; any format sharp can read is accepted. Test in Task 3.
+3. **The same picture uploaded twice** (the owner re-uploads a batch): the check reports the duplicate pair and the proposal assigns only one of them. Test in Task 3.
+4. **Magenta that is not exactly #FF00FF** (ChatGPT adds noise and soft edges): keying uses a tolerance and a soft edge, and a frame whose window cannot be found is reported, not output. Test in Task 4.
+5. **A Korean card name, a card id or a quoted word leaking into a paste file** (it invites lettering on the image): no Hangul except the resume word, no ids, no double quotes inside items. Test in Task 1.
 
 ---
 
@@ -50,20 +55,21 @@ tools/art/
   package.json               @big-tavern/art; deps: @big-tavern/cards, @big-tavern/engine, sharp
   src/types.ts               ArtBrief, Shot, Aspect, Palette, ExpectedImage
   src/blocks.ts              STYLE template, WORLD, CARD_RULES, UI_RULES, PALETTES, BANNED_WORDS
-  src/prompt.ts              buildPrompt(brief)
-  src/render.ts              renderPromptFile(file)
-  src/stages.ts              PROMPT_FILES: the two files, their briefs and upload folders
-  src/briefs/ui.ts           UI_BRIEFS (frames, card back, board, hero frame, sheets)
+  src/paste.ts               renderPasteFile(file), checkBrief(brief)
+  src/files.ts               PASTE_FILES (02-machine, 03-tavern) and UI_IMAGES (the 01-frames ids)
   src/briefs/machine.ts      MACHINE_BRIEFS (30 cards + tok-cog + hero-machine + its ability)
   src/briefs/tavern.ts       TAVERN_BRIEFS (30 cards + tok-welcome + hero-tavern + its ability)
   src/intake/pull.ts         pullInbox(repoRoot)
-  src/intake/check.ts        checkFolder(dir, expected)
+  src/intake/order.ts        uploadTime(name), sortUploads(names)
+  src/intake/check.ts        checkUploads(dir, mapping), proposeMapping(...)
+  tools/art/mapping.json     committed: upload file name -> image id (written by us after looking)
   src/intake/key.ts          keyMagenta(input), findWindows(alpha)
   src/intake/build.ts        buildCards, buildFrames, splitSheet
-  src/cli.ts                 pnpm art prompts | pull | check <folder> | build <folder>
+  src/cli.ts                 pnpm art prompts | pull | check | propose <file> | build
   test/*.test.ts
-art-prompts/01-frames.md     generated, committed
-art-prompts/02-stage1.md     generated, committed
+art-prompts/01-frames.md     hand-written (already handed over)
+art-prompts/02-machine.md    generated, committed
+art-prompts/03-tavern.md     generated, committed
 assets/game/                 intake output (committed): cards/*.webp, ui/*.webp|png, manifest.json
 .art-inbox/                  git-ignored extraction of origin/art-inbox
 ```
@@ -72,12 +78,12 @@ Root changes: `package.json` script `"art": "tsx tools/art/src/cli.ts"`; `.gitig
 
 ---
 
-### Task 1: Prompt model and `buildPrompt`
+### Task 1: Paste-file model and renderer
 
 **Files:**
-- Create: `tools/art/package.json`, `src/types.ts`, `src/blocks.ts`, `src/prompt.ts`
+- Create: `tools/art/package.json`, `src/types.ts`, `src/blocks.ts`, `src/paste.ts`, `src/files.ts`, `src/cli.ts` (`prompts` command)
 - Modify: root `package.json` (script `art`), `.gitignore` (`.art-inbox/`)
-- Test: `tools/art/test/prompt.test.ts`
+- Test: `tools/art/test/paste.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -86,21 +92,27 @@ Root changes: `package.json` script `"art": "tsx tools/art/src/cli.ts"`; `.gitig
   type Shot = 'bust' | 'waist' | 'knee' | 'full' | 'object' | 'scene';
   type PaletteId = 'machine' | 'tavern' | 'undead' | 'beast' | 'arcane' | 'rogue' | 'neutral';
   interface Palette { rim: 'warm' | 'cold'; text: string }
-  type ArtBrief =
-    | { kind: 'art'; id: string; label: string; palette: PaletteId; aspect: Aspect; shot: Shot;
-        subject: string; background: string; focus?: string }      // focus required for object/scene
-    | { kind: 'ui'; id: string; label: string; aspect: Aspect; asset: string; materials: string; extraRules?: string };
+  interface ArtBrief { id: string; aspect: Aspect; shot: Shot; subject: string; background: string; focus?: string }  // focus required for object/scene
+  interface PasteFile { file: string; palette: PaletteId; briefs: ArtBrief[] }
   interface ExpectedImage { id: string; aspect: Aspect }
   const PALETTES: Record<PaletteId, Palette>;
-  const BANNED_WORDS: string[];   // lower-case
-  function buildPrompt(brief: ArtBrief): string;
+  const BANNED_WORDS: string[];
+  function checkBrief(b: ArtBrief): void;            // throws Error('brief <id>: <reason>')
+  function renderPasteFile(f: PasteFile): string;
+  function expectedImages(f: PasteFile): ExpectedImage[];
+  const PASTE_FILES: PasteFile[];                    // empty here; Tasks 2 and 3 add entries
+  // cli: `pnpm art prompts` writes every PASTE_FILES entry to art-prompts/<file> and prints `<n> files written`
   ```
-  `label` is the Korean heading shown above the prompt (card name, or a UI piece name). `id` is the upload file name without `.png`.
-- Prompt layout, sections separated by one blank line:
-  - art: aspect line; `STYLE: ` + style template; `SUBJECT: ` + (`No characters. ` when shot is object or scene) + subject + ` Background: ` + background (ensure one final full stop); `PALETTE: ` + palette text; `WORLD: ` + world block; `COMPOSITION: ` + composition by shot; `RULES: ` + card rules.
-  - ui: aspect line; `STYLE: ` + style template (`warm`, `focal object`); `ASSET: ` + asset; `MATERIALS: ` + materials; `RULES: ` + UI rules + (` ` + extraRules).
-- Composition by shot (exact). Prefix for bust/waist/knee/full: `One clear focal subject, centred, fully inside the middle 70% of the image, with background visible on every side. `; then bust `Head-and-shoulders shot.`, waist `Waist-up medium shot from a slightly low angle to give a sense of weight.`, knee `Knee-up medium shot from a slightly low angle to give a sense of weight.`, full `Full-body shot with the feet visible, from a slightly low angle.`; object and scene: `One clear focal point ({focus}), centred, fully inside the middle 70% of the image, with background visible on every side.`; every composition ends with ` The illustration fills the whole image edge to edge.`
-- UI rules (exact): `No text, letters, numbers, runes or symbols that look like writing, no logos, watermark or signature. Flat front view with no perspective and no tilt. Perfectly symmetrical left to right unless the asset says otherwise. No drop shadow outside the asset.`
+- `renderPasteFile` output, in order (mirror `art-prompts/01-frames.md`):
+  1. `I need <N> illustrations for a fantasy trading card game. Create them one at a time, in the numbered order below, starting with #1 right now.`
+  2. The `How to work:` block — the four bullets of `01-frames.md`, verbatim.
+  3. `Shared style for every image:` + the style template with `{rim}` = the palette's rim and `{focus}` = `subject`.
+  4. `Palette for every image:` + the palette text.
+  5. `World:` + the world block.
+  6. `Shared rules for every image:` + the card-art rules block as bullets, plus the bullet `Unless an item says otherwise: one clear focal subject, centred, fully inside the middle 70% of the image, with background visible on every side; the illustration fills the whole image edge to edge.`
+  7. Per brief, numbered from 1: `#<n> — <landscape 3:2 | portrait 2:3 | square 1:1>`, then `Shot: <shot line>`, `Subject: <subject>` (prefixed `No characters. ` for object/scene), `Background: <background>.` (one final full stop).
+  8. `Start with #1 now.`
+- Shot lines (exact): bust `head-and-shoulders shot.`; waist `waist-up medium shot from a slightly low angle, to give a sense of weight.`; knee `knee-up medium shot from a slightly low angle, to give a sense of weight.`; full `full-body shot with the feet visible, from a slightly low angle.`; object and scene `no characters; one clear focal point: <focus>.`
 - Palettes (first values; the stage-0 sample may tune them):
   - machine, warm: `Brass, copper, blackened iron and oiled oak; amber furnace glow against soot-dark shadows.`
   - tavern, warm: `Honey-coloured candlelight and hearth fire, worn oak, pewter and deep red wine tones; warm and lived-in.`
@@ -109,231 +121,104 @@ Root changes: `package.json` script `"art": "tsx tools/art/src/cli.ts"`; `.gitig
   - arcane, cold: `Midnight indigo and violet with crisp cyan-white spell light; starlit stone.`
   - rogue, cold: `Wet cobblestone and smoky teal shadows, lit by a single lantern of sickly yellow light.`
   - neutral, warm: `Earthy crossroads tones at dusk, balanced warm lamplight and cool evening shadow.`
-- `BANNED_WORDS` (proper names only, so ordinary words such as blizzard, riot or valve stay usable): `hearthstone, warcraft, blizzard entertainment, magic: the gathering, mtg, wizards of the coast, yu-gi-oh, konami, league of legends, riot games, teamfight tactics, dota, valve corporation, gwent, legends of runeterra, marvel snap, disney, pixar, ghibli, artstation, greg rutkowski, in the style of`. Matching is case-insensitive on whole words or phrases.
-- `buildPrompt` throws `Error('brief <id>: <reason>')` when: an object/scene brief has no `focus`; any field contains Hangul (`/[ㄱ-힝]/`); any field contains a double quote; the built prompt contains a banned word (case-insensitive, whole phrase).
+- `BANNED_WORDS` (proper names only, so ordinary words such as blizzard, riot or valve stay usable): `hearthstone, warcraft, blizzard entertainment, magic: the gathering, mtg, wizards of the coast, yu-gi-oh, konami, league of legends, riot games, teamfight tactics, dota, valve corporation, gwent, legends of runeterra, marvel snap, disney, pixar, ghibli, artstation, greg rutkowski, in the style of`. Case-insensitive, whole words or phrases.
+- `checkBrief` rejects: an object/scene brief without `focus`; Hangul in any field; a double quote in any field; a banned word; the brief's own id (or any `xx-` card-id-like token matching `/\b[a-z]{2,4}-[a-z0-9-]+\b/`) in any field; a subject outside 30–90 words. `renderPasteFile` calls it for every brief and also throws on duplicate ids.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-const inventor: ArtBrief = { kind: 'art', id: 'mc-wandering-inventor', label: '떠돌이 발명가', palette: 'machine', aspect: '3:2', shot: 'waist',
-  subject: 'A weathered travelling dwarf inventor holding up a heavy spiral drill attachment.', background: 'a rainy crossroads at dusk' };
-it('builds an art prompt in the fixed section order', () => {
-  const p = buildPrompt(inventor);
-  expect(p.split('\n\n').map(s => s.split(':')[0])).toEqual(['Create an image in landscape 3', 'STYLE', 'SUBJECT', 'PALETTE', 'WORLD', 'COMPOSITION', 'RULES']);
-  expect(p).toContain('A warm rim light separates the subject from');
-  expect(p).toContain('Background: a rainy crossroads at dusk.');
-  expect(p).toContain('Waist-up medium shot from a slightly low angle to give a sense of weight. The illustration fills the whole image edge to edge.');
+const inventor: ArtBrief = { id: 'mc-wandering-inventor', aspect: '3:2', shot: 'waist', background: 'a rainy crossroads at dusk, a warmly lit tavern far behind',
+  subject: 'A weathered travelling dwarf inventor in his fifties, stocky and broad-shouldered, with a braided grey beard and brass goggles pushed up on his forehead, carrying a towering brass-and-oak backpack workshop and holding up a heavy spiral drill attachment with a proud, crooked grin.' };
+const valve: ArtBrief = { id: 'mc-burst-safety-valve', aspect: '3:2', shot: 'object', focus: 'the bursting valve', background: 'a dark workshop lit from below by a furnace',
+  subject: 'A riveted copper boiler at the exact instant its brass safety valve blows off, a violent jet of white steam and orange sparks erupting diagonally, the valve cap spinning away and a pressure gauge with plain tick marks jammed against the red end.' };
+const file: PasteFile = { file: 'test.md', palette: 'machine', briefs: [inventor, valve] };
+it('renders the work order, shared blocks and numbered items', () => {
+  const md = renderPasteFile(file);
+  expect(md.startsWith('I need 2 illustrations for a fantasy trading card game.')).toBe(true);
+  expect(md).toContain('When I write "continue" or "계속", carry on with the next number.');
+  expect(md).toContain('A warm rim light separates the subject from a darker, simplified background.');
+  expect(md).toContain('Palette for every image:\nBrass, copper, blackened iron and oiled oak;');
+  expect(md).toContain('#1 — landscape 3:2\nShot: waist-up medium shot from a slightly low angle, to give a sense of weight.\nSubject: A weathered');
+  expect(md).toContain('#2 — landscape 3:2\nShot: no characters; one clear focal point: the bursting valve.\nSubject: No characters. A riveted');
+  expect(md.trimEnd().endsWith('Start with #1 now.')).toBe(true);
 });
-it('object shots say no characters and name the focal point; cold palettes use a cold rim', () => {
-  const p = buildPrompt({ ...inventor, palette: 'undead', shot: 'object', focus: 'the cracked urn', subject: 'A cracked funeral urn leaking blue mist.' });
-  expect(p).toContain('SUBJECT: No characters. A cracked funeral urn');
-  expect(p).toContain('One clear focal point (the cracked urn), centred');
-  expect(p).toContain('A cold rim light separates the focal object from');
-});
-it('builds a ui prompt', () => {
-  const p = buildPrompt({ kind: 'ui', id: 'card-back', label: '카드 뒷면', aspect: '2:3', asset: 'The back of a trading card.', materials: 'Dark oak and brass.' });
-  expect(p.startsWith('Create an image in portrait 2:3 aspect ratio.\n\nSTYLE: ')).toBe(true);
-  expect(p).toContain('RULES: No text, letters, numbers, runes or symbols that look like writing');
+it('keeps ids, quotes and Hangul (except the resume word) out of the file', () => {
+  for (const f of [file, ...PASTE_FILES]) { const md = renderPasteFile(f);
+    expect(md.replace('"계속"', '')).not.toMatch(/[ㄱ-힝]/);
+    for (const b of f.briefs) expect(md).not.toContain(b.id); }
 });
 it.each([
-  ['Hangul', { ...inventor, subject: '떠돌이 발명가' }],
-  ['a double quote', { ...inventor, subject: 'A sign reading "BIG TAVERN".' }],
+  ['Hangul', { ...inventor, subject: inventor.subject + ' 발명가' }],
+  ['a double quote', { ...inventor, background: 'a sign reading "BIG TAVERN"' }],
   ['a banned word', { ...inventor, background: 'a tavern in the style of Hearthstone' }],
-  ['an object shot without focus', { ...inventor, shot: 'object' as const }],
-])('rejects %s', (_, b) => expect(() => buildPrompt(b as ArtBrief)).toThrow(/brief mc-wandering-inventor/));
+  ['an object shot without focus', { ...valve, focus: undefined }],
+  ['a card id', { ...inventor, background: 'next to mc-cog-bomb' }],
+  ['a short subject', { ...inventor, subject: 'A dwarf inventor.' }],
+])('rejects %s', (_, b) => expect(() => checkBrief(b as ArtBrief)).toThrow(/^brief mc-/));
+it('rejects duplicate ids and is deterministic', () => {
+  expect(() => renderPasteFile({ ...file, briefs: [inventor, inventor] })).toThrow(/mc-wandering-inventor/);
+  expect(renderPasteFile(file)).toBe(renderPasteFile(file));
+  expect(expectedImages(file)).toEqual([{ id: 'mc-wandering-inventor', aspect: '3:2' }, { id: 'mc-burst-safety-valve', aspect: '3:2' }]);
+});
 ```
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `pnpm vitest run tools/art/test/prompt.test.ts`
+Run: `pnpm vitest run tools/art/test/paste.test.ts`
 Expected: FAIL (module not found).
 
-- [ ] **Step 3: Implement `types.ts`, `blocks.ts`, `prompt.ts`, the package file, the root script and the ignore line**
+- [ ] **Step 3: Implement the package, `types.ts`, `blocks.ts`, `paste.ts`, `files.ts` (`PASTE_FILES = []`), the `prompts` command, the root script and the ignore line**
 
 - [ ] **Step 4: Run them to see them pass**
 
-Run: `pnpm vitest run tools/art/test && pnpm typecheck`
-Expected: PASS.
+Run: `pnpm vitest run tools/art/test && pnpm typecheck && pnpm art prompts`
+Expected: PASS; the CLI prints `0 files written`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add tools/art package.json .gitignore pnpm-lock.yaml
-git commit -m "feat(art): prompt model and buildPrompt"
+git commit -m "feat(art): one-paste prompt files from art briefs"
 ```
 
 ---
 
-### Task 2: Prompt files — render, stages and CLI
-
-**Files:**
-- Create: `tools/art/src/render.ts`, `src/stages.ts`, `src/cli.ts`
-- Test: `tools/art/test/render.test.ts`
-
-**Interfaces:**
-- Consumes: `ArtBrief`, `buildPrompt` (Task 1); `DB` from `@big-tavern/cards` (card names, types, rarities, costs, factions).
-- Produces:
-  ```ts
-  interface PromptFile { file: string; folder: string; title: string; intro: string; groups: { heading: string; briefs: ArtBrief[] }[] }
-  function renderPromptFile(f: PromptFile): string;
-  const PROMPT_FILES: PromptFile[];          // Task 3 adds 01-frames, Task 5 adds 02-stage1
-  function expectedImages(f: PromptFile): ExpectedImage[];   // { id, aspect }
-  // cli: `pnpm art prompts` writes every PROMPT_FILES entry to art-prompts/<file>
-  ```
-- Rendered Markdown (Korean), in order: `# <title>`; intro paragraph; a bullet `- 만들 그림: N장`; section `## 만드는 방법` with these four numbered lines — `ChatGPT에서 새 대화를 열고, 회색 상자 하나를 통째로 붙여넣어 보냅니다. 상자 하나가 그림 한 장입니다.`, `나온 그림을 저장하고 파일 이름을 상자 위의 영문 이름으로 바꿉니다. 예: <first id>.png`, `마음에 안 드는 그림은 같은 상자로 다시 만듭니다.`, `이름을 못 바꾼 그림도 그대로 올려 주세요. 제가 그림을 보고 맞춥니다.`; section `## 올리는 곳` with the upload link for the file's folder and the line `링크를 열어 파일을 끌어다 놓고 **Commit changes**를 누릅니다. 한 번에 100개까지 올릴 수 있습니다.`; then per group `## <heading> (N장)` and per brief `### <id> — <label>`, an optional meta line, and the prompt in a ```` ```text ```` fence.
-- The meta line for a card brief (id found in `DB.cards()`): `<type ko> · <rarity ko> · <cost>코인` with type ko 손님/주문/함정/장비 and rarity ko 일반/희귀/영웅/전설; for a hero id (`DB.heroes()`): `영웅`; for ui briefs: none.
-- `renderPromptFile` throws when two briefs share an id, and is deterministic (same input, same string).
-
-- [ ] **Step 1: Write the failing tests**
-
-```ts
-const file: PromptFile = { file: 'test.md', folder: '99-test', title: '시험 프롬프트', intro: '시험용입니다.',
-  groups: [{ heading: '톱니 공방', briefs: [inventorBrief /* id mc-wandering-inventor */, cardBackBrief] }] };
-it('renders the Korean frame around English prompt blocks', () => {
-  const md = renderPromptFile(file);
-  expect(md.startsWith('# 시험 프롬프트\n')).toBe(true);
-  expect(md).toContain('- 만들 그림: 2장');
-  expect(md).toContain('https://github.com/bigarms5648/big-tavern/upload/art-inbox/99-test');
-  expect(md).toContain('## 톱니 공방 (2장)');
-  expect(md).toContain('### mc-wandering-inventor — 떠돌이 발명가\n손님 · 희귀 · 3코인\n\n```text\nCreate an image in landscape 3:2');
-  expect(md).toContain('예: mc-wandering-inventor.png');
-});
-it('keeps Hangul out of every prompt block', () => {
-  for (const f of [file, ...PROMPT_FILES]) for (const block of renderPromptFile(f).split('```text\n').slice(1).map(s => s.split('```')[0]!))
-    expect(block).not.toMatch(/[ㄱ-힝]/);
-});
-it('rejects duplicate ids and is deterministic', () => {
-  expect(() => renderPromptFile({ ...file, groups: [{ heading: 'x', briefs: [inventorBrief, inventorBrief] }] })).toThrow(/mc-wandering-inventor/);
-  expect(renderPromptFile(file)).toBe(renderPromptFile(file));
-});
-it('lists expected images with their aspect', () => {
-  expect(expectedImages(file)).toEqual([{ id: 'mc-wandering-inventor', aspect: '3:2' }, { id: 'card-back', aspect: '2:3' }]);
-});
-```
-
-- [ ] **Step 2: Run them to see them fail**
-
-Run: `pnpm vitest run tools/art/test/render.test.ts`
-Expected: FAIL.
-
-- [ ] **Step 3: Implement `render.ts`, `stages.ts` (`PROMPT_FILES` starts empty), `cli.ts` with the `prompts` command**
-
-- [ ] **Step 4: Run them to see them pass**
-
-Run: `pnpm vitest run tools/art/test && pnpm typecheck && pnpm art prompts`
-Expected: PASS; the CLI prints `0 files written` while `PROMPT_FILES` is empty.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add tools/art
-git commit -m "feat(art): render Korean prompt files with upload links"
-```
-
----
-
-### Task 3: Frame, board and UI-piece briefs → `art-prompts/01-frames.md`
-
-**Files:**
-- Create: `tools/art/src/briefs/ui.ts`
-- Modify: `tools/art/src/stages.ts` (add the `01-frames` file), generate `art-prompts/01-frames.md`
-- Test: `tools/art/test/ui-briefs.test.ts`
-
-**Interfaces:**
-- Produces `UI_BRIEFS: ArtBrief[]` (all `kind: 'ui'`) with exactly these ids, aspects and Korean labels, and the `PromptFile` `{ file: '01-frames.md', folder: '01-frames', title: '카드 틀과 화면 조각 프롬프트 (01)' }` in two groups, `카드` (first five) and `대전 화면` (the rest):
-
-| id | aspect | label | asset must specify |
-|---|---|---|---|
-| `frame-minion` | 2:3 | 손님 카드 틀 | name banner across the top with a round cost socket at the top-left corner; a large rectangular art window over roughly the upper 55%; a narrow type-line banner under the window; a smooth plain parchment text panel over roughly the lower 30%; a round attack socket at the bottom-left corner and a shield-shaped health socket at the bottom-right corner; art window filled with flat pure magenta (#FF00FF); banners, panel and sockets empty and plain |
-| `frame-spell` | 2:3 | 주문 카드 틀 | same reading order; art window with a pointed-arch top; no attack or health sockets — a brass ribbon across the bottom edge instead |
-| `frame-trap` | 2:3 | 함정 카드 틀 | same reading order; jagged, snare-like outer edges; art window with clipped corners; no attack or health sockets |
-| `frame-equipment` | 2:3 | 장비 카드 틀 | same as the minion frame, but both bottom sockets are round and cog-toothed |
-| `card-back` | 2:3 | 카드 뒷면 | the back of the card: dark oak planks with iron bands, a centred brass emblem of two crossing roads inside a ring, matching corner ornaments; symmetrical in both directions |
-| `board` | 3:2 | 대전판 | top-down view of a heavy tavern table; a worn brass inlay strip across the middle divides the two players' halves; both halves plain and uncluttered for cards; props (candle stubs, a tankard, scattered coins, a folded map) only along the far left and far right edges, none in the top or bottom 12% |
-| `hero-frame` | 1:1 | 영웅 테두리 | a heavy round portrait frame with a circular window filled with flat pure magenta; a shield-shaped health socket at the bottom-right, empty and plain |
-| `sheet-gems` | 3:2 | 희귀도 보석 4종 | four faceted gems in one evenly spaced row on a flat pure magenta background, each in a small brass bezel, same size, wide magenta gaps between them: plain grey-white stone, blue sapphire, violet amethyst, blazing orange-gold topaz |
-| `sheet-marks` | 1:1 | 테마군 표시 7종 | seven round brass-and-enamel medallions of equal size on a flat pure magenta background, four on the top row and three centred on the bottom row, wide magenta gaps: a cog with a wrench; a foaming tankard; a skull before a crypt door; a snarling wolf head; an open book under a floating star; a dagger through a half mask; a crossroads signpost |
-| `sheet-buttons` | 3:2 | 버튼 3종 | on a flat pure magenta background with wide gaps, left to right: a large oval brass plaque with a green enamel face (end turn); a round brass button frame with an empty magenta centre (hero ability); a wide rectangular brass plaque with a dark enamel face (menu button); all faces empty and plain |
-| `sheet-hud` | 3:2 | 대전 표시 조각 5종 | on a flat pure magenta background with wide gaps, left to right: a gold coin stamped with a tankard; the same coin dull and dark (spent); a notched wooden tally stick tied with string (borrowed coin); a small brass hourglass (turn timer); a small iron shield (armour) |
-
-- `materials` for frames, card back, hero frame and buttons: `Dark blackened iron with brass trim and rivets, worn but solid; the parchment panel is pale and smooth.` (card back: `Dark oak planks, blackened iron bands and polished brass.`; board: `Scarred dark oak, worn brass and candle wax.`; sheets: the asset's own materials).
-- `extraRules` on every frame, the hero frame and every sheet: `Fill every magenta area with one flat pure magenta colour (#FF00FF) with no texture, gradient, glow or shading, and keep it away from the outer edges of the image.` On `frame-trap`: also `The outline may be asymmetric where the jagged edges require it.`
-
-- [ ] **Step 1: Write the failing tests**
-
-```ts
-it('has the eleven ui briefs in order', () => expect(UI_BRIEFS.map(b => b.id)).toEqual(['frame-minion', 'frame-spell', 'frame-trap', 'frame-equipment', 'card-back', 'board', 'hero-frame', 'sheet-gems', 'sheet-marks', 'sheet-buttons', 'sheet-hud']));
-it('asks for flat magenta wherever intake keys it out', () => {
-  for (const b of UI_BRIEFS.filter(b => b.id !== 'card-back' && b.id !== 'board')) expect(buildPrompt(b)).toContain('#FF00FF');
-});
-it('matches the aspect table', () => expect(Object.fromEntries(UI_BRIEFS.map(b => [b.id, b.aspect]))).toMatchObject({ 'frame-minion': '2:3', board: '3:2', 'hero-frame': '1:1', 'sheet-marks': '1:1', 'sheet-hud': '3:2' }));
-it('the generated file is up to date', () => {
-  const f = PROMPT_FILES.find(f => f.file === '01-frames.md')!;
-  expect(readFileSync('art-prompts/01-frames.md', 'utf8')).toBe(renderPromptFile(f));
-});
-```
-
-- [ ] **Step 2: Run them to see them fail**
-
-Run: `pnpm vitest run tools/art/test/ui-briefs.test.ts`
-Expected: FAIL.
-
-- [ ] **Step 3: Write `UI_BRIEFS` from the table, add the file to `PROMPT_FILES`, run `pnpm art prompts`**
-
-The `intro` (Korean) says: these 11 images make up the card frames and the battle screen; the frames are used for every theme group (colours are adjusted in processing, so make them in the neutral iron-and-brass look); generate several candidates of each frame and upload the best, or upload up to three numbered candidates as `frame-minion-1.png`, `frame-minion-2.png` … to choose from in the sample screenshot.
-
-- [ ] **Step 4: Run them to see them pass**
-
-Run: `pnpm vitest run tools/art/test && pnpm typecheck`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add tools/art art-prompts/01-frames.md
-git commit -m "feat(art): frame, board and ui-piece prompts (01-frames)"
-```
-
----
-
-### Task 4: Machine briefs
+### Task 2: Machine briefs → `art-prompts/02-machine.md`
 
 **Files:**
 - Create: `tools/art/src/briefs/machine.ts`
+- Modify: `tools/art/src/files.ts` (add `{ file: '02-machine.md', palette: 'machine', briefs: MACHINE_BRIEFS }`), generate `art-prompts/02-machine.md`
 - Test: `tools/art/test/machine-briefs.test.ts`
 
 **Interfaces:**
-- Consumes: `MACHINE`, `TOKENS`, `HEROES` from `@big-tavern/cards`; `buildPrompt`.
-- Produces `MACHINE_BRIEFS: ArtBrief[]`, all `kind: 'art'`, palette `machine`: one per card of `MACHINE` (aspect 3:2), `tok-cog` (3:2), `hero-machine` (1:1, bust — the gearworks master tinker who owns the workshop), `hero-machine-ability` (1:1, object — the hero ability: a fresh cog piece clattering out of a workshop press). `label` = the card or hero name; `hero-machine-ability` label `톱니 공방 영웅 기술`.
-- Authoring rules (the reviewer checks them against `packages/cards/src/sets/machine.ts`): each subject shows what the card does (a part card shows the part being bolted onto a machine; a wind-up card shows a key, spring or sleeping machine; an overheat card shows heat, steam or a bursting boiler; a trap shows the moment it springs); shot `object` or `scene` for spells, traps and parts, a character shot for minions; the gearworks constraint from Global Constraints; species of tinkers varied across the set; backgrounds varied across workshop, street, foundry, rooftop, crossroads and tavern settings (no single background on more than 6 briefs); subject 30–90 words; nothing the card does not do (no extra creatures on a single-minion card unless the card summons them).
+- Consumes: `MACHINE`, `TOKENS`, `HEROES` from `@big-tavern/cards`; `checkBrief`, `renderPasteFile` (Task 1).
+- Produces `MACHINE_BRIEFS: ArtBrief[]` in this order: the hero `hero-machine` (1:1, bust — the gearworks master tinker who owns the workshop), `hero-machine-ability` (1:1, object — a fresh cog piece clattering out of a workshop press), `tok-cog` (3:2), then every card of `MACHINE` in set order (3:2).
+- Authoring rules (the reviewer checks them against `packages/cards/src/sets/machine.ts`): each subject shows what the card does (a part card shows the part being bolted onto a machine; a wind-up card shows a key, spring or sleeping machine; an overheat card shows heat, steam or a bursting boiler; a trap shows the moment it springs); shot `object` or `scene` for spells, traps and parts, a character shot for minions; the gearworks constraint from Global Constraints; tinkers of varied species across the set; backgrounds varied across workshop, street, foundry, rooftop, crossroads and tavern settings; nothing the card does not do (no extra creatures on a single-minion card unless the card summons them). Keep the two subjects already handed over in `art-prompts/00-style-test.md` (C1 떠돌이 발명가, C3 안전밸브 파열), shortened to the word range.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-it('covers every machine card, the cog token, the hero and its ability exactly once', () => {
-  expect(MACHINE_BRIEFS.map(b => b.id).sort()).toEqual([...MACHINE.map(c => c.id), 'tok-cog', 'hero-machine', 'hero-machine-ability'].sort());
+it('covers the hero, its ability, the cog token and every machine card once, in order', () => {
+  expect(MACHINE_BRIEFS.map(b => b.id)).toEqual(['hero-machine', 'hero-machine-ability', 'tok-cog', ...MACHINE.map(c => c.id)]);
 });
-it('builds every prompt, uses the machine palette and the right aspect', () => {
-  for (const b of MACHINE_BRIEFS) {
-    expect(() => buildPrompt(b)).not.toThrow();
-    expect(b.kind === 'art' && b.palette).toBe('machine');
-    expect(b.aspect).toBe(b.id.startsWith('hero-') ? '1:1' : '3:2');
-  }
+it('passes checkBrief and uses square art for the hero images only', () => {
+  for (const b of MACHINE_BRIEFS) { expect(() => checkBrief(b)).not.toThrow(); expect(b.aspect).toBe(b.id.startsWith('hero-') ? '1:1' : '3:2'); }
 });
 it('uses object or scene shots for non-minions and character shots for minions', () => {
-  for (const b of MACHINE_BRIEFS) { const c = MACHINE.find(c => c.id === b.id); if (!c || b.kind !== 'art') continue;
-    expect(['object', 'scene'].includes(b.shot), b.id).toBe(c.type !== 'minion'); }
+  for (const c of MACHINE) expect(['object', 'scene'].includes(MACHINE_BRIEFS.find(b => b.id === c.id)!.shot), c.id).toBe(c.type !== 'minion');
 });
-it('keeps subjects 30–90 words and no background on more than 6 briefs', () => {
-  const art = MACHINE_BRIEFS.filter(b => b.kind === 'art');
-  for (const b of art) { const n = b.subject.split(/\s+/).length; expect(n, b.id).toBeGreaterThanOrEqual(30); expect(n, b.id).toBeLessThanOrEqual(90); }
-  const uses = new Map<string, number>(); for (const b of art) uses.set(b.background, (uses.get(b.background) ?? 0) + 1);
+it('uses no background on more than 6 briefs', () => {
+  const uses = new Map<string, number>(); for (const b of MACHINE_BRIEFS) uses.set(b.background, (uses.get(b.background) ?? 0) + 1);
   expect(Math.max(...uses.values())).toBeLessThanOrEqual(6);
 });
 it('shows a tinker on at least half of the machine-tribe minions', () => {
   const machines = MACHINE.filter(c => c.type === 'minion' && c.tribe === 'machine');
-  const withTinker = machines.filter(c => /\b(tinker|engineer|mechanic|inventor|driver|rider|operator)\b/i.test((MACHINE_BRIEFS.find(b => b.id === c.id) as { subject: string }).subject));
+  const withTinker = machines.filter(c => /\b(tinker|engineer|mechanic|inventor|driver|rider|operator)\b/i.test(MACHINE_BRIEFS.find(b => b.id === c.id)!.subject));
   expect(withTinker.length * 2).toBeGreaterThanOrEqual(machines.length);
+});
+it('the generated file is up to date', () => {
+  const f = PASTE_FILES.find(f => f.file === '02-machine.md')!;
+  expect(readFileSync('art-prompts/02-machine.md', 'utf8')).toBe(renderPasteFile(f));
 });
 ```
 
@@ -342,9 +227,7 @@ it('shows a tinker on at least half of the machine-tribe minions', () => {
 Run: `pnpm vitest run tools/art/test/machine-briefs.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Write `MACHINE_BRIEFS`**
-
-Start from the two subjects already handed to the owner in `art-prompts/00-style-test.md` (C1 떠돌이 발명가, C3 안전밸브 파열) and keep them, shortened to the word range.
+- [ ] **Step 3: Write `MACHINE_BRIEFS`, add the file, run `pnpm art prompts`**
 
 - [ ] **Step 4: Run them to see them pass**
 
@@ -354,31 +237,28 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add tools/art
-git commit -m "feat(art): machine set art briefs"
+git add tools/art art-prompts/02-machine.md
+git commit -m "feat(art): machine art briefs and the 02-machine paste file"
 ```
 
 ---
 
-### Task 5: Tavern briefs → `art-prompts/02-stage1.md`
+### Task 3: Tavern briefs → `art-prompts/03-tavern.md`
 
 **Files:**
 - Create: `tools/art/src/briefs/tavern.ts`
-- Modify: `tools/art/src/stages.ts` (add the `02-stage1` file), generate `art-prompts/02-stage1.md`
+- Modify: `tools/art/src/files.ts` (add `{ file: '03-tavern.md', palette: 'tavern', briefs: TAVERN_BRIEFS }`), generate `art-prompts/03-tavern.md`
 - Test: `tools/art/test/tavern-briefs.test.ts`
 
 **Interfaces:**
-- Produces `TAVERN_BRIEFS: ArtBrief[]`, palette `tavern`: one per card of `TAVERN` (3:2), `tok-welcome` (3:2, object — 환영주, a welcome drink being slid across the bar), `hero-tavern` (1:1, bust — the regular everyone knows, the tavern's unofficial boss), `hero-tavern-ability` (1:1, object — a raised tankard in a hand, cheering a comrade on), labels as in Task 4.
-- The same authoring rules as Task 4, with the gearworks rule replaced by: 건배 cards read as company and celebration, 팁 cards show coins changing hands, 취기 cards show bruised, roaring brawlers who look stronger for it — never gore, never vomit or slapstick.
-- `PromptFile` `{ file: '02-stage1.md', folder: '02-stage1', title: '1단계 카드 그림 프롬프트 (02)' }` with groups `톱니 공방` (`MACHINE_BRIEFS`) and `선술집 단골` (`TAVERN_BRIEFS`), 66 images. Its `intro` (Korean) says: these are the 60 cards, two tokens, two heroes and their ability images of stage 1; the style text is the same in every box, so do not edit it; if ChatGPT refuses a box, copy its id into the chat with Claude.
+- Produces `TAVERN_BRIEFS: ArtBrief[]` in this order: `hero-tavern` (1:1, bust — the regular everyone knows, the tavern's unofficial boss), `hero-tavern-ability` (1:1, object — a raised tankard in a fist, cheering a comrade on), `tok-welcome` (3:2, object — 환영주, a welcome drink slid across the bar), then every card of `TAVERN` in set order (3:2).
+- The same authoring rules as Task 2, with the gearworks rule replaced by: 건배 cards read as company and celebration, 팁 cards show coins changing hands, 취기 cards show bruised, roaring brawlers who look stronger for it; never gore, vomit or slapstick.
 
-- [ ] **Step 1: Write the failing tests** — the same five kinds as Task 4 against `TAVERN` (the tinker test replaced by: no brief contains `blood`, `gore`, `vomit` or `corpse`), plus:
+- [ ] **Step 1: Write the failing tests** — the same kinds as Task 2 against `TAVERN` and `03-tavern.md`, the tinker test replaced by:
 
 ```ts
-it('the generated stage-1 file is up to date and lists 66 images', () => {
-  const f = PROMPT_FILES.find(f => f.file === '02-stage1.md')!;
-  expect(expectedImages(f)).toHaveLength(66);
-  expect(readFileSync('art-prompts/02-stage1.md', 'utf8')).toBe(renderPromptFile(f));
+it('stays clear of gore and slapstick words', () => {
+  for (const b of TAVERN_BRIEFS) expect(`${b.subject} ${b.background}`, b.id).not.toMatch(/\b(blood|bloody|gore|vomit|corpse|puke)\b/i);
 });
 ```
 
@@ -397,64 +277,82 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add tools/art art-prompts/02-stage1.md
-git commit -m "feat(art): tavern set art briefs and the stage-1 prompt file"
+git add tools/art art-prompts/03-tavern.md
+git commit -m "feat(art): tavern art briefs and the 03-tavern paste file"
 ```
 
 ---
 
-### Task 6: Intake — pull and check
+### Task 4: Intake — pull, order, check and propose
 
 **Files:**
-- Create: `tools/art/src/intake/pull.ts`, `src/intake/check.ts`; add `pull` and `check <folder>` to `src/cli.ts`
-- Test: `tools/art/test/check.test.ts`, `test/pull.test.ts`
+- Create: `tools/art/src/intake/pull.ts`, `src/intake/order.ts`, `src/intake/check.ts`, `tools/art/mapping.json` (`{}`); add `pull`, `check` and `propose <file>` to `src/cli.ts`; add `UI_IMAGES` to `src/files.ts`
+- Test: `tools/art/test/order.test.ts`, `test/check.test.ts`, `test/pull.test.ts`
 
 **Interfaces:**
-- Consumes: `expectedImages` (Task 2).
+- Consumes: `PASTE_FILES`, `expectedImages` (Task 1).
 - Produces:
   ```ts
-  function pullInbox(repoRoot: string): string;   // git fetch origin art-inbox; replace <root>/.art-inbox with `git archive origin/art-inbox`; returns the dir
+  const UI_IMAGES: ExpectedImage[];   // the 01-frames items, in its order: frame-minion 2:3, frame-spell 2:3, frame-trap 2:3, frame-equipment 2:3, card-back 2:3, board 3:2, hero-frame 1:1, sheet-gems 3:2, sheet-marks 1:1, sheet-buttons 3:2, sheet-hud 3:2
+  function pullInbox(repoRoot: string): string;   // git fetch origin art-inbox; replace <root>/.art-inbox with `git archive origin/art-inbox`; returns <root>/.art-inbox/uploads
+  function uploadTime(name: string): number | null;   // ms since epoch parsed from a ChatGPT download name, else null
+  function sortUploads(names: string[]): string[];    // by uploadTime ascending; names without a time after them, in name order
+  type Mapping = Record<string, string>;              // upload file name -> image id (tools/art/mapping.json)
   interface CheckReport {
-    matched: { id: string; file: string; width: number; height: number }[];
-    missing: string[];                                   // expected ids with no file
-    unmatched: string[];                                 // files whose base name is no expected id
+    assigned: { id: string; file: string; width: number; height: number }[];
+    unassigned: string[];                                  // readable images not in the mapping, in sortUploads order
+    missing: string[];                                     // ids of every PASTE_FILES image and UI_IMAGES with no assigned file
     wrongAspect: { id: string; file: string; ratio: number }[];   // |w/h − aspect| / aspect > 0.03
-    tooSmall: { id: string; file: string }[];            // shorter side < 1000 px
-    duplicates: [string, string][];                      // file pairs with dHash Hamming distance ≤ 4
+    tooSmall: { id: string; file: string }[];              // shorter side < 1000 px
+    duplicates: [string, string][];                        // file pairs with dHash Hamming distance ≤ 4 (sortUploads order inside a pair)
     unreadable: string[];
   }
-  function checkFolder(dir: string, expected: ExpectedImage[]): Promise<CheckReport>;
+  function checkUploads(dir: string, mapping: Mapping): Promise<CheckReport>;
+  function proposeMapping(report: CheckReport, images: ExpectedImage[]): Mapping;   // pairs report.unassigned (minus the later file of each duplicate pair) with the images of `images` still missing, both in order, as far as the shorter list goes
   ```
-- Matching: a file matches an id when its base name without extension, lower-cased and trimmed, equals the id (an exact match always wins), or equals the id plus `-<n>` (numbered candidates, Task 3). Candidates of one id all land in `matched`. Any extension sharp reads (`.png`, `.jpg`, `.jpeg`, `.webp`) is accepted; `README.md` is ignored.
-- dHash: resize to 9×8 greyscale with sharp, compare adjacent pixels per row → 64 bits.
-- CLI `pnpm art check <folder>` pulls, checks the folder against the prompt file whose `folder` matches, prints a Korean summary (`맞음 N / 빠짐 N / 이름 모름 N / 비율 틀림 N / 작음 N / 중복 N / 못 읽음 N`) followed by the ids or files in each non-empty group, and exits 0.
+- `uploadTime` understands `ChatGPT Image 2026년 12월 12일 오후 03_12_45.png` (오전/오후 with a 12-hour clock: 오전 12 → 0 h, 오후 12 → 12 h, 오후 1–11 → 13–23 h) and `ChatGPT Image Dec 12, 2026, 03_12_45 PM.png`; any other name → null. Times are local wall-clock; only their order matters.
+- A file is assigned when the mapping names it, or when its base name without extension equals an expected id exactly. Any extension sharp reads is accepted; `README.md` is ignored. dHash: resize to 9×8 greyscale with sharp, compare adjacent pixels per row → 64 bits.
+- CLI: `pnpm art pull` extracts the inbox; `pnpm art check` pulls, checks, and prints a Korean summary (`배정 N / 미배정 N / 아직 없음 N / 비율 틀림 N / 작음 N / 중복 N / 못 읽음 N`) and the files or ids of each non-empty group; `pnpm art propose <file>` (`01-frames.md`, `02-machine.md` or `03-tavern.md`) prints the proposed pairs as `<upload> -> <id>` and writes them to `.art-inbox/proposed.json`. Accepting a proposal (copying pairs into `mapping.json`) is done by hand after looking at the images, never by the tool.
 
-- [ ] **Step 1: Write the failing tests** (fixtures generated in a temp dir with sharp: solid-colour and gradient PNGs)
+- [ ] **Step 1: Write the failing tests** (image fixtures generated in a temp dir with sharp)
 
 ```ts
-it('matches ids, numbered candidates and reports everything else', async () => {
-  // a.png 1536x1024, b-2.png 1536x1024, ChatGPT Image 2026년 12월 12일 오후 03_12_45.png, c.png 1024x1024, d.jpg 1536x1024, e.png 600x400, broken.png (garbage bytes)
-  const r = await checkFolder(dir, ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, aspect: '3:2' as const })));
-  expect(r.matched.map(m => m.file).sort()).toEqual(['a.png', 'b-2.png', 'c.png', 'd.jpg', 'e.png']);
-  expect(r.missing).toEqual(['f']);
-  expect(r.unmatched).toEqual(['ChatGPT Image 2026년 12월 12일 오후 03_12_45.png']);
-  expect(r.wrongAspect.map(w => w.id)).toEqual(['c']);
-  expect(r.tooSmall.map(t => t.id)).toEqual(['e']);
+// order.test.ts
+it('reads ChatGPT download times in Korean and English, 12-hour clock included', () => {
+  const t = (n: string) => uploadTime(n)!;
+  expect(t('ChatGPT Image 2026년 12월 12일 오전 12_05_00.png')).toBeLessThan(t('ChatGPT Image 2026년 12월 12일 오전 01_00_00.png'));
+  expect(t('ChatGPT Image 2026년 12월 12일 오후 12_30_00.png')).toBeLessThan(t('ChatGPT Image 2026년 12월 12일 오후 01_10_00.png'));
+  expect(t('ChatGPT Image Dec 12, 2026, 03_12_45 PM.png')).toBe(t('ChatGPT Image 2026년 12월 12일 오후 03_12_45.png'));
+  expect(uploadTime('board.png')).toBeNull();
+});
+it('sorts uploads by time and puts untimed names last', () => {
+  expect(sortUploads(['x.png', 'ChatGPT Image 2026년 12월 12일 오후 01_10_00.png', 'ChatGPT Image 2026년 12월 12일 오후 12_30_00.png']))
+    .toEqual(['ChatGPT Image 2026년 12월 12일 오후 12_30_00.png', 'ChatGPT Image 2026년 12월 12일 오후 01_10_00.png', 'x.png']);
+});
+// check.test.ts — uploads: three timed 1536x1024 gradients A(12:01) B(12:02) C(12:03) where C is B re-encoded as JPEG q80 under a .png name;
+// a timed 1024x1024 square S(12:04); tok-cog.png 1536x1024 (exact id); tiny.png 600x400 mapped to mc-auto-toolbox; broken.png (garbage bytes)
+it('assigns by mapping and exact name, and reports the rest', async () => {
+  const r = await checkUploads(dir, { 'tiny.png': 'mc-auto-toolbox', [S]: 'mc-cog-bomb' });
+  expect(r.assigned.map(a => a.id).sort()).toEqual(['mc-auto-toolbox', 'mc-cog-bomb', 'tok-cog']);
+  expect(r.unassigned).toEqual([A, B, C]);
+  expect(r.wrongAspect.map(w => w.id)).toEqual(['mc-cog-bomb']);
+  expect(r.tooSmall.map(t => t.id)).toEqual(['mc-auto-toolbox']);
+  expect(r.duplicates).toEqual([[B, C]]);
   expect(r.unreadable).toEqual(['broken.png']);
 });
-it('flags the same picture uploaded under two names', async () => {
-  // x.png and y.png: the same gradient image, y re-encoded as JPEG quality 80 and saved with a .png name
-  expect((await checkFolder(dir2, [{ id: 'x', aspect: '3:2' }, { id: 'y', aspect: '3:2' }])).duplicates).toEqual([['x.png', 'y.png']]);
+it('proposes pairs in order, skipping the later duplicate', async () => {
+  const r = await checkUploads(dir, {});
+  expect(proposeMapping(r, [{ id: 'p1', aspect: '3:2' }, { id: 'p2', aspect: '3:2' }, { id: 'p3', aspect: '3:2' }])).toEqual({ [A]: 'p1', [B]: 'p2', [S]: 'p3' });
 });
-// pull.test.ts: a bare temp repo as origin with an art-inbox branch holding 02-stage1/a.png → pullInbox(clone) returns <clone>/.art-inbox and the file exists there.
+// pull.test.ts: a bare temp repo as origin with an art-inbox branch holding uploads/a.png → pullInbox(clone) returns <clone>/.art-inbox/uploads and a.png exists there.
 ```
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `pnpm vitest run tools/art/test/check.test.ts tools/art/test/pull.test.ts`
+Run: `pnpm vitest run tools/art/test/order.test.ts tools/art/test/check.test.ts tools/art/test/pull.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement `pull.ts`, `check.ts` and the two CLI commands**
+- [ ] **Step 3: Implement `pull.ts`, `order.ts`, `check.ts`, `UI_IMAGES`, the empty `mapping.json` and the three CLI commands**
 
 - [ ] **Step 4: Run them to see them pass**
 
@@ -465,37 +363,37 @@ Expected: PASS.
 
 ```bash
 git add tools/art
-git commit -m "feat(art): pull the art inbox and check uploads"
+git commit -m "feat(art): pull the art inbox, order uploads, check and propose a mapping"
 ```
 
 ---
 
-### Task 7: Intake — build game images
+### Task 5: Intake — build game images
 
 **Files:**
-- Create: `tools/art/src/intake/key.ts`, `src/intake/build.ts`; add `build <folder>` to `src/cli.ts`
+- Create: `tools/art/src/intake/key.ts`, `src/intake/build.ts`; add `build` to `src/cli.ts`
 - Test: `tools/art/test/key.test.ts`, `test/build.test.ts`
 
 **Interfaces:**
-- Consumes: `checkFolder` (Task 6); `UI_BRIEFS` ids (Task 3).
+- Consumes: `checkUploads`, `Mapping`, `UI_IMAGES` (Task 4).
 - Produces:
   ```ts
   interface Rect { x: number; y: number; w: number; h: number }
   function keyMagenta(input: Buffer): Promise<{ png: Buffer; width: number; height: number; alpha: Uint8Array }>;
   function findWindows(alpha: Uint8Array, width: number, height: number, minAreaRatio?: number): Rect[];   // transparent regions not touching the image edge, ≥ minAreaRatio (default 0.01) of the image, largest first
   function findPieces(alpha: Uint8Array, width: number, height: number): Rect[];  // opaque connected regions ≥ 0.2% of the image, sorted top-to-bottom by row (rows split where pieces' vertical spans do not overlap), then left-to-right
-  function buildFolder(dir: string, folder: '01-frames' | '02-stage1', outDir: string): Promise<BuildResult>;
+  function buildAll(dir: string, mapping: Mapping, outDir: string): Promise<BuildResult>;   // builds every assigned image by its id
   interface BuildResult { written: string[]; problems: string[] }
   // manifest at <outDir>/manifest.json, merged across runs:
   // { cards: Record<id, { file: string }>, frames: Record<id, { file: string; width: number; height: number; windows: Rect[] }>, pieces: Record<pieceId, { file: string; width: number; height: number }> }
   ```
 - Keying: alpha ramps linearly from 0 where the RGB distance to (255, 0, 255) is ≤ 60 to 255 where it is ≥ 120 (soft edge). Despill: every pixel with alpha < 255 gets R and B each clamped to at most G + 60.
-- Cards (`02-stage1`, every matched non-candidate id): centre-crop to 4:3 (full height, trim the sides), resize to 640×480, WebP quality 82 → `<outDir>/cards/<id>.webp`. Hero portraits and hero-ability images: centre square, 512×512 → `<outDir>/cards/<id>.webp`.
-- Frames (`frame-*`, `hero-frame`): key, then `windows = findWindows(...)`; a frame with no window → problem `창을 찾지 못함: <id>` and no output; otherwise keep full resolution, write `<outDir>/ui/<id>.png` (alpha) and record the manifest entry. When candidates `-1`, `-2` … exist, build each as `<id>-<n>` and leave choosing to the sample review.
+- Cards (every assigned id that is a card or token id): centre-crop to 4:3 (full height, trim the sides), resize to 640×480, WebP quality 82 → `<outDir>/cards/<id>.webp`. Hero portraits and hero-ability images: centre square, 512×512 → `<outDir>/cards/<id>.webp`.
+- Frames (`frame-*`, `hero-frame`): key, then `windows = findWindows(...)`; a frame with no window → problem `창을 찾지 못함: <id>` and no output; otherwise keep full resolution, write `<outDir>/ui/<id>.png` (alpha) and record the manifest entry.
 - `card-back`, `board`: no keying; card back 1024×1536 PNG → WebP quality 90; board resized to 1920 wide WebP quality 85.
 - Sheets: key, `findPieces`; the piece count must equal the sheet's name list or the sheet gets problem `조각 수가 맞지 않음: <id> (<found>/<expected>)`; pieces are cropped with 4 px padding and written as `<outDir>/ui/<pieceId>.png`. Name lists: `sheet-gems` → `gem-common, gem-rare, gem-epic, gem-legendary`; `sheet-marks` → `mark-machine, mark-tavern, mark-undead, mark-beast, mark-arcane, mark-rogue, mark-neutral`; `sheet-buttons` → `button-end-turn, button-ability, button-menu`; `sheet-hud` → `coin, coin-spent, borrow-tally, hourglass, armor`.
 - Per-theme colour grading of frames is not done here: the next plan decides it with the frame on screen.
-- CLI `pnpm art build <folder>` pulls, checks (prints the Task 6 summary), builds into `assets/game/`, prints written files and problems.
+- CLI `pnpm art build` pulls, checks (prints the Task 4 summary), builds every assigned image into `assets/game/`, prints written files and problems.
 
 - [ ] **Step 1: Write the failing tests** (fixtures drawn with sharp in a temp dir: a 1024×1536 dark frame with a noisy magenta rectangle at x 100–924, y 160–860; a 1536×1024 magenta sheet with four grey circles in a row; a 1536×1024 gradient card)
 
@@ -510,7 +408,7 @@ it('keys noisy magenta and finds the art window', async () => {
 it('ignores magenta touching the image edge and specks', async () => { /* frame with a magenta border strip and a 5x5 magenta speck → only the window */ });
 it('splits a sheet into named pieces in reading order', async () => { /* four circles → findPieces length 4, x ascending */ });
 it('builds cards, frames and sheets and merges the manifest', async () => {
-  const r = await buildFolder(inbox, '02-stage1', out);   // inbox/02-stage1 holds mc-wandering-inventor.png (1536x1024)
+  const r = await buildAll(uploads, { 'ChatGPT Image 2026년 12월 12일 오후 03_12_45.png': 'mc-wandering-inventor' }, out);   // that upload is a 1536x1024 gradient
   expect(r.problems).toEqual([]);
   expect((await sharp(join(out, 'cards/mc-wandering-inventor.webp')).metadata())).toMatchObject({ width: 640, height: 480, format: 'webp' });
   expect(JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')).cards['mc-wandering-inventor']).toEqual({ file: 'cards/mc-wandering-inventor.webp' });

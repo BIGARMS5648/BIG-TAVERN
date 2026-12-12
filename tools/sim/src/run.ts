@@ -2,11 +2,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { validateDeck } from '@big-tavern/engine';
 import type { PlayerId } from '@big-tavern/engine';
 import type { AiLevel } from '@big-tavern/ai';
 import { DB, STARTER_DECKS } from '@big-tavern/cards';
+import { inWorker, wholeNumber } from './cli';
 import { recordMatch } from './match';
 import type { DeckSpec, MatchRecord } from './match';
 
@@ -74,27 +75,12 @@ function playGames(job: Job): MatchRecord[] {
   return out;
 }
 
-function inWorker(job: Job): Promise<MatchRecord[]> {
-  return new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: job });
-    w.once('message', resolve);
-    w.once('error', reject);
-    w.once('exit', (code) => { if (code !== 0) reject(new Error(`worker for games ${job.from}..${job.to - 1} exited with code ${code}`)); });
-  });
-}
-
 function deckNamed(name: string | undefined): DeckSpec {
   const deck = STARTER_DECKS[name as keyof typeof STARTER_DECKS] as DeckSpec | undefined;
   if (!deck) throw new Error(`unknown deck ${String(name)}; known: ${Object.keys(STARTER_DECKS).join(', ')}`);
   const problems = validateDeck(deck.cards, deck.hero, DB);
   if (problems.length > 0) throw new Error(`deck ${name} is not legal: ${JSON.stringify(problems)}`);
   return deck;
-}
-
-function wholeNumber(value: string | undefined, flag: string, min: number): number {
-  const n = Number(value);
-  if (value === undefined || !Number.isInteger(n) || n < min) throw new Error(`--${flag} needs a whole number of at least ${min}`);
-  return n;
 }
 
 /** `pnpm sim --a <deck> --b <deck> --n <games> --seed <n> [--ai normal] [--workers 4] [--out file]` */
@@ -115,7 +101,9 @@ async function main(): Promise<void> {
   const started = performance.now();
   const jobs: Job[] = Array.from({ length: workers }, (_, w) =>
     ({ role: 'sim', a, b, ai, seed, from: Math.floor((n * w) / workers), to: Math.floor((n * (w + 1)) / workers) }));
-  const records = workers === 1 ? playGames(jobs[0]!) : (await Promise.all(jobs.map(inWorker))).flat();
+  const records = workers === 1
+    ? playGames(jobs[0]!)
+    : (await Promise.all(jobs.map((job) => inWorker<MatchRecord[]>(import.meta.url, job)))).flat();
   const json = JSON.stringify(summarize(records), null, 2);
   console.log(json);
   if (values.out) {

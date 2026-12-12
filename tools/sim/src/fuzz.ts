@@ -1,10 +1,11 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { createGame, randInt } from '@big-tavern/engine';
 import type { GameState, PlayerId } from '@big-tavern/engine';
 import { playRandomGame } from '@big-tavern/engine/random-game';
 import { DB } from '@big-tavern/cards';
+import { inWorker, wholeNumber } from './cli';
 
 /** Every card a deck could hold: no tokens, no system placeholders. Mixed theme groups on purpose, for more interactions. */
 const POOL: string[] = DB.cards().filter((c) => !c.token && !c.id.startsWith('sys-')).map((c) => c.id);
@@ -51,21 +52,6 @@ function runGames(job: Job): Violation[] {
   return out;
 }
 
-function inWorker(job: Job): Promise<Violation[]> {
-  return new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: job });
-    w.once('message', resolve);
-    w.once('error', reject);
-    w.once('exit', (code) => { if (code !== 0) reject(new Error(`worker for games ${job.from}..${job.to - 1} exited with code ${code}`)); });
-  });
-}
-
-function wholeNumber(value: string | undefined, flag: string, min: number): number {
-  const n = Number(value);
-  if (value === undefined || !Number.isInteger(n) || n < min) throw new Error(`--${flag} needs a whole number of at least ${min}`);
-  return n;
-}
-
 /** Shown violations; the count covers all of them. */
 const SHOWN = 20;
 
@@ -78,7 +64,9 @@ async function main(): Promise<void> {
   const started = performance.now();
   const jobs: Job[] = Array.from({ length: workers }, (_, w) =>
     ({ role: 'fuzz', seed, from: Math.floor((n * w) / workers), to: Math.floor((n * (w + 1)) / workers) }));
-  const violations = workers === 1 ? runGames(jobs[0]!) : (await Promise.all(jobs.map(inWorker))).flat();
+  const violations = workers === 1
+    ? runGames(jobs[0]!)
+    : (await Promise.all(jobs.map((job) => inWorker<Violation[]>(import.meta.url, job)))).flat();
   for (const v of violations.slice(0, SHOWN)) console.log(v.problem);
   if (violations.length > SHOWN) console.log(`... and ${violations.length - SHOWN} more`);
   console.log(`${n} games from seed ${seed}: ${violations.length} violations (${((performance.now() - started) / 1000).toFixed(1)} s on ${workers} worker(s))`);

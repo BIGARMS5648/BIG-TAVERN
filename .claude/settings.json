@@ -1,0 +1,26 @@
+{
+  "language": "korean",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"사용자에게 보이는 모든 문장(최종 답변, 도구 호출 사이 진행 문장, 도구 설명, 질문)은 한국어로 쓴다. 도구 결과나 에이전트 보고가 영어여도 그 뒤에 쓰는 문장은 한국어다. 보내기 전에 영어 문장이 없는지 다시 읽는다.\"}}'"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"다음 문장도 한국어로 쓴다(진행 문장, 최종 답변 모두).\"}}'"
+          }
+        ]
+      }
+    ]
+  }
+}

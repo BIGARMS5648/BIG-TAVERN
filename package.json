@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "balance": "tsx tools/balance/src/cli.ts"
+    "balance": "tsx tools/balance/src/cli.ts",
+    "assets": "tsx tools/assets/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

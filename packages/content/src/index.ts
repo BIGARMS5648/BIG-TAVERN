@@ -13,3 +13,4 @@ export const baseContent: Omit<ContentInput, 'units'> & { units: UnitDef[] } = {
   items,
   creepTeams,
 };
+export { stage1Roster, stage1Content } from './roster';

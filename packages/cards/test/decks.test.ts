@@ -10,4 +10,17 @@ describe('STARTER_DECKS', () => {
     expect(STARTER_DECKS['machine-starter'].hero).toBe('hero-machine');
     expect(STARTER_DECKS['tavern-starter'].hero).toBe('hero-tavern');
   });
+  it.each(Object.entries(STARTER_DECKS))('%s is coherent: payoffs have enablers, every archetype is present', (_, d) => {
+    const cards = d.cards.map((id) => DB.card(id));
+    const parts = cards.filter((c) => c.equip?.part).length;
+    for (const c of cards.filter((x) => x.abilities?.some((a) => a.on === 'complete'))) {
+      expect(parts, `${c.id} needs parts`).toBeGreaterThanOrEqual(3);
+    }
+    const faction = DB.hero(d.hero).faction;
+    const archs = new Set(DB.cards().filter((c) => c.faction === faction && c.arch && c.arch !== 'core').map((c) => c.arch));
+    expect(archs.size).toBe(3);
+    for (const a of archs) {
+      expect(cards.filter((c) => c.arch === a).length, `archetype ${a}`).toBeGreaterThanOrEqual(4);
+    }
+  });
 });

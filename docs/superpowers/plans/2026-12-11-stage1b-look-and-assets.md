@@ -62,13 +62,18 @@
 - [x] Retarget trial: put the CC0 Universal Animation Library clips on 2 humanoid candidates without clips, once with a Node three.js retarget and once with headless Blender (`bpy` wheel), and compare by rendered frames. Pick one; record why.
   - Decision (2026-12-11): Node + three.js. World-rotation bone map with per-bone rest correction, two-bone foot IK and a floor clamp. Both methods gave the same frames (within 0.5°) on Steampunk Character (ljungman) and Druke (Zorry), but the Node route takes about 1.2 s per model and adds no dependency. The Blender route needs a 1.1 GB Python 3.13-only venv (GPL), its own glTF export lost spec-gloss materials and collapsed Biped rigs, and it hid rest-pose bugs. Foot slip after planting matches the source clips (about 14%). Known limits: models without finger bones keep open hands; horned heads can prop up a death pose. Task 5 reuses this logic (bone maps for Rigify DEF-*, Unreal, HumanIK and Biped names).
   - Supply after the strict re-check: elderwood and frostfang each have 9 usable (3 non-humanoid). Backalley has 9 usable, but only 1 is non-humanoid. Gearworks has 9 on paper, but all 5 ready models are VGDC uploads whose Sketchfab field says CC-BY while every description says "Free for personal use". Under the spec's "unclear licence" rule that leaves 4 humanoid retargets and no non-humanoid. These went to the user as the pack request below.
-- [ ] If a faction cannot reach 5 usable guests, prepare a pack request (links, licences) for the user before using the reuse rule.
+- [x] If a faction cannot reach 5 usable guests, prepare a pack request (links, licences) for the user before using the reuse rule.
+  - User decisions (2026-12-12, "추천안대로 진행"): (1) the five VGDC/MooKorea robots are excluded (unclear licence). (2) Gearworks is filled with the borderline steam machines that lack clips (Steampunk Mech by erictheblock, Steampunk Spiderbot by s4306270, Sphere Bot Rusty by dennish2010 [CC-BY-NC]; SteamBot by Meleagors as a spare). Their missing attack (and death, if missing) clips are made in code as whole-body keyframe motion; the faction contact sheet (checkpoint C) decides whether they pass. (3) Backalley's second non-humanoid: check the CC0 "Evil Giant Rat" from opengameart and use it if it fits.
+- [ ] Follow-up: inspect the gearworks machines' takes (usable idle/move time ranges), prototype the code-made attack and death motions on them, and convert and check the Evil Giant Rat (.blend → glb with scripts disabled). Output feeds Task 5c.
 
 ### Task 5: `tools/assets` pipeline (in repo, TDD)
 
 - [ ] `tools/assets` package: `normalize` (height class small/normal/large/huge, feet at y = 0, facing +Z), `renameClips` (per-model map from the manifest), `prune`, texture resize ≤ 1024 + compression, mesh compression, `budget` check; CLI `pnpm assets build <id>`.
 - [ ] `assets/manifest.json` schema + validation test (required fields, licence whitelist, clip map covers the 4 required clips).
 - [ ] Tests on a small CC0 sample model checked into `tools/assets/test/fixtures/`.
+- [ ] Clip map entries can name a time range inside a take (`{ take, start, end }`), for models whose clips come as one long take.
+- [ ] 5b: a `retarget` step that ports the Task 4 Node + three.js retarget (bone maps for Rigify DEF-*, Unreal, HumanIK and Biped names; per-bone rest correction; two-bone foot IK; floor clamp) and applies the CC0 Universal Animation Library clips named in the manifest.
+- [ ] 5c: a `synthClips` step for models without an attack or death clip (user-approved 2026-12-12 for gearworks): whole-body keyframe tracks on the root node (attack: wind-up, lunge toward +Z and recoil; death: tilt and sink), parameters per model in the manifest, and a `synth` flag so the credits and the contact sheet can tell them apart.
 
 ### Task 6: Faction contact sheets (checkpoint C)
 

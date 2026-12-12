@@ -10,6 +10,7 @@ import type { Animation, Document } from '@gltf-transform/core';
 import { CHILD, PARENT, SIDES, mirrorOf, modeOf } from './bones.js';
 import type { CanonicalBone, RetargetMode, Side } from './bones.js';
 import { isRetargetSource } from './manifest.js';
+import { bindPoseBounds } from './normalise.js';
 import type { ClipName, RigSpec, UnitEntry } from './manifest.js';
 import {
   applyFirstKeys,
@@ -150,6 +151,10 @@ class Retargeter {
   private readonly tBone: THREE.Object3D;
   private readonly Pt0: THREE.Vector3;
   private readonly tFeet: Vertex[][];
+  /** Per leg: false when its foot has no vertices to plant; that leg is not planted (the floor clamp still applies). */
+  private readonly plantable: boolean[];
+  /** Notes for the build step text, e.g. legs left unplanted. */
+  readonly warnings: string[] = [];
   private readonly tBody: BodyData;
   private readonly preps = new Map<string, Prep>();
 
@@ -179,8 +184,9 @@ class Retargeter {
     const footL = need(bone, 'footL');
     const footR = need(bone, 'footR');
     this.tFeet = subtreeVerts(g, [footL, footR]);
+    this.plantable = this.tFeet.map((v) => v.length > 0);
     SIDES.forEach((S, i) => {
-      if (this.tFeet[i]!.length === 0) throw new Error(`retarget: foot${S} has no vertices to plant (no skinned or rigid geometry under it)`);
+      if (!this.plantable[i]) this.warnings.push(`warning: foot${S} has no skinned vertices, so leg ${S} is not planted (floor clamp kept)`);
     });
     const footSet = new Set<THREE.Object3D>();
     for (const f of [footL, footR]) f.traverse((o) => footSet.add(o));
@@ -222,7 +228,11 @@ class Retargeter {
     const ct = charFrame();
     const Q = ct.q.clone().multiply(cs.q.clone().invert()); // source world -> target world (character-relative)
     const dirOf = (b: Bones, c: CanonicalBone): THREE.Vector3 | null => {
-      for (const ch of CHILD[c]) if (common.has(ch)) return wpos(b[ch]!).sub(wpos(b[c]!)).normalize();
+      for (const ch of CHILD[c]) {
+        if (!common.has(ch)) continue;
+        const d = wpos(b[ch]!).sub(wpos(b[c]!));
+        if (d.lengthSq() > 1e-12) return d.normalize(); // a child on top of its parent (CAT-style rigs) has no direction
+      }
       let p = PARENT[c];
       while (p && !common.has(p)) p = PARENT[p];
       return p ? dirOf(b, p) : null;
@@ -267,6 +277,12 @@ class Retargeter {
     return p;
   }
 
+  /** The lowest foot vertex of the planted legs; the lowest body vertex when no leg can be planted. */
+  private restFloor(): number {
+    const feet = this.tFeet.filter((_, i) => this.plantable[i]);
+    return feet.length > 0 ? Math.min(...feet.map(lowestY)) : lowestBodyY(this.tBody);
+  }
+
   /** Rest data for planting: ball positions, per-foot lowest vertex heights, the floor and leg reach. */
   private plantRest(src: SourceRig): PlantRest {
     this.resetTarget();
@@ -276,7 +292,7 @@ class Retargeter {
       tLow0: this.tFeet.map(lowestY),
       sBall0: SIDES.map((S) => wpos(ball(src.bone, S))),
       sLow0: src.feet.map(lowestY),
-      floor: Math.min(...this.tFeet.map(lowestY)), // target floor = lowest foot vertex at rest
+      floor: this.restFloor(), // target floor = lowest foot vertex at rest
       reach: SIDES.map((S) => {
         const lo = wpos(need(tb, `lowerLeg${S}`));
         return wpos(need(tb, `upperLeg${S}`)).distanceTo(lo) + lo.distanceTo(wpos(need(tb, `foot${S}`)));
@@ -292,8 +308,12 @@ class Retargeter {
   private plantFeet(src: SourceRig, P: Prep, mirror: boolean): number {
     const tb = this.tgt.bone;
     const pl = P.pl;
-    const C: THREE.Vector3[] = [];
+    const C: (THREE.Vector3 | null)[] = [];
     for (let i = 0; i < 2; i++) {
+      if (!this.plantable[i]) {
+        C.push(null);
+        continue;
+      }
       const si = mirror ? 1 - i : i;
       const S = SIDES[i]!;
       const disp = wpos(ball(src.bone, SIDES[si]!)).sub(pl.sBall0[si]!);
@@ -305,6 +325,7 @@ class Retargeter {
     }
     let drop = 0;
     for (let i = 0; i < 2; i++) {
+      if (!C[i]) continue;
       const r = C[i]!.clone().sub(wpos(need(tb, `upperLeg${SIDES[i]!}`)));
       const R = pl.reach[i]! * 0.995;
       const rh = Math.hypot(r.x, r.z);
@@ -316,7 +337,10 @@ class Retargeter {
       this.tBone.position.copy(this.tBone.parent!.worldToLocal(tw));
       this.tBone.updateMatrixWorld(true);
     }
-    for (const S of SIDES) twoBone(need(tb, `upperLeg${S}`), need(tb, `lowerLeg${S}`), need(tb, `foot${S}`), C[SIDES.indexOf(S)]!, P.ct.F);
+    for (const S of SIDES) {
+      const goal = C[SIDES.indexOf(S)];
+      if (goal) twoBone(need(tb, `upperLeg${S}`), need(tb, `lowerLeg${S}`), need(tb, `foot${S}`), goal, P.ct.F);
+    }
     return drop;
   }
 
@@ -357,7 +381,7 @@ class Retargeter {
   }
 
   private footH(): number {
-    return Math.min(...this.tFeet.map(lowestY));
+    return this.restFloor();
   }
 
   /** Plays library takes back to back at RETARGET_FPS, retargeting each frame. */
@@ -489,6 +513,8 @@ class Retargeter {
   }
 }
 
+const heightOf = (b: { min: number[]; max: number[] }): number => b.max[1]! - b.min[1]!;
+
 /** Restores a library rig to its rest pose after playing takes on it. */
 function restoreSource(src: SourceRig): void {
   for (const [o, [p, q, s]] of src.rest) {
@@ -532,6 +558,7 @@ export function retargetClips(doc: Document, entry: Pick<UnitEntry, 'clips' | 'r
     if (!l) throw new Error(`retarget: clip library "${lib}" is not available`);
     sources.set(lib, sourceRig(l));
   }
+  const nodePoseHeight = heightOf(bindPoseBounds(doc));
   const tgt = makeRig(doc, spec);
   const R = new Retargeter(tgt, spec, sources, entry.id !== undefined ? `unit "${entry.id}"` : 'unit');
   for (const lib of sources.keys()) R.getPrep(lib);
@@ -558,6 +585,14 @@ export function retargetClips(doc: Document, entry: Pick<UnitEntry, 'clips' | 'r
     nodeOf(tgt.bone[c]!).addChild(n);
     n.setTranslation(o.position.toArray()).setRotation(o.quaternion.toArray() as [number, number, number, number]).setScale(o.scale.toArray());
   }
+  const warnings = [...R.warnings];
+  if ((spec.rest ?? 'bind') === 'bind') {
+    // the rest pose was rewritten to the bind pose: a file whose node pose has another size shows retargeted clips at that other size
+    const ratio = heightOf(bindPoseBounds(doc)) / nodePoseHeight;
+    if (Math.abs(Math.log(ratio)) > Math.log(1.1)) {
+      warnings.push(`warning: rest 'bind' makes the model ${ratio.toFixed(2)} x its node-pose height, so retargeted clips differ in size from the model's own; if the own clips look right, set rig.rest to 'nodes'`);
+    }
+  }
   const buffer = root.listBuffers()[0] ?? doc.createBuffer();
   const animations: Animation[] = [];
   for (const r of results) {
@@ -581,6 +616,6 @@ export function retargetClips(doc: Document, entry: Pick<UnitEntry, 'clips' | 'r
   const clips = results.map((r) => `${r.name}=${r.lib}:${(entry.clips[r.name] as { retarget: { seq: string[] } }).retarget.seq.join('+')} (${r.times.length} keys, hips dropped ${r.dropped}, body raised ${r.raised})`);
   return {
     animations,
-    log: `retarget: ${results.length} clip(s), ${R.commonCount} bones mapped, ${libs.join('; ')}; ${clips.join(', ')}`,
+    log: `retarget: ${results.length} clip(s), ${R.commonCount} bones mapped, ${libs.join('; ')}; ${clips.join(', ')}${warnings.map((w) => `; ${w}`).join('')}`,
   };
 }

@@ -5,19 +5,16 @@
 // (+Y up, +Z forward, distances in world units, one board hex flat-to-flat = 1.0), outside the
 // normalisation that scales and turns the model.
 import type { Accessor, Document, Node } from '@gltf-transform/core';
-import { bindPoseBounds } from './normalise.js';
+import { displayedBounds } from './normalise.js';
 import type { Bounds } from './normalise.js';
+import { ATTACK_DEFAULTS, ATTACK_NAME } from './attack.js';
 import { clipSourceKind } from './manifest.js';
 import type { ClipName, ClipSource, SynthSpec } from './manifest.js';
 
 /** Sampling rate of synthesized clips. */
 export const SYNTH_FPS = 30;
 
-export const ATTACK_DEFAULTS = {
-  dur: 0.7,
-  windup: { t: 0.22, back: 0.08, pitchDeg: -6 },
-  lunge: { t: 0.38, fwd: 0.3, pitchDeg: 10 },
-} as const;
+export { ATTACK_DEFAULTS };
 
 export const DEATH_DEFAULTS = { dur: 0.9, rollDeg: 85, side: 'right', flip: false, liftFrac: 0 } as const;
 
@@ -128,7 +125,7 @@ function describeSpec(name: string, spec: SynthSpec): string {
 /**
  * Builds the code-made clips of a unit and returns the build step text ('' when there are none).
  * Run it after normaliseUnit: it inserts the identity node `motion` between the scene and `unit`
- * and animates only that node. Death uses the bind-pose bounds of the normalised model.
+ * and animates only that node. Death uses the displayed-pose bounds (idle pose, else rest) of the normalised model.
  */
 export function synthClips(doc: Document, clips: Partial<Record<ClipName, ClipSource>>): string {
   const jobs = (Object.entries(clips) as [ClipName, ClipSource][]).flatMap(([name, src]) =>
@@ -136,11 +133,11 @@ export function synthClips(doc: Document, clips: Partial<Record<ClipName, ClipSo
   );
   if (jobs.length === 0) return '';
   for (const { name, spec } of jobs) {
-    if (spec.kind === 'attack' ? !/^attack\d?$/.test(name) : name !== 'death') throw new Error(`synth: the ${spec.kind} kind cannot make clip "${name}"`);
+    if (spec.kind === 'attack' ? !ATTACK_NAME.test(name) : name !== 'death') throw new Error(`synth: the ${spec.kind} kind cannot make clip "${name}"`);
   }
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   if (!scene) throw new Error('model has no scene');
-  const bounds = bindPoseBounds(doc);
+  const bounds = displayedBounds(doc).bounds;
   const motion = doc.createNode('motion');
   for (const child of scene.listChildren()) {
     scene.removeChild(child);

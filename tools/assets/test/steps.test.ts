@@ -5,7 +5,7 @@ import { makeSampleDocument } from './fixtures/make-sample.js';
 import { hideParts } from '../src/hide.js';
 import { buildClips } from '../src/clips.js';
 import { lockRootTranslation } from '../src/lock-root.js';
-import { bindPoseBounds, normaliseUnit } from '../src/normalise.js';
+import { bindPoseBounds, normaliseUnit, posedBounds } from '../src/normalise.js';
 import { HEIGHTS } from '../src/config.js';
 import { countTriangles, simplifyToBudget } from '../src/simplify.js';
 import { processTextures } from '../src/textures.js';
@@ -74,6 +74,15 @@ describe('hideParts', () => {
     hideParts(doc, ['base_mat']);
     expect(doc.getRoot().listMeshes().some((m) => m.getName() === 'base_mesh')).toBe(false);
     expect(doc.getRoot().listMeshes().some((m) => m.getName() === 'Body')).toBe(true);
+  });
+
+  it('removes primitives by mesh name', async () => {
+    const doc = await makeSampleDocument();
+    const log = hideParts(doc, ['BASE_MESH']);
+    expect(doc.getRoot().listMeshes().some((m) => m.getName() === 'base_mesh')).toBe(false);
+    expect(doc.getRoot().listMeshes().some((m) => m.getName() === 'Body')).toBe(true);
+    expect(doc.getRoot().listNodes().find((n) => n.getName() === 'display_base')!.getMesh()).toBeNull();
+    expect(log).toMatch(/1 primitive/);
   });
 
   it('refuses to remove a skin joint or an ancestor of one, and changes nothing', async () => {
@@ -322,6 +331,58 @@ describe('normaliseUnit', () => {
     normaliseUnit(tall, { heightClass: 'normal', face: 0 });
     b = bindPoseBounds(tall);
     expect(b.max[1] - b.min[1]).toBeCloseTo(HEIGHTS.normal, 4);
+  });
+});
+
+/** Adds a clip named `name` whose single key (t = 0, plus t = 1 for a hold) sets one node's TRS path. */
+function addPoseClip(doc: Document, name: string, target: Node, path: 'translation' | 'scale', value: [number, number, number]): void {
+  const buffer = doc.getRoot().listBuffers()[0]!;
+  const acc = (type: 'SCALAR' | 'VEC3', a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
+  const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(acc('SCALAR', [0, 1])).setOutput(acc('VEC3', [...value, ...value]));
+  doc.createAnimation(name).addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(path).setSampler(sampler));
+}
+
+describe('normaliseUnit on the idle pose', () => {
+  it('posedBounds applies the clip without touching the document', async () => {
+    const doc = await makeSampleDocument();
+    hideParts(doc, ['display_base']);
+    addPoseClip(doc, 'idle', node(doc, 'Hips'), 'scale', [2, 2, 2]);
+    const before = bindPoseBounds(doc);
+    const posed = posedBounds(doc, 'idle', 0);
+    expect(posed.max[1] - posed.min[1]).toBeGreaterThan((before.max[1] - before.min[1]) * 1.5);
+    expect(node(doc, 'Hips').getScale()).toEqual([1, 1, 1]);
+    expect(bindPoseBounds(doc)).toEqual(before);
+  });
+
+  it('fits a root joint that the idle clip scales by 2 to the class height in the idle pose', async () => {
+    const doc = await makeSampleDocument();
+    hideParts(doc, ['display_base']);
+    addPoseClip(doc, 'idle', node(doc, 'Hips'), 'scale', [2, 2, 2]);
+    const step = normaliseUnit(doc, { heightClass: 'normal', face: 0 });
+    const b = posedBounds(doc, 'idle', 0);
+    expect(b.max[1] - b.min[1]).toBeCloseTo(HEIGHTS.normal, 3);
+    expect(b.min[1]).toBeCloseTo(0, 3);
+    expect((b.min[0] + b.max[0]) / 2).toBeCloseTo(0, 3);
+    expect(step).toContain('idle pose');
+  });
+
+  it('grounds a model whose idle moves the hips down at y = 0 in that pose', async () => {
+    const doc = await makeSampleDocument();
+    hideParts(doc, ['display_base']);
+    addPoseClip(doc, 'idle', node(doc, 'Hips'), 'translation', [1.5, 0.1, -2.5]);
+    normaliseUnit(doc, { heightClass: 'normal', face: 0 });
+    const b = posedBounds(doc, 'idle', 0);
+    expect(b.min[1]).toBeCloseTo(0, 3);
+    expect(b.max[1] - b.min[1]).toBeCloseTo(HEIGHTS.normal, 3);
+  });
+
+  it('falls back to the rest pose without an idle clip', async () => {
+    const doc = await makeSampleDocument();
+    hideParts(doc, ['display_base']);
+    const step = normaliseUnit(doc, { heightClass: 'normal', face: 0 });
+    const b = bindPoseBounds(doc);
+    expect(b.max[1] - b.min[1]).toBeCloseTo(HEIGHTS.normal, 3);
+    expect(step).toContain('rest pose');
   });
 });
 

@@ -27,18 +27,21 @@ function apply(m: Mat, x: number, y: number, z: number): [number, number, number
   ];
 }
 
+type WorldOf = (n: Node) => ArrayLike<number>;
+type Trs = { t: [number, number, number]; r: [number, number, number, number]; s: [number, number, number] };
+
 /**
- * Bounds of the model in its bind (rest) pose; animation is never applied.
+ * Bounds of the geometry given a world-matrix function for the nodes.
  *
  * - Rigid meshes: every vertex goes through the node's world matrix.
  * - Skinned meshes: glTF ignores the mesh node's own transform, so each vertex is skinned with the
- *   rest-pose joint world matrices and inverse bind matrices: p' = sum_i w_i * (J_i * IBM_i) * p.
- *   (When the rig is consistent this equals the raw vertex position, but it also handles rigs whose
- *   armature carries a scale or rotation, such as converted Mixamo files.)
+ *   joint world matrices and inverse bind matrices: p' = sum_i w_i * (J_i * IBM_i) * p.
+ *   (At rest, when the rig is consistent, this equals the raw vertex position, but it also handles
+ *   rigs whose armature carries a scale or rotation, such as converted Mixamo files.)
  *
  * Only nodes reachable from the default scene count, so hidden or removed parts are excluded.
  */
-export function bindPoseBounds(doc: Document): Bounds {
+function geometryBounds(doc: Document, worldOf: WorldOf): Bounds {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const add = (p: [number, number, number]): void => {
@@ -54,11 +57,11 @@ export function bindPoseBounds(doc: Document): Bounds {
     const mesh = node.getMesh();
     if (mesh) {
       const skin = node.getSkin();
-      const skinMats = skin ? skinMatrices(skin) : null;
+      const skinMats = skin ? skinMatrices(skin, worldOf) : null;
       for (const prim of mesh.listPrimitives()) {
         const pos = prim.getAttribute('POSITION');
         if (!pos) continue;
-        const world = node.getWorldMatrix();
+        const world = worldOf(node);
         const jointSets: [Accessor, Accessor][] = [];
         for (let set = 0; ; set++) {
           const j = prim.getAttribute(`JOINTS_${set}`);
@@ -102,27 +105,129 @@ export function bindPoseBounds(doc: Document): Bounds {
   return { min, max };
 }
 
-function skinMatrices(skin: Skin): number[][] {
+/** Bounds of the model in its bind (rest) pose: the nodes' own TRS, no animation applied. */
+export function bindPoseBounds(doc: Document): Bounds {
+  return geometryBounds(doc, (n) => n.getWorldMatrix());
+}
+
+function composeTrs(t: Trs): number[] {
+  const [x, y, z, w] = t.r;
+  const [sx, sy, sz] = t.s;
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0,
+    2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
+    2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+    t.t[0], t.t[1], t.t[2], 1,
+  ];
+}
+
+function slerp(a: readonly number[], b: readonly number[], u: number): [number, number, number, number] {
+  let dot = a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]! + a[3]! * b[3]!;
+  const sign = dot < 0 ? -1 : 1;
+  dot *= sign;
+  let wa = 1 - u;
+  let wb = u;
+  if (dot < 0.9995) {
+    const theta = Math.acos(Math.min(1, dot));
+    wa = Math.sin((1 - u) * theta) / Math.sin(theta);
+    wb = Math.sin(u * theta) / Math.sin(theta);
+  }
+  const q = [0, 1, 2, 3].map((i) => wa * a[i]! + wb * sign * b[i]!);
+  const len = Math.hypot(q[0]!, q[1]!, q[2]!, q[3]!) || 1;
+  return [q[0]! / len, q[1]! / len, q[2]! / len, q[3]! / len];
+}
+
+/**
+ * Bounds of the model posed by animation `clipName` at time `t` (seconds): the clip's translation,
+ * rotation and scale channels (STEP and LINEAR sampling; CUBICSPLINE reads its keyframe values)
+ * replace the nodes' TRS, then the geometry is skinned like bindPoseBounds. The document is not changed.
+ */
+export function posedBounds(doc: Document, clipName: string, t: number): Bounds {
+  const clip = doc.getRoot().listAnimations().find((a) => a.getName() === clipName);
+  if (!clip) throw new Error(`posedBounds: no clip "${clipName}"`);
+  const trs = new Map<Node, Trs>();
+  const trsOf = (n: Node): Trs => {
+    let v = trs.get(n);
+    if (!v) {
+      v = { t: [...n.getTranslation()], r: [...n.getRotation()], s: [...n.getScale()] };
+      trs.set(n, v);
+    }
+    return v;
+  };
+  for (const ch of clip.listChannels()) {
+    const node = ch.getTargetNode();
+    const sampler = ch.getSampler();
+    const path = ch.getTargetPath();
+    const input = sampler?.getInput();
+    const output = sampler?.getOutput();
+    if (!node || !sampler || !input || !output || input.getCount() === 0) continue;
+    if (path !== 'translation' && path !== 'rotation' && path !== 'scale') continue;
+    const n = input.getCount();
+    const width = path === 'rotation' ? 4 : 3;
+    const cubic = sampler.getInterpolation() === 'CUBICSPLINE';
+    const at = (k: number): number[] => output.getElement(cubic ? 3 * k + 1 : k, new Array<number>(width).fill(0));
+    let i = 0;
+    while (i < n - 1 && input.getScalar(i + 1) <= t) i++;
+    let value = at(i);
+    if (sampler.getInterpolation() === 'LINEAR' && i < n - 1 && t > input.getScalar(i)) {
+      const t0 = input.getScalar(i);
+      const u = Math.min(1, (t - t0) / (input.getScalar(i + 1) - t0));
+      const next = at(i + 1);
+      value = path === 'rotation' ? slerp(value, next, u) : value.map((x, c) => x + (next[c]! - x) * u);
+    }
+    const target = trsOf(node);
+    if (path === 'translation') target.t = [value[0]!, value[1]!, value[2]!];
+    else if (path === 'scale') target.s = [value[0]!, value[1]!, value[2]!];
+    else target.r = [value[0]!, value[1]!, value[2]!, value[3]!];
+  }
+  const worlds = new Map<Node, number[]>();
+  const worldOf: WorldOf = (n) => {
+    let m = worlds.get(n);
+    if (!m) {
+      const local = composeTrs(trs.get(n) ?? { t: [...n.getTranslation()], r: [...n.getRotation()], s: [...n.getScale()] });
+      const parent = n.getParentNode();
+      m = parent ? mul(worldOf(parent), local) : local;
+      worlds.set(n, m);
+    }
+    return m;
+  };
+  return geometryBounds(doc, worldOf);
+}
+
+function skinMatrices(skin: Skin, worldOf: WorldOf): number[][] {
   const ibm = skin.getInverseBindMatrices();
   const joints = skin.listJoints();
   return joints.map((joint, i) => {
     const inv = ibm ? ibm.getElement(i, new Array<number>(16).fill(0)) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    return mul(joint.getWorldMatrix(), inv);
+    return mul(worldOf(joint), inv);
   });
 }
 
 /**
+ * Bounds of the pose the game shows: the first frame of the clip named `idle` when the document
+ * has one, else the rest pose. `pose` names which one was measured, for step text.
+ */
+export function displayedBounds(doc: Document): { bounds: Bounds; pose: 'idle' | 'rest' } {
+  const hasIdle = doc.getRoot().listAnimations().some((a) => a.getName() === 'idle');
+  return hasIdle ? { bounds: posedBounds(doc, 'idle', 0), pose: 'idle' } : { bounds: bindPoseBounds(doc), pose: 'rest' };
+}
+
+/**
  * Wraps every scene root under one new node `unit` that scales the model to its height class,
- * puts the lowest bind-pose point at y = 0, centres the bounds on x = z = 0 and turns it by `face`
+ * puts the lowest point at y = 0, centres the bounds on x = z = 0 and turns it by `face`
  * degrees about Y. The model's forward is +Z.
  *
- * `fit: 'height'` (default) scales the bind-pose height to the class height; `fit: 'max'` scales the
+ * The pose measured is the first frame of the clip named `idle` when the document has one (the
+ * pose the game shows), else the rest pose. Run it after the clips exist.
+ *
+ * `fit: 'height'` (default) scales the pose height to the class height; `fit: 'max'` scales the
  * largest bounds dimension to it instead (for long, low models such as quadrupeds).
  */
 export function normaliseUnit(doc: Document, opts: { heightClass: HeightClass; face: number; fit?: Fit }): string {
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   if (!scene) throw new Error('model has no scene');
-  const b = bindPoseBounds(doc);
+  const { bounds: b, pose: which } = displayedBounds(doc);
+  const pose = which === 'idle' ? 'idle pose (first frame)' : 'rest pose (no idle clip)';
   const height = b.max[1] - b.min[1];
   if (!(height > 0)) throw new Error('model has zero height');
   const fit = opts.fit ?? 'height';
@@ -141,5 +246,5 @@ export function normaliseUnit(doc: Document, opts: { heightClass: HeightClass; f
     unit.addChild(child);
   }
   scene.addChild(unit);
-  return `normalise: scaled by ${s.toFixed(4)} to ${HEIGHTS[opts.heightClass]} (${opts.heightClass}, fit ${fit}), grounded at y=0, centred on x/z, face ${opts.face} deg`;
+  return `normalise: scaled by ${s.toFixed(4)} to ${HEIGHTS[opts.heightClass]} (${opts.heightClass}, fit ${fit}) from the ${pose}, grounded at y=0, centred on x/z, face ${opts.face} deg`;
 }

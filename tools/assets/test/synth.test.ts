@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import type { Document } from '@gltf-transform/core';
 import { makeSampleDocument } from './fixtures/make-sample.js';
-import { bindPoseBounds, normaliseUnit } from '../src/normalise.js';
+import { hideParts } from '../src/hide.js';
+import { bindPoseBounds, normaliseUnit, posedBounds } from '../src/normalise.js';
 import { synthClips } from '../src/synth.js';
 import type { ClipName, ClipSource } from '../src/manifest.js';
 
@@ -61,8 +62,7 @@ function keyTimes(doc: Document, name: string): number[] {
 }
 
 /** The 8 corners of the unit's rest bounds moved by a pose. */
-function corners(doc: Document, pose: Pose): THREE.Vector3[] {
-  const b = bindPoseBounds(doc);
+function corners(doc: Document, pose: Pose, b = bindPoseBounds(doc)): THREE.Vector3[] {
   const m = new THREE.Matrix4().compose(pose.pos, pose.quat, new THREE.Vector3(1, 1, 1));
   const out: THREE.Vector3[] = [];
   for (const x of [b.min[0], b.max[0]]) for (const y of [b.min[1], b.max[1]]) for (const z of [b.min[2], b.max[2]]) out.push(new THREE.Vector3(x, y, z).applyMatrix4(m));
@@ -144,8 +144,9 @@ describe('synthClips: attack', () => {
     for (let f = 0; f * 1000 < 0.7 * 30000; f++) expect(times.some((t) => Math.abs(t - f / 30) < 1e-5)).toBe(true);
     // halfway between rest and windup the value is halfway (smoothstep(0.5) = 0.5); a quarter of the way it is 0.15625
     expect(poseAt(doc, 'attack', 0.11).pos.z).toBeCloseTo(-0.04, 4);
-    const quarter = keyTimes(doc, 'attack').find((t) => Math.abs(t - 0.055) < 1e-4);
-    if (quarter !== undefined) expect(poseAt(doc, 'attack', quarter).pos.z).toBeCloseTo(-0.08 * 0.15625, 3);
+    // 0.3 s is frame 9: halfway from the windup key (0.22 s, z -0.08) to the lunge key (0.38 s, z 0.3), so smoothstep gives their mean
+    expect(times.some((t) => Math.abs(t - 0.3) < 1e-5)).toBe(true);
+    expect(poseAt(doc, 'attack', 0.3).pos.z).toBeCloseTo((-0.08 + 0.3) / 2, 4);
     for (let i = 1; i < times.length; i++) expect(times[i]!).toBeGreaterThan(times[i - 1]!);
   });
 
@@ -251,6 +252,22 @@ describe('synthClips: death', () => {
     const b = bindPoseBounds(doc);
     synthClips(doc, { death: death({ rollDeg: 90 }) });
     const pts = corners(doc, poseAt(doc, 'death', 0.9));
+    expect(Math.min(...pts.map((p) => p.y))).toBeCloseTo(0, 3);
+    expect(Math.max(...pts.map((p) => p.y))).toBeCloseTo(b.max[0] - b.min[0], 3);
+  });
+
+  it('rests the death on the floor in the idle pose when the idle clip changes the size', async () => {
+    const doc = await makeSampleDocument();
+    hideParts(doc, ['display_base']);
+    const hips = doc.getRoot().listNodes().find((n) => n.getName() === 'Hips')!;
+    const buffer = doc.getRoot().listBuffers()[0]!;
+    const acc = (type: 'SCALAR' | 'VEC3', a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
+    const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(acc('SCALAR', [0, 1])).setOutput(acc('VEC3', [2, 2, 2, 2, 2, 2]));
+    doc.createAnimation('idle').addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(hips).setTargetPath('scale').setSampler(sampler));
+    normaliseUnit(doc, { heightClass: 'large', face: 0 });
+    const b = posedBounds(doc, 'idle', 0);
+    synthClips(doc, { death: death({ rollDeg: 90 }) });
+    const pts = corners(doc, poseAt(doc, 'death', 0.9), b);
     expect(Math.min(...pts.map((p) => p.y))).toBeCloseTo(0, 3);
     expect(Math.max(...pts.map((p) => p.y))).toBeCloseTo(b.max[0] - b.min[0], 3);
   });

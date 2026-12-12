@@ -31,3 +31,7 @@ export const DEFAULT_LIMITS: Limits = {
 export const WEBP_QUALITY = 85;
 /** Sampling rate used when a CUBICSPLINE animation is converted to LINEAR. */
 export const CUBIC_SAMPLE_FPS = 30;
+/** WebP quality of colour textures after the first byte-budget step (see fitTextureBytes). */
+export const WEBP_QUALITY_LOW = 75;
+/** No texture is made smaller than this on its shorter side by the byte-budget steps. */
+export const MIN_TEXTURE_SIDE = 256;

@@ -4,11 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildUnit } from '../src/build.js';
 import { createIO } from '../src/io.js';
-import { bindPoseBounds } from '../src/normalise.js';
+import { bindPoseBounds, posedBounds } from '../src/normalise.js';
 import { DEFAULT_LIMITS } from '../src/config.js';
 import { validateManifest } from '../src/manifest.js';
 import type { ClipLibraryEntry, UnitEntry } from '../src/manifest.js';
 import { createLibraryCache } from '../src/library.js';
+import { NodeIO } from '@gltf-transform/core';
+import { randomBytes } from 'node:crypto';
+import sharp from 'sharp';
 
 const FIX = new URL('./fixtures/', import.meta.url).pathname;
 let root: string;
@@ -139,6 +142,29 @@ describe('buildUnit', () => {
     expect(text.endsWith('\n')).toBe(true);
   });
 
+  it('fits the byte budget by stepping textures down, and lists the steps in the report', async () => {
+    // The sample with its texture replaced by 1024 x 1024 noise (incompressible), a normal map of other noise and an occlusion map.
+    const io = new NodeIO();
+    const doc = await io.read(join(root, 'assets/source/sample.glb'));
+    const noise = async () => new Uint8Array(await sharp(randomBytes(1024 * 1024 * 3), { raw: { width: 1024, height: 1024, channels: 3 } }).png().toBuffer());
+    const mat = doc.getRoot().listMaterials().find((m) => m.getName() === 'body_mat')!;
+    mat.getBaseColorTexture()!.setImage(await noise());
+    mat.setNormalTexture(doc.createTexture('n').setImage(await noise()).setMimeType('image/png'));
+    mat.setOcclusionTexture(doc.createTexture('ao').setImage(await noise()).setMimeType('image/png'));
+    await io.write(join(root, 'assets/source/noisy.glb'), doc);
+    const e = entry({ id: 'noisy', file: 'assets/source/noisy.glb' });
+    const big = await buildUnit(e, { root });
+    const limits = { ...DEFAULT_LIMITS, maxBytes: Math.round(big.bytes * 0.6) };
+    const r = await buildUnit(e, { root, limits });
+    expect(r.bytes).toBeLessThanOrEqual(limits.maxBytes);
+    expect(r.steps.join('\n')).toMatch(/texture slots: dropped .*1 occlusion/);
+    expect(r.steps.filter((s) => s.startsWith('fit bytes:')).length).toBeGreaterThanOrEqual(1);
+    expect(r.textures).toHaveLength(2);
+    expect(r.bytes).toBe(readFileSync(join(root, 'assets/units/noisy.glb')).length);
+    const tight = { ...DEFAULT_LIMITS, maxBytes: 1000 };
+    await expect(buildUnit(e, { root, limits: tight })).rejects.toThrow(/\d+ bytes exceed the limit of 1000/);
+  });
+
   it('fails with one error naming every breach and writes nothing', async () => {
     const limits = { ...DEFAULT_LIMITS, maxBytes: 100 };
     await expect(buildUnit(entry(), { root, limits })).rejects.toThrow(/sample[\s\S]*bytes exceed the limit of 100/);
@@ -170,8 +196,10 @@ describe('buildUnit', () => {
     const doc = await readOut('humanoid');
     expect(doc.getRoot().listAnimations().map((a) => a.getName()).sort()).toEqual(['attack', 'death', 'hit', 'idle', 'move']);
     expect(doc.getRoot().listNodes().find((n) => n.getName() === 'Gear_joint_22')?.getParentNode()?.getName()).toBe('Character1_Spine2_021');
-    const b = bindPoseBounds(doc);
+    const b = posedBounds(doc, 'idle', 0);
     expect(b.max[1] - b.min[1]).toBeCloseTo(1.15, 2);
+    expect(b.min[1]).toBeCloseTo(0, 3);
+    expect(r.steps.join('\n')).toMatch(/from the idle pose/);
   });
 
   it('builds retarget output byte-identically twice', async () => {

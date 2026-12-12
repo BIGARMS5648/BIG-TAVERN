@@ -6,8 +6,8 @@ function holdsJoint(n: Node, joints: ReadonlySet<Node>): boolean {
 }
 
 /**
- * Removes nodes (with their children) whose name contains a pattern and primitives whose
- * material name contains a pattern. Matching is case-insensitive substring matching.
+ * Removes nodes (with their children) whose name contains a pattern, and primitives whose
+ * material name or mesh name contains a pattern. Matching is case-insensitive substring matching.
  * A node that is a skin joint, or holds one below it, is never removed: that throws, and
  * nothing is changed.
  */
@@ -39,9 +39,10 @@ export function hideParts(doc: Document, patterns: readonly string[]): string {
   const removedNodes = nodes;
   let prims = 0;
   for (const mesh of doc.getRoot().listMeshes()) {
+    const meshHit = hit(mesh.getName());
     for (const prim of mesh.listPrimitives()) {
       const mat = prim.getMaterial();
-      if (mat && hit(mat.getName())) {
+      if (meshHit || (mat && hit(mat.getName()))) {
         mesh.removePrimitive(prim);
         prim.dispose();
         prims++;

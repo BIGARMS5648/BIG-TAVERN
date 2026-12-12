@@ -21,7 +21,7 @@ import type { ReportEntry } from './report.js';
 import { countTriangles, simplifyToBudget } from './simplify.js';
 import { retargetClips } from './retarget.js';
 import { synthClips } from './synth.js';
-import { processTextures } from './textures.js';
+import { captureTextureSources, dropUnusedTextureSlots, fitTextureBytes, processTextures } from './textures.js';
 
 /** `libraries` reads the clip libraries for retarget clips; create one per build run and share it. */
 export type BuildOptions = { root: string; limits?: Limits; libraries?: LibraryCache };
@@ -73,10 +73,21 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
       ? `simplify: ${simplified.before} -> ${simplified.after} triangles (ratio ${simplified.ratio.toFixed(3)})`
       : `simplify: within budget at ${simplified.before} triangles, unchanged`,
   );
-  steps.push(await processTextures(doc, limits.maxTextureSize));
+  steps.push(dropUnusedTextureSlots(doc));
+  const sources = captureTextureSources(doc);
+  steps.push(await processTextures(doc, limits.maxTextureSize, sources));
   steps.push(await compressDocument(doc));
 
-  const glb = await io.writeBinary(doc);
+  let glb = await io.writeBinary(doc);
+  if (glb.byteLength > limits.maxBytes) {
+    // Over the byte limit: step the textures down (re-encoded from their originals), re-measuring after each step.
+    const fit = await fitTextureBytes(doc, sources, {
+      maxSize: limits.maxTextureSize,
+      maxBytes: limits.maxBytes,
+      measure: async () => (glb = await io.writeBinary(doc)).byteLength,
+    });
+    steps.push(...fit.steps);
+  }
   const textures: ReportEntry['textures'] = [];
   for (const tex of doc.getRoot().listTextures()) {
     const image = tex.getImage();

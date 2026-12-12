@@ -272,6 +272,11 @@ describe('validateManifest: synthesized clips', () => {
     expect(() => validateManifest(synthUnit(full))).not.toThrow();
   });
 
+  it('rejects lockRoot on a synth clip: lockRoot runs before synth makes it', () => {
+    expect(errorOf(synthUnit({}, { lockRoot: ['death'] }))).toMatch(/lockRoot.*death.*synth/s);
+    expect(() => validateManifest(synthUnit({}, { lockRoot: ['move'] }))).not.toThrow();
+  });
+
   it('tells the synth variant apart by its exact key set', () => {
     expect(bad({ attack: { synth: { kind: 'attack' }, take: 'T' } })).toMatch(/clips\.attack.*unsupported/s);
     expect(bad({ attack: { synth: 'attack' } })).toMatch(/clips\.attack.*synth/s);
@@ -291,6 +296,10 @@ describe('validateManifest: synthesized clips', () => {
     expect(bad({ attack: { synth: { kind: 'attack', dur: 0 } } })).toMatch(/clips\.attack.*dur/s);
     expect(bad({ attack: { synth: { kind: 'attack', windup: { t: -0.1 } } } })).toMatch(/clips\.attack.*windup\.t/s);
     expect(bad({ attack: { synth: { kind: 'attack', lunge: { t: 0.7 } } } })).toMatch(/clips\.attack.*lunge\.t/s); // not < default dur 0.7
+    // defaults count too: a short dur leaves the default windup.t 0.22 / lunge.t 0.38 outside the clip
+    expect(bad({ attack: { synth: { kind: 'attack', dur: 0.3 } } })).toMatch(/clips\.attack.*lunge\.t defaults to 0\.38.*dur/s);
+    expect(bad({ attack: { synth: { kind: 'attack', dur: 0.2 } } })).toMatch(/clips\.attack.*windup\.t defaults to 0\.22.*dur/s);
+    expect(() => validateManifest(synthUnit({ attack: { synth: { kind: 'attack', dur: 0.3, windup: { t: 0.1 }, lunge: { t: 0.2 } } } }))).not.toThrow();
     expect(bad({ attack: { synth: { kind: 'attack', windup: { t: 0.5 }, lunge: { t: 0.3 } } } })).toMatch(/clips\.attack.*windup\.t.*lunge\.t/s);
     expect(bad({ attack: { synth: { kind: 'attack', windup: { back: 'far' } } } })).toMatch(/clips\.attack.*windup\.back/s);
   });

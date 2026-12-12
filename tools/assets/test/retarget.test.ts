@@ -235,6 +235,65 @@ describe('retargetClips', () => {
     expect(r.log).toMatch(/body raised [1-9]/);
   });
 
+  /** Moves every vertex dominated by a left-foot joint onto the left lower leg, so the foot has no vertices. */
+  function stripLeftFoot(doc: Document): void {
+    for (const n of doc.getRoot().listNodes()) {
+      const skin = n.getSkin();
+      if (!skin || !n.getMesh()) continue;
+      const names = skin.listJoints().map((j) => j.getName());
+      const shin = names.indexOf('Character1_LeftLeg_06');
+      for (const p of n.getMesh()!.listPrimitives()) {
+        const J = p.getAttribute('JOINTS_0')!;
+        for (let i = 0; i < J.getCount(); i++) {
+          const jv = J.getElement(i, [0, 0, 0, 0]);
+          J.setElement(i, jv.map((j) => (LEFT_FOOT(names[j]!) ? shin : j)));
+        }
+      }
+    }
+  }
+
+  it('skips planting a leg whose foot has no vertices, keeps the floor clamp and says so', async () => {
+    const doc = await load('humanoid.glb');
+    stripLeftFoot(doc);
+    const r = retargetClips(doc, { clips: { idle: take(['Crouch']), death: take(['Fall']) }, rig: HUMANIK }, await libraries());
+    expect(r.log).toMatch(/warning: footL has no skinned vertices, so leg L is not planted/);
+    expect(r.animations.map((a) => a.getName()).sort()).toEqual(['death', 'idle']);
+    // the unplanted leg's geometry is clamped to the floor too: nothing goes below it in the crouch
+    let low = Infinity;
+    for (let f = 0; f < frames(doc, 'idle'); f++) low = Math.min(low, lowestVertexY(doc, 'idle', f, () => true));
+    expect(low).toBeGreaterThan(-0.01 * TARGET_HEIGHT);
+    // the body stays above the floor in the fall
+    let lowest = Infinity;
+    for (let f = 0; f < frames(doc, 'death'); f++) lowest = Math.min(lowest, lowestVertexY(doc, 'death', f, NOT_FEET));
+    expect(lowest).toBeGreaterThan(-1e-4);
+  });
+
+  it('writes unit quaternions when a mapped child sits exactly on its parent (zero bone direction)', async () => {
+    // Rigs from CAT or similar tools put the spine joint on the hips joint. The bone direction is then
+    // undefined; it must fall back to the delta rest correction instead of writing a degenerate rotation.
+    const doc = await load('humanoid.glb');
+    node(doc, 'Character1_Spine_019').setTranslation([0, 0, 0]);
+    retargetClips(doc, { clips: { move: take(['Step']) }, rig: { ...HUMANIK, rest: 'nodes' } }, await libraries());
+    let worst = 0;
+    for (const c of anim(doc, 'move').listChannels()) {
+      if (c.getTargetPath() !== 'rotation') continue;
+      const out = c.getSampler()!.getOutput()!;
+      for (let i = 0; i < out.getCount(); i++) worst = Math.max(worst, Math.abs(Math.hypot(...out.getElement(i, [0, 0, 0, 0])) - 1));
+    }
+    expect(worst).toBeLessThan(1e-4);
+  });
+
+  it("warns when rest 'bind' changes the model's size against its node pose", async () => {
+    // A file whose node pose is not its bind pose (here: the hips node scaled by 2, as scale-compensated exports do)
+    // shows its own clips at the node-pose size and retargeted clips at the bind-pose size.
+    const doc = await load('humanoid.glb');
+    node(doc, 'Character1_Hips_01').setScale([2, 2, 2]);
+    const r = retargetClips(doc, { clips: { idle: take(['Raise']) }, rig: HUMANIK }, await libraries());
+    expect(r.log).toMatch(/warning: rest 'bind' makes the model [\d.]+ x its node-pose height.*rig.rest to 'nodes'/);
+    const fine = retargetClips(await load('humanoid.glb'), { clips: { idle: take(['Raise']) }, rig: HUMANIK }, await libraries());
+    expect(fine.log).not.toMatch(/warning: rest 'bind'/);
+  });
+
   it('plays a sequence of takes back to back at 30 fps', async () => {
     const doc = await load('humanoid.glb');
     retargetClips(doc, { clips: { cast: take(['Raise', 'Shift']) }, rig: HUMANIK }, await libraries());

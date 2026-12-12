@@ -1,4 +1,5 @@
 // Manifest types and validation. The manifest is the committed input of the pipeline.
+import { ATTACK_DEFAULTS, ATTACK_NAME } from './attack.js';
 import { FAMILY_PRESETS, REQUIRED_BONES, RETARGET_MODES, RIG_FAMILIES, BODY_PARTS, isCanonicalBone } from './bones.js';
 import type { BodyPart, CanonicalBone, RetargetMode, RigFamily } from './bones.js';
 
@@ -276,6 +277,9 @@ function validateUnit(raw: Record<string, unknown>, err: Err, refs: LibraryRef[]
     else {
       for (const name of raw.lockRoot) {
         if (!clipNames.includes(name)) err('lockRoot', `names "${name}", which is not in clips`);
+        else if (isRecord(raw.clips) && clipSourceKind(raw.clips[name]) === 'synth') {
+          err('lockRoot', `names "${name}", which is a synth clip; lockRoot runs before synth makes it, so list only take, range or retarget clips`);
+        }
       }
     }
   }
@@ -373,9 +377,6 @@ function validateClipSource(value: unknown, clip: string, field: string, err: Er
   }
 }
 
-const ATTACK_CLIPS: ReadonlySet<string> = new Set(['attack', ...OPTIONAL_CLIPS.filter((c) => /^attack\d$/.test(c))]);
-
-const ATTACK_DEFAULTS = { dur: 0.7, windupT: 0.22, lungeT: 0.38 };
 
 /** Checks one optional number key of a synth object. */
 function checkNumber(o: Record<string, unknown>, key: string, field: string, err: Err, ok: (n: number) => boolean, rule: string, prefix = ''): number | undefined {
@@ -398,23 +399,25 @@ function validateSynth(spec: unknown, clip: string, field: string, err: Err): vo
     return;
   }
   if (spec.kind === 'attack') {
-    if (!ATTACK_CLIPS.has(clip)) err(field, 'the attack kind is only allowed on attack..attack9');
+    if (!ATTACK_NAME.test(clip)) err(field, 'the attack kind is only allowed on attack..attack9');
     checkKeys(spec, ['kind', 'dur', 'windup', 'lunge'], field, err);
     const dur = checkNumber(spec, 'dur', field, err, (n) => n > 0, 'a number > 0') ?? ATTACK_DEFAULTS.dur;
-    const phase = (key: 'windup' | 'lunge', keys: readonly string[], def: number): number => {
+    const phase = (key: 'windup' | 'lunge', keys: readonly string[]): number => {
+      const def = ATTACK_DEFAULTS[key].t;
       const v = spec[key];
-      if (v === undefined) return def;
-      if (!isRecord(v)) {
-        err(field, `${key} must be an object`);
-        return def;
+      let t: number | undefined;
+      if (v !== undefined && !isRecord(v)) err(field, `${key} must be an object`);
+      else if (v !== undefined) {
+        checkKeys(v, keys, `${field}.${key}`, err);
+        t = checkNumber(v, 't', field, err, (n) => n >= 0 && n < dur, `a number in [0, dur = ${dur})`, `${key}.`);
+        keys.filter((k) => k !== 't').forEach((k) => checkNumber(v, k, field, err, () => true, 'a finite number', `${key}.`));
       }
-      checkKeys(v, keys, `${field}.${key}`, err);
-      const t = checkNumber(v, 't', field, err, (n) => n >= 0 && n < dur, `a number in [0, dur = ${dur})`, `${key}.`);
-      keys.filter((k) => k !== 't').forEach((k) => checkNumber(v, k, field, err, () => true, 'a finite number', `${key}.`));
+      // a default time must lie inside the clip too (a given one was checked above)
+      if (t === undefined && !(def < dur) && !(isRecord(v) && v.t !== undefined)) err(field, `${key}.t defaults to ${def}, which is not inside dur (${dur}); set ${key}.t`);
       return t ?? def;
     };
-    const wt = phase('windup', ['t', 'back', 'pitchDeg'], ATTACK_DEFAULTS.windupT);
-    const lt = phase('lunge', ['t', 'fwd', 'pitchDeg'], ATTACK_DEFAULTS.lungeT);
+    const wt = phase('windup', ['t', 'back', 'pitchDeg']);
+    const lt = phase('lunge', ['t', 'fwd', 'pitchDeg']);
     if (!(wt < lt)) err(field, `windup.t (${wt}) must be < lunge.t (${lt})`);
   } else if (spec.kind === 'death') {
     if (clip !== 'death') err(field, 'the death kind is only allowed on death');

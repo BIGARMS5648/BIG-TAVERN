@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import type { Document } from '@gltf-transform/core';
+import { createHash } from 'node:crypto';
+import { Document, NodeIO } from '@gltf-transform/core';
+import type { Node } from '@gltf-transform/core';
 import { makeSampleDocument } from './fixtures/make-sample.js';
 import { hideParts } from '../src/hide.js';
 import { bindPoseBounds, normaliseUnit, posedBounds } from '../src/normalise.js';
@@ -34,7 +36,7 @@ type Pose = { pos: THREE.Vector3; quat: THREE.Quaternion };
 /** The motion node's pose at time t, interpolated like a viewer would (LINEAR, slerp). */
 function poseAt(doc: Document, name: string, t: number): Pose {
   const pose: Pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-  for (const c of clip(doc, name).listChannels()) {
+  for (const c of clip(doc, name).listChannels().filter((ch) => ch.getTargetNode()?.getName() === 'motion')) {
     const times = c.getSampler()!.getInput()!;
     const out = c.getSampler()!.getOutput()!;
     let i = 0;
@@ -270,5 +272,98 @@ describe('synthClips: death', () => {
     const pts = corners(doc, poseAt(doc, 'death', 0.9), b);
     expect(Math.min(...pts.map((p) => p.y))).toBeCloseTo(0, 3);
     expect(Math.max(...pts.map((p) => p.y))).toBeCloseTo(b.max[0] - b.min[0], 3);
+  });
+});
+
+describe('synthClips: the idle pose of a rigged model', () => {
+  const SPINE_BEND = 40;
+  const bend = (d: number): number[] => [Math.sin(deg(d) / 2), 0, 0, Math.cos(deg(d) / 2)];
+
+  /** The sample (rigged) with an idle whose first frame bends the Spine 40 degrees and moves the Hips. */
+  async function bentIdle(): Promise<Document> {
+    const doc = await makeSampleDocument();
+    hideParts(doc, ['display_base']);
+    const named = (n: string): Node => doc.getRoot().listNodes().find((x) => x.getName() === n)!;
+    const buffer = doc.getRoot().listBuffers()[0]!;
+    const acc = (type: 'SCALAR' | 'VEC3' | 'VEC4', a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
+    const idle = doc.createAnimation('idle');
+    const track = (node: Node, path: 'translation' | 'rotation', type: 'VEC3' | 'VEC4', values: number[]): void => {
+      const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(acc('SCALAR', [0, 1])).setOutput(acc(type, values));
+      idle.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath(path).setSampler(sampler));
+    };
+    track(named('Spine'), 'rotation', 'VEC4', [...bend(SPINE_BEND), ...bend(10)]);
+    track(named('Hips'), 'translation', 'VEC3', [1.5, 0.6, -2.4, 1.5, 0.5, -2.5]);
+    normaliseUnit(doc, { heightClass: 'normal', face: 0 });
+    return doc;
+  }
+
+  const channelOf = (doc: Document, name: string, node: string, path: string) =>
+    clip(doc, name).listChannels().find((c) => c.getTargetNode()?.getName() === node && c.getTargetPath() === path);
+
+  it('holds every joint at the idle first frame in the synth death and attack', async () => {
+    const doc = await bentIdle();
+    synthClips(doc, { attack: attack(), death: death() });
+    for (const name of ['attack', 'death']) {
+      const spine = channelOf(doc, name, 'Spine', 'rotation');
+      expect(spine, `${name}: Spine rotation`).toBeDefined();
+      const out = spine!.getSampler()!.getOutput()!;
+      for (let k = 0; k < out.getCount(); k++) {
+        out.getElement(k, [0, 0, 0, 0]).forEach((v, i) => expect(v).toBeCloseTo(bend(SPINE_BEND)[i]!, 6));
+      }
+      const hips = channelOf(doc, name, 'Hips', 'translation')!.getSampler()!;
+      for (let k = 0; k < hips.getOutput()!.getCount(); k++) expect(hips.getOutput()!.getElement(k, [0, 0, 0])).toEqual([1.5, expect.closeTo(0.6, 6), expect.closeTo(-2.4, 6)]);
+      // translation, rotation and scale of each joint, two keys: the clip's start and end
+      for (const joint of ['Hips', 'Spine', 'Head']) {
+        for (const path of ['translation', 'rotation', 'scale']) {
+          const times = channelOf(doc, name, joint, path)!.getSampler()!.getInput()!;
+          expect([times.getScalar(0), times.getScalar(times.getCount() - 1)]).toEqual([0, expect.closeTo(duration(doc, name), 6)]);
+          expect(times.getCount()).toBe(2);
+        }
+      }
+    }
+  });
+
+  it('keeps the bones still: posed in the synth death the model has the idle shape', async () => {
+    const doc = await bentIdle();
+    const idle = posedBounds(doc, 'idle', 0);
+    synthClips(doc, { death: death({ rollDeg: 90 }) });
+    // at the start of the death the motion node is at rest, so the model shows the idle pose
+    const start = posedBounds(doc, 'death', 0);
+    for (let i = 0; i < 3; i++) {
+      expect(start.min[i]).toBeCloseTo(idle.min[i]!, 5);
+      expect(start.max[i]).toBeCloseTo(idle.max[i]!, 5);
+    }
+  });
+
+  /** An unrigged machine: a hull with a body box and a wheel box (rigid meshes); the wheel turns in idle. */
+  function machineDoc(): Document {
+    const doc = new Document();
+    const buffer = doc.createBuffer();
+    const acc = (type: 'SCALAR' | 'VEC3' | 'VEC4', a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
+    const box = (name: string, min: number[], max: number[]) => {
+      const pos: number[] = [];
+      for (let i = 0; i < 8; i++) pos.push(i & 1 ? max[0]! : min[0]!, i & 2 ? max[1]! : min[1]!, i & 4 ? max[2]! : min[2]!);
+      const idx = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6];
+      const prim = doc.createPrimitive().setAttribute('POSITION', acc('VEC3', pos)).setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(idx)).setBuffer(buffer));
+      return doc.createMesh(name).addPrimitive(prim);
+    };
+    const body = doc.createNode('Body').setMesh(box('body', [-0.5, 0, -0.8], [0.5, 0.6, 0.8]));
+    const wheel = doc.createNode('Wheel').setMesh(box('wheel', [-0.1, -0.3, -0.3], [0.1, 0.3, 0.3])).setTranslation([0.6, 0.3, 0.4]);
+    const scene = doc.createScene('Scene').addChild(doc.createNode('Hull').addChild(body).addChild(wheel));
+    doc.getRoot().setDefaultScene(scene);
+    const turn = [0, 0.5, 1].flatMap((u) => [Math.sin(Math.PI * u), 0, 0, Math.cos(Math.PI * u)]);
+    const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(acc('SCALAR', [0, 0.5, 1])).setOutput(acc('VEC4', turn));
+    doc.createAnimation('idle').addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(wheel).setTargetPath('rotation').setSampler(sampler));
+    return doc;
+  }
+
+  it('leaves the synth output of an unrigged machine byte-identical to before', async () => {
+    const doc = machineDoc();
+    normaliseUnit(doc, { heightClass: 'normal', face: 0 });
+    synthClips(doc, { attack: attack(), death: death({ flip: true, liftFrac: 0.3 }) });
+    for (const name of ['attack', 'death']) expect(clip(doc, name).listChannels().map((c) => c.getTargetNode()!.getName())).toEqual(['motion', 'motion']);
+    const glb = await new NodeIO().writeBinary(doc);
+    // sha256 of this fixture's synth output as written before synth clips held the idle pose of rigged models
+    expect(createHash('sha256').update(glb).digest('hex')).toBe('fdb7b03ae13305f4f19c0d02bc17b22e9ee4e7ce970438c12211437ae48fde35');
   });
 });

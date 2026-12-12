@@ -1,11 +1,13 @@
 // Code-made clips: whole-body motion of one node, never bone animation. They exist for models
-// that lack an attack or a death clip; the build report marks them (`synth: true`).
+// that lack an attack or a death clip; the build report marks them (`synth: true`). On a rigged
+// model the clip also holds every joint still at the idle clip's first frame, so the bones keep
+// the pose the death's bounds were measured on instead of falling back to the rest pose.
 //
 // The new node `motion` (identity at rest) is the parent of `unit`, so it lives in the board frame
 // (+Y up, +Z forward, distances in world units, one board hex flat-to-flat = 1.0), outside the
 // normalisation that scales and turns the model.
 import type { Accessor, Document, Node } from '@gltf-transform/core';
-import { displayedBounds } from './normalise.js';
+import { displayedBounds, sampleChannel } from './normalise.js';
 import type { Bounds } from './normalise.js';
 import { ATTACK_DEFAULTS, ATTACK_NAME } from './attack.js';
 import { clipSourceKind } from './manifest.js';
@@ -25,6 +27,8 @@ type Vec3 = [number, number, number];
 type Quat = [number, number, number, number];
 /** One sampled pose of the motion node. */
 type Key = { t: number; pos: Vec3; rot: Quat };
+/** A joint's local pose (translation, rotation, scale) held still through a code-made clip. */
+type Hold = { joint: Node; t: number[]; r: number[]; s: number[] };
 
 const smoothstep = (u: number): number => u * u * (3 - 2 * u);
 const easeOutCubic = (u: number): number => 1 - (1 - u) ** 3;
@@ -97,18 +101,50 @@ function deathKeys(spec: Extract<SynthSpec, { kind: 'death' }>, b: Bounds): Key[
   });
 }
 
-function writeClip(doc: Document, name: string, motion: Node, keys: readonly Key[]): void {
+/**
+ * Each skin joint's local pose at the first frame of the clip `idle` (its own TRS where idle does
+ * not animate it). None on a model without a skin, or without an idle clip (then the rest pose is
+ * the displayed one and the bones already fall back to it).
+ */
+function idlePose(doc: Document): Hold[] {
+  const idle = doc.getRoot().listAnimations().find((a) => a.getName() === 'idle');
+  const joints = [...new Set(doc.getRoot().listSkins().flatMap((s) => s.listJoints()))];
+  if (!idle || joints.length === 0) return [];
+  const at = (joint: Node, path: 'translation' | 'rotation' | 'scale'): number[] | null => {
+    const sampler = idle.listChannels().find((c) => c.getTargetNode() === joint && c.getTargetPath() === path)?.getSampler();
+    return sampler ? sampleChannel(sampler, path, 0) : null;
+  };
+  return joints.map((joint) => ({
+    joint,
+    t: at(joint, 'translation') ?? [...joint.getTranslation()],
+    r: at(joint, 'rotation') ?? [...joint.getRotation()],
+    s: at(joint, 'scale') ?? [...joint.getScale()],
+  }));
+}
+
+function writeClip(doc: Document, name: string, motion: Node, keys: readonly Key[], holds: readonly Hold[]): void {
   const buffer = doc.getRoot().listBuffers()[0] ?? doc.createBuffer();
   const accessor = (type: 'SCALAR' | 'VEC3' | 'VEC4', data: number[]): Accessor =>
     doc.createAccessor().setType(type).setArray(new Float32Array(data)).setBuffer(buffer);
   const input = accessor('SCALAR', keys.map((k) => k.t));
   const animation = doc.createAnimation(name);
+  const track = (node: Node, path: 'translation' | 'rotation' | 'scale', times: Accessor, values: Accessor): void => {
+    const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(times).setOutput(values);
+    animation.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath(path).setSampler(sampler));
+  };
   for (const [path, data, type] of [
     ['translation', keys.flatMap((k) => k.pos), 'VEC3'],
     ['rotation', keys.flatMap((k) => k.rot), 'VEC4'],
   ] as const) {
-    const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(input).setOutput(accessor(type, data));
-    animation.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(motion).setTargetPath(path).setSampler(sampler));
+    track(motion, path, input, accessor(type, data));
+  }
+  if (holds.length === 0) return;
+  // Constant tracks: the same value at the clip's start and end.
+  const span = accessor('SCALAR', [keys[0]!.t, keys[keys.length - 1]!.t]);
+  for (const h of holds) {
+    track(h.joint, 'translation', span, accessor('VEC3', [...h.t, ...h.t]));
+    track(h.joint, 'rotation', span, accessor('VEC4', [...h.r, ...h.r]));
+    track(h.joint, 'scale', span, accessor('VEC3', [...h.s, ...h.s]));
   }
 }
 
@@ -125,7 +161,10 @@ function describeSpec(name: string, spec: SynthSpec): string {
 /**
  * Builds the code-made clips of a unit and returns the build step text ('' when there are none).
  * Run it after normaliseUnit: it inserts the identity node `motion` between the scene and `unit`
- * and animates only that node. Death uses the displayed-pose bounds (idle pose, else rest) of the normalised model.
+ * and moves only that node. Death uses the displayed-pose bounds (idle pose, else rest) of the
+ * normalised model; on a rigged model with an idle clip, each code-made clip also holds every
+ * joint at the idle clip's first frame (constant translation, rotation and scale tracks), so the
+ * model keeps that pose instead of the rest pose.
  */
 export function synthClips(doc: Document, clips: Partial<Record<ClipName, ClipSource>>): string {
   const jobs = (Object.entries(clips) as [ClipName, ClipSource][]).flatMap(([name, src]) =>
@@ -138,12 +177,14 @@ export function synthClips(doc: Document, clips: Partial<Record<ClipName, ClipSo
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   if (!scene) throw new Error('model has no scene');
   const bounds = displayedBounds(doc).bounds;
+  const holds = idlePose(doc);
   const motion = doc.createNode('motion');
   for (const child of scene.listChildren()) {
     scene.removeChild(child);
     motion.addChild(child);
   }
   scene.addChild(motion);
-  for (const { name, spec } of jobs) writeClip(doc, name, motion, spec.kind === 'attack' ? attackKeys(spec) : deathKeys(spec, bounds));
-  return `synth: code-made clips (whole-body motion of the "motion" node, no bone animation): ${jobs.map((j) => describeSpec(j.name, j.spec)).join('; ')}`;
+  for (const { name, spec } of jobs) writeClip(doc, name, motion, spec.kind === 'attack' ? attackKeys(spec) : deathKeys(spec, bounds), holds);
+  const held = holds.length > 0 ? `; the ${holds.length} joints hold the idle pose (first frame) through them` : '';
+  return `synth: code-made clips (whole-body motion of the "motion" node, no bone animation): ${jobs.map((j) => describeSpec(j.name, j.spec)).join('; ')}${held}`;
 }

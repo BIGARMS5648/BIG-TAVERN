@@ -2,7 +2,7 @@
 import { ATTACK_DEFAULTS, ATTACK_NAME } from './attack.js';
 import { FAMILY_PRESETS, REQUIRED_BONES, RETARGET_MODES, RIG_FAMILIES, BODY_PARTS, isCanonicalBone } from './bones.js';
 import type { BodyPart, CanonicalBone, RetargetMode, RigFamily } from './bones.js';
-import { validateClipList, validateRecolour, validateRider, validateSpin } from './manifest-extras.js';
+import { validateClipList, validateNameList, validateRecolour, validateRider, validateSpin } from './manifest-extras.js';
 
 export const LICENCES = [
   'CC0-1.0',
@@ -36,8 +36,10 @@ export type RetargetSource = { retarget: { lib: string; seq: string[]; mirror?: 
 
 /**
  * A clip made in code, as whole-body motion of the `motion` node (never bone animation), for
- * models that lack the clip. Distances are world units (one board hex flat-to-flat = 1.0), +Z is
- * the unit's forward and angles are in degrees.
+ * models that lack the clip. On a rigged model the clip also holds every joint at the idle clip's
+ * first frame (constant tracks), so the model shows its idle shape, not its rest pose. Distances
+ * are world units (one board hex flat-to-flat = 1.0), +Z is the unit's forward and angles are in
+ * degrees.
  * - attack: pulls back (windup), lunges forward, returns to rest; pitch about X at the base centre.
  *   Defaults: dur 0.7, windup { t 0.22, back 0.08, pitchDeg -6 }, lunge { t 0.38, fwd 0.30, pitchDeg 10 }.
  * - death: rolls about the forward axis around the bounds centre toward `side` ('right' = the
@@ -140,8 +142,25 @@ export const UNIT_ROLES = ['unit', 'rider'] as const;
  */
 export type UnitRole = (typeof UNIT_ROLES)[number];
 
-/** Recolours the base-colour texture of every material whose name contains `material` (case-insensitive); see recolour.ts. Colours are 0-1 RGB. */
-export type Recolour = { material: string; dark: [number, number, number]; light: [number, number, number] };
+/**
+ * Recolours the base-colour texture of every material whose name contains `material`
+ * (case-insensitive); see recolour.ts. The form is told apart by its keys (mixing them is an error):
+ * - ramp `{ material, dark, light }`: the texture's luminance is mapped onto a dark -> light ramp
+ *   (0-1 RGB), so the whole material takes one colour;
+ * - hue `{ material, hue, minSaturation?, shift }`: only the pixels whose HSV hue (degrees, 0-360)
+ *   lies in `hue` ([from, to]; from > to wraps past 360, e.g. [330, 30] is red) and whose HSV
+ *   saturation is at least `minSaturation` (0-1, default 0.2) have their hue turned by `shift`
+ *   degrees; their saturation, value and alpha are kept and every other pixel is left as it is,
+ *   so one part of a texture atlas can change colour.
+ */
+export type Recolour = RampRecolour | HueRecolour;
+export type RampRecolour = { material: string; dark: [number, number, number]; light: [number, number, number] };
+export type HueRecolour = { material: string; hue: [number, number]; minSaturation?: number; shift: number };
+
+/** The hue form of a recolour (see Recolour). */
+export function isHueRecolour(spec: Recolour): spec is HueRecolour {
+  return 'hue' in spec;
+}
 
 /**
  * A rider (a unit entry with role 'rider') carried by a machine. The rider's root is the origin of
@@ -210,7 +229,32 @@ export type UnitEntry = {
    * ground.ts). Default: every clip of the unit; `[]` turns it off.
    */
   ground?: ClipName[];
-  /** Clips whose root joint loses its horizontal (x, z) travel, so the model stays over its tile; typically `['death']`. */
+  /**
+   * Clips that end on the floor: when a listed clip's last frame is above y = 0, the whole unit is
+   * lowered so that frame touches the floor, eased in over the second half of the clip (the first
+   * half keeps its height), and any frame that would go below the floor is lifted back onto it.
+   * Runs after `ground`, on the same top node. Default `['death']`; `[]` turns it off.
+   */
+  settle?: ClipName[];
+  /**
+   * Node or mesh names (exact; every node with the name, or carrying a mesh with the name, and all
+   * nodes below it) left out of the lowest point that `ground` and `settle` measure, so such a part
+   * (a held weapon that reaches the floor first) may dip below the floor while the body rests on
+   * it. Each name must be in the model, or the build fails. Default none.
+   */
+  groundIgnore?: string[];
+  /**
+   * Clips that end with the unit off its tile (a long body falling backwards): the whole unit is
+   * shifted horizontally so the x/z centre of its bounds at the last frame is on the tile centre,
+   * eased in from 0 at the clip start (smoothstep). y is not changed. Runs after `lockDrift` and
+   * before `ground` and `settle`. Default none.
+   */
+  recentre?: ClipName[];
+  /**
+   * Clips whose root joint loses its horizontal travel in the board frame (x, z; through the
+   * joint's parent, so a Z-up export is handled), so the model stays over its tile; typically
+   * `['death']`. Code-made clips are left alone (their bones only hold the idle pose).
+   */
   lockDrift?: ClipName[];
   changes?: string[];
   usedBy: string[];
@@ -306,7 +350,7 @@ function validateSourceAndFile(raw: Record<string, unknown>, err: Err): void {
 }
 
 /** Fields that a rider entry, which is only a part of another unit, must not have. */
-const NOT_ON_A_RIDER = ['rider', 'spin', 'ground', 'lockDrift', 'face', 'fit'] as const;
+const NOT_ON_A_RIDER = ['rider', 'spin', 'ground', 'settle', 'groundIgnore', 'recentre', 'lockDrift', 'face', 'fit'] as const;
 const RIDER_CLIPS: readonly string[] = ['idle', 'death'];
 
 function validateUnit(raw: Record<string, unknown>, err: Err, refs: Refs): void {
@@ -373,6 +417,9 @@ function validateUnit(raw: Record<string, unknown>, err: Err, refs: Refs): void 
   }
   if (raw.spin !== undefined) validateSpin(raw.spin, err);
   if (raw.ground !== undefined) validateClipList(raw.ground, 'ground', clipNames, err);
+  if (raw.settle !== undefined) validateClipList(raw.settle, 'settle', clipNames, err);
+  if (raw.groundIgnore !== undefined) validateNameList(raw.groundIgnore, 'groundIgnore', err);
+  if (raw.recentre !== undefined) validateClipList(raw.recentre, 'recentre', clipNames, err);
   if (raw.lockDrift !== undefined) validateClipList(raw.lockDrift, 'lockDrift', clipNames, err);
 }
 

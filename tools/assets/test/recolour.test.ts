@@ -112,3 +112,87 @@ describe('recolourTextures', () => {
     ).rejects.toThrow(/"Goblin_CLOTH_01".*"cloth".*"goblin"/s);
   });
 });
+
+/** HSV of an RGB byte triple: hue in degrees 0-360, saturation and value 0-1. */
+function hsv([r, g, b]: number[]): [number, number, number] {
+  const [R, G, B] = [r! / 255, g! / 255, b! / 255];
+  const max = Math.max(R, G, B);
+  const d = max - Math.min(R, G, B);
+  let h = 0;
+  if (d > 0) h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  return [(h * 60 + 360) % 360, max > 0 ? d / max : 0, max];
+}
+
+/** A one-row texture of the given RGBA pixels on one material. */
+async function rowTexture(doc: Document, material: string, px: number[][]): Promise<Texture> {
+  const png = await sharp(Buffer.from(px.flat()), { raw: { width: px.length, height: 1, channels: 4 } }).png().toBuffer();
+  const tex = doc.createTexture(`${material}_tex`).setImage(new Uint8Array(png)).setMimeType('image/png');
+  doc.createMaterial(material).setBaseColorTexture(tex);
+  return tex;
+}
+
+const hueDiff = (a: number, b: number): number => Math.abs(((a - b + 540) % 360) - 180);
+
+describe('recolourTextures: by hue range', () => {
+  const GREEN = [40, 180, 60, 250]; // hue 128.6, saturation 0.78
+  const ORANGE = [230, 140, 30, 240]; // hue 33
+  const GREY = [128, 128, 128, 230];
+  const PALE_GREEN = [180, 200, 185, 220]; // hue 135, saturation 0.1
+
+  it('turns the hue of saturated pixels inside the range only, keeping saturation, value and alpha', async () => {
+    const doc = new Document();
+    const tex = await rowTexture(doc, 'Gnome_Atlas', [GREEN, ORANGE, GREY, PALE_GREEN]);
+    const step = await recolourTextures(doc, [{ material: 'atlas', hue: [80, 160], shift: 120 }]);
+    const px = await pixels(tex);
+    expect(px[1]).toEqual(ORANGE);
+    expect(px[2]).toEqual(GREY);
+    expect(px[3]).toEqual(PALE_GREEN);
+    const [h0, s0, v0] = hsv(GREEN);
+    const [h1, s1, v1] = hsv(px[0]!);
+    expect(hueDiff(h1, (h0 + 120) % 360)).toBeLessThanOrEqual(2);
+    expect(Math.abs(s1 - s0)).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(v1 - v0)).toBeLessThanOrEqual(0.01);
+    expect(px[0]![3]).toBe(250);
+    expect(step).toMatch(/^recolour:.*hue.*80.*160.*120.*Gnome_Atlas|^recolour:.*Gnome_Atlas.*hue.*80.*160.*120/);
+    expect(step).toMatch(/1 of 4 pixels/);
+  });
+
+  it('takes a range that wraps past 360: [330, 30] picks red', async () => {
+    const doc = new Document();
+    const RED = [200, 30, 40, 255]; // hue 356.5
+    const ROSE = [200, 30, 150, 255]; // hue 317.6, outside
+    const tex = await rowTexture(doc, 'cloth', [RED, ROSE, ORANGE, GREEN]);
+    await recolourTextures(doc, [{ material: 'cloth', hue: [330, 30], shift: 120 }]);
+    const px = await pixels(tex);
+    expect(hueDiff(hsv(px[0]!)[0], (hsv(RED)[0] + 120) % 360)).toBeLessThanOrEqual(2);
+    expect(px.slice(1)).toEqual([ROSE, ORANGE, GREEN]);
+  });
+
+  it('uses minSaturation when given', async () => {
+    const doc = new Document();
+    const tex = await rowTexture(doc, 'cloth', [GREEN, PALE_GREEN]);
+    await recolourTextures(doc, [{ material: 'cloth', hue: [80, 160], minSaturation: 0.05, shift: -60 }]);
+    const px = await pixels(tex);
+    expect(hueDiff(hsv(px[1]!)[0], hsv(PALE_GREEN)[0] - 60)).toBeLessThanOrEqual(3);
+    expect(hueDiff(hsv(px[0]!)[0], hsv(GREEN)[0] - 60)).toBeLessThanOrEqual(2);
+  });
+
+  it('keeps the checks of the ramp form: a texture shared with an unmatched material still fails', async () => {
+    const doc = new Document();
+    const shared = await rowTexture(doc, 'cloth', [GREEN, ORANGE]);
+    doc.createMaterial('skin').setBaseColorTexture(shared);
+    const before = Buffer.from(shared.getImage()!);
+    await expect(recolourTextures(doc, [{ material: 'cloth', hue: [80, 160], shift: 120 }])).rejects.toThrow(/shared.*"skin"/s);
+    expect(Buffer.compare(Buffer.from(shared.getImage()!), before)).toBe(0);
+  });
+
+  it('runs the two forms side by side on different materials', async () => {
+    const { doc, skin } = await twoMaterials();
+    const atlas = await rowTexture(doc, 'Gnome_Atlas', [GREEN]);
+    const step = await recolourTextures(doc, [{ material: 'skin', dark: DARK, light: LIGHT }, { material: 'atlas', hue: [80, 160], shift: 120 }]);
+    expect((await pixels(skin))[0]!.slice(0, 3)).toEqual([0, 1, 2].map((c) => byte(DARK[c]!)));
+    expect(hueDiff(hsv((await pixels(atlas))[0]!)[0], (hsv(GREEN)[0] + 120) % 360)).toBeLessThanOrEqual(2);
+    expect(step).toMatch(/luminance.*Goblin_Skin/);
+    expect(step).toMatch(/Gnome_Atlas/);
+  });
+});

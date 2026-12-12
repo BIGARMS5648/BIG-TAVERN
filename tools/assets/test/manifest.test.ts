@@ -349,6 +349,23 @@ describe('validateManifest: recolour', () => {
     expect(errorOf(withRecolour([rc({ material: '' })]))).toMatch(/recolour\[0\].*material/s);
   });
 
+  it('accepts the hue form { material, hue, minSaturation?, shift }, a range may wrap past 360', () => {
+    const hue = (over: Record<string, unknown> = {}) => ({ material: 'atlas', hue: [80, 160], shift: 120, ...over });
+    expect(() => validateManifest(withRecolour([hue(), hue({ hue: [330, 30], minSaturation: 0.3, shift: -45 }), rc()]))).not.toThrow();
+  });
+
+  it('rejects a form that mixes ramp and hue keys, and bad hue values, naming the field', () => {
+    expect(errorOf(withRecolour([{ material: 'a', dark: [0, 0, 0], light: [1, 1, 1], hue: [80, 160], shift: 120 }]))).toMatch(/recolour\[0\].*mixes/s);
+    expect(errorOf(withRecolour([{ material: 'a', hue: [80, 160], shift: 120, light: [1, 1, 1] }]))).toMatch(/recolour\[0\].*mixes/s);
+    expect(errorOf(withRecolour([{ material: 'a', hue: [80], shift: 120 }]))).toMatch(/recolour\[0\]\.hue.*two/s);
+    expect(errorOf(withRecolour([{ material: 'a', hue: [80, 400], shift: 120 }]))).toMatch(/recolour\[0\]\.hue.*360/s);
+    expect(errorOf(withRecolour([{ material: 'a', hue: [80, 160] }]))).toMatch(/recolour\[0\]\.shift/s);
+    expect(errorOf(withRecolour([{ material: 'a', hue: [80, 160], shift: 'x' }]))).toMatch(/recolour\[0\]\.shift/s);
+    expect(errorOf(withRecolour([{ material: 'a', hue: [80, 160], shift: 10, minSaturation: 2 }]))).toMatch(/recolour\[0\]\.minSaturation/s);
+    expect(errorOf(withRecolour([{ material: 'a', hue: [80, 160], shift: 10, tint: 1 }]))).toMatch(/recolour\[0\]\.tint/s);
+    expect(errorOf(withRecolour([{ hue: [80, 160], shift: 10 }]))).toMatch(/recolour\[0\]\.material/s);
+  });
+
   it('rejects colours outside 0..1 or not three numbers', () => {
     expect(errorOf(withRecolour([rc({ dark: [0, 0, 1.5] })]))).toMatch(/recolour\[0\]\.dark.*0.*1/s);
     expect(errorOf(withRecolour([rc({ light: [0.5, 0.5] })]))).toMatch(/recolour\[0\]\.light.*three/s);
@@ -396,7 +413,7 @@ describe('validateManifest: rider, spin, ground, lockDrift', () => {
     expect(errorOf(manifest(driver({ clips: { idle: 'a' } })))).toMatch(/clips\.death.*required/s);
     expect(errorOf(manifest(driver({ clips: { death: 'a' } })))).toMatch(/clips\.idle.*required/s);
     expect(errorOf(manifest(driver({ clips: { idle: 'a', death: { synth: { kind: 'death' } } } })))).toMatch(/clips\.death.*synth.*rider/s);
-    for (const extra of [{ rider: rider() }, { spin: { node: 'a', axis: 'x', turns: 1 } }, { ground: ['idle'] }, { lockDrift: ['death'] }, { face: 90 }, { fit: 'max' }]) {
+    for (const extra of [{ rider: rider() }, { spin: { node: 'a', axis: 'x', turns: 1 } }, { ground: ['idle'] }, { lockDrift: ['death'] }, { face: 90 }, { fit: 'max' }, { settle: ['death'] }, { recentre: ['death'] }, { groundIgnore: ['Axe'] }]) {
       expect(errorOf(manifest(driver(extra), machine()))).toMatch(/driver.*not allowed on a rider/s);
     }
   });
@@ -410,5 +427,25 @@ describe('validateManifest: rider, spin, ground, lockDrift', () => {
     expect(errorOf(manifest(entry({ ground: ['cast'] })))).toMatch(/ground.*"cast".*not in clips/s);
     expect(errorOf(manifest(entry({ lockDrift: 'death' })))).toMatch(/lockDrift.*array/s);
     expect(errorOf(manifest(entry({ lockDrift: ['dance'] })))).toMatch(/lockDrift.*"dance"/s);
+  });
+});
+
+describe('validateManifest: settle, recentre, groundIgnore', () => {
+  it('accepts clip lists for settle (may be empty) and recentre, and a list of names for groundIgnore', () => {
+    expect(() => validateManifest(manifest(entry({ settle: [], recentre: ['death'], groundIgnore: ['Axe', 'Grip'] })))).not.toThrow();
+    expect(() => validateManifest(manifest(entry({ settle: ['death', 'attack'], recentre: [] })))).not.toThrow();
+  });
+
+  it('rejects settle and recentre that are not lists of the unit\'s clips, naming the field', () => {
+    expect(errorOf(manifest(entry({ settle: 'death' })))).toMatch(/brown-bear.*settle.*array/s);
+    expect(errorOf(manifest(entry({ settle: ['cast'] })))).toMatch(/settle.*"cast".*not in clips/s);
+    expect(errorOf(manifest(entry({ recentre: [1] })))).toMatch(/recentre.*array/s);
+    expect(errorOf(manifest(entry({ recentre: ['dance'] })))).toMatch(/recentre.*"dance"/s);
+  });
+
+  it('rejects a groundIgnore that is not a list of non-empty names', () => {
+    expect(errorOf(manifest(entry({ groundIgnore: 'Axe' })))).toMatch(/groundIgnore.*array/s);
+    expect(errorOf(manifest(entry({ groundIgnore: ['Axe', ''] })))).toMatch(/groundIgnore.*non-empty/s);
+    expect(errorOf(manifest(entry({ groundIgnore: [3] })))).toMatch(/groundIgnore/s);
   });
 });

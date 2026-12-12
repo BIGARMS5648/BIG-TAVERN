@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buildUnit } from '../src/build.js';
 import { createIO } from '../src/io.js';
 import { bindPoseBounds, posedBounds } from '../src/normalise.js';
+import type { Bounds } from '../src/normalise.js';
 import { DEFAULT_LIMITS } from '../src/config.js';
 import { validateManifest } from '../src/manifest.js';
 import type { ClipLibraryEntry, UnitEntry } from '../src/manifest.js';
@@ -253,18 +254,32 @@ describe('buildUnit: code-made clips', () => {
     expect(report.sample!.clips.filter((c) => c.synth).map((c) => c.name)).toEqual(['attack', 'death']);
   });
 
-  it('writes the motion node above unit, animated by the synthesized clips only', async () => {
+  it('writes the motion node above unit, moved by the synthesized clips only; their bones hold still', async () => {
     await buildUnit(synthEntry(), { root });
     const doc = await readOut('sample');
     const motion = doc.getRoot().listNodes().find((n) => n.getName() === 'motion')!;
     expect(motion.getParentNode()).toBeNull();
     expect(motion.listChildren().map((n) => n.getName())).toEqual(['unit']);
+    const joints = new Set(doc.getRoot().listSkins().flatMap((s) => s.listJoints()));
     for (const name of ['attack', 'death']) {
       const a = doc.getRoot().listAnimations().find((x) => x.getName() === name)!;
-      expect(a.listChannels().every((c) => c.getTargetNode() === motion)).toBe(true);
+      expect(a.listChannels().filter((c) => c.getTargetNode() === motion).map((c) => c.getTargetPath()).sort()).toEqual(['rotation', 'translation']);
+      // every other channel holds a joint at one value (the idle pose): two keys, the same value
+      for (const c of a.listChannels().filter((ch) => ch.getTargetNode() !== motion)) {
+        expect(joints.has(c.getTargetNode()!)).toBe(true);
+        const out = c.getSampler()!.getOutput()!;
+        expect(out.getCount()).toBe(2);
+        const size = out.getElementSize();
+        expect(out.getElement(1, new Array<number>(size).fill(0))).toEqual(out.getElement(0, new Array<number>(size).fill(0)));
+      }
     }
     const idle = doc.getRoot().listAnimations().find((x) => x.getName() === 'idle')!;
     expect(idle.listChannels().some((c) => c.getTargetNode() === motion)).toBe(false);
+  });
+
+  it('lockDrift leaves a code-made death alone (its bones only hold the idle pose)', async () => {
+    const r = await buildUnit(synthEntry({ lockDrift: ['death'] }), { root });
+    expect(r.steps.find((x) => x.startsWith('lockDrift:'))).toMatch(/nothing to pin/);
   });
 
   it('adds no motion node and no synth marks to a unit without code-made clips', async () => {
@@ -327,6 +342,61 @@ describe('buildUnit: recolour, ground and lockDrift', () => {
     };
     expect(Math.max(...xs('death')) - Math.min(...xs('death'))).toBeLessThan(1e-4);
     expect(Math.max(...xs('attack')) - Math.min(...xs('attack'))).toBeGreaterThan(0.1); // attack = Take 001 range, still travels
+  });
+});
+
+describe('buildUnit: settle, recentre and groundIgnore', () => {
+  /** The sample plus a take "Float" whose Hips (and so the whole body) rise 0.3 file units (0.1725 world) by its end. */
+  async function floatSource(): Promise<void> {
+    const io = new NodeIO();
+    const doc = await io.read(join(root, 'assets/source/sample.glb'));
+    const hips = doc.getRoot().listNodes().find((n) => n.getName() === 'Hips')!;
+    const buffer = doc.getRoot().listBuffers()[0]!;
+    const input = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0, 0.5, 1])).setBuffer(buffer);
+    const output = doc.createAccessor().setType('VEC3').setArray(new Float32Array([1.5, 0.5, -2.5, 1.5, 0.9, -2.5, 1.5, 0.8, -2.5])).setBuffer(buffer);
+    const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(input).setOutput(output);
+    doc.createAnimation('Float').addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(hips).setTargetPath('translation').setSampler(sampler));
+    await io.write(join(root, 'assets/source/float.glb'), doc);
+  }
+  const floatEntry = (over: Partial<UnitEntry> = {}): UnitEntry => entry({ file: 'assets/source/float.glb', clips: { idle: 'Run', move: 'Run', attack: 'Take 001', death: 'Float' }, ...over });
+  const endOf = (doc: Awaited<ReturnType<typeof readOut>>, name: string): Bounds => {
+    const input = doc.getRoot().listAnimations().find((a) => a.getName() === name)!.listSamplers()[0]!.getInput()!;
+    return posedBounds(doc, name, input.getScalar(input.getCount() - 1));
+  };
+
+  it('settles the death by default, after ground; settle: [] leaves it where ground left it', async () => {
+    await floatSource();
+    const on = await buildUnit(floatEntry(), { root });
+    expect(on.steps.find((x) => x.startsWith('settle:'))).toMatch(/death 0\.17\d/);
+    const names = on.steps.map((x) => x.split(':')[0]);
+    expect(names.indexOf('settle')).toBeGreaterThan(names.indexOf('ground'));
+    expect(names.indexOf('settle')).toBeLessThan(names.indexOf('textures'));
+    expect(Math.abs(endOf(await readOut('sample'), 'death').min[1])).toBeLessThanOrEqual(0.002);
+    const off = await buildUnit(floatEntry({ settle: [] }), { root });
+    expect(off.steps.some((x) => x.startsWith('settle:'))).toBe(false);
+    expect(endOf(await readOut('sample'), 'death').min[1]).toBeCloseTo(0.1725, 3);
+  });
+
+  it('recentres the listed clips after lockDrift and simplify, before ground', async () => {
+    const r = await buildUnit(entry({ recentre: ['death'], lockDrift: ['attack'] }), { root });
+    expect(r.steps.find((x) => x.startsWith('recentre:'))).toMatch(/death x -\d/);
+    const names = r.steps.map((x) => x.split(':')[0]);
+    expect(names.indexOf('recentre')).toBeGreaterThan(names.indexOf('lockDrift'));
+    expect(names.indexOf('recentre')).toBeGreaterThan(names.indexOf('simplify'));
+    expect(names.indexOf('recentre')).toBeLessThan(names.indexOf('ground'));
+    const end = endOf(await readOut('sample'), 'death');
+    expect(Math.abs((end.min[0] + end.max[0]) / 2)).toBeLessThanOrEqual(0.002);
+    expect(Math.abs((end.min[2] + end.max[2]) / 2)).toBeLessThanOrEqual(0.002);
+    expect((await buildUnit(entry(), { root })).steps.some((x) => x.startsWith('recentre:'))).toBe(false);
+  });
+
+  it('leaves groundIgnore parts out of ground and settle, and fails naming an unknown one', async () => {
+    // the display base (not hidden here) sits 1.5 file units below the body's feet
+    await floatSource();
+    const r = await buildUnit(floatEntry({ hide: [], groundIgnore: ['base_mesh'] }), { root });
+    expect(r.steps.find((x) => x.startsWith('ground:'))).toContain('"base_mesh"');
+    expect(r.steps.find((x) => x.startsWith('settle:'))).toContain('"base_mesh"');
+    await expect(buildUnit(entry({ groundIgnore: ['Nope'] }), { root })).rejects.toThrow(/groundIgnore.*"Nope"/);
   });
 });
 

@@ -39,9 +39,10 @@ type Trs = { t: [number, number, number]; r: [number, number, number, number]; s
  *   (At rest, when the rig is consistent, this equals the raw vertex position, but it also handles
  *   rigs whose armature carries a scale or rotation, such as converted Mixamo files.)
  *
- * Only nodes reachable from the default scene count, so hidden or removed parts are excluded.
+ * Only nodes reachable from the default scene count, so hidden or removed parts are excluded; so
+ * are the nodes in `skip` and everything below them.
  */
-function geometryBounds(doc: Document, worldOf: WorldOf): Bounds {
+function geometryBounds(doc: Document, worldOf: WorldOf, skip?: ReadonlySet<Node>): Bounds {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const add = (p: [number, number, number]): void => {
@@ -54,6 +55,7 @@ function geometryBounds(doc: Document, worldOf: WorldOf): Bounds {
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   if (!scene) throw new Error('model has no scene');
   const visit = (node: Node): void => {
+    if (skip?.has(node)) return;
     const mesh = node.getMesh();
     if (mesh) {
       const skin = node.getSkin();
@@ -206,10 +208,11 @@ export function posedWorlds(doc: Document, clipName: string, t: number): WorldOf
 
 /**
  * Bounds of the model posed by animation `clipName` at time `t` (seconds), skinned like
- * bindPoseBounds (see posedWorlds for the pose). The document is not changed.
+ * bindPoseBounds (see posedWorlds for the pose), leaving out the nodes in `skip` and everything
+ * below them. The document is not changed.
  */
-export function posedBounds(doc: Document, clipName: string, t: number): Bounds {
-  return geometryBounds(doc, posedWorlds(doc, clipName, t));
+export function posedBounds(doc: Document, clipName: string, t: number, skip?: ReadonlySet<Node>): Bounds {
+  return geometryBounds(doc, posedWorlds(doc, clipName, t), skip);
 }
 
 function skinMatrices(skin: Skin, worldOf: WorldOf): number[][] {

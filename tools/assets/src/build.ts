@@ -14,12 +14,13 @@ import type { LibraryCache } from './library.js';
 import { lockDrift, lockRootTranslation } from './lock-root.js';
 import { isRetargetSource, isSynthSource } from './manifest.js';
 import type { ClipName, UnitEntry } from './manifest.js';
-import { groundClips } from './ground.js';
+import { groundClips, SETTLE_DEFAULT, settleClips } from './ground.js';
 import { normaliseUnit } from './normalise.js';
 import { dropExtraScenes } from './read.js';
 import { updateReport } from './report.js';
 import type { ReportEntry } from './report.js';
 import { recolourTextures } from './recolour.js';
+import { recentreClips } from './recentre.js';
 import { applySpin, combineRider, lungeTimeOf } from './rider.js';
 import { countTriangles, shareBudget, simplifyToBudget } from './simplify.js';
 import { retargetClips } from './retarget.js';
@@ -94,9 +95,10 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
   // The machine is fitted on its own, so a rider never changes its footprint or its height class.
   steps.push(normaliseUnit(doc, { heightClass: entry.heightClass, face: entry.face ?? 0, fit: entry.fit ?? 'height' }));
   const frame = doc.getRoot().listNodes().find((n) => n.getName() === 'unit');
+  const synthNames = Object.entries(entry.clips).flatMap(([name, src]) => (isSynthSource(src) ? [name] : []));
   const synthLog = synthClips(doc, entry.clips);
   if (synthLog !== '') steps.push(synthLog);
-  if (entry.lockDrift && entry.lockDrift.length > 0) steps.push(lockDrift(doc, entry.lockDrift, entry.rootJoint ?? entry.rig?.hips));
+  if (entry.lockDrift && entry.lockDrift.length > 0) steps.push(lockDrift(doc, entry.lockDrift, entry.rootJoint ?? entry.rig?.hips, synthNames));
 
   if (entry.rider && rider) {
     const shared = await shareBudget({ name: 'machine', doc }, { name: 'rider', doc: rider.doc }, limits.maxTris);
@@ -113,7 +115,12 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
       ? `simplify: ${simplified.before} -> ${simplified.after} triangles (ratio ${simplified.ratio.toFixed(3)})`
       : `simplify: within budget at ${simplified.before} triangles, unchanged`,
   );
-  if (entry.ground === undefined || entry.ground.length > 0) steps.push(groundClips(doc, entry.ground));
+  if (entry.recentre && entry.recentre.length > 0) steps.push(recentreClips(doc, entry.recentre));
+  const ignore = entry.groundIgnore ?? [];
+  if (entry.ground === undefined || entry.ground.length > 0) steps.push(groundClips(doc, entry.ground, ignore));
+  // The default names death, which a unit always has; a missing required clip is reported by the budget check.
+  const settle = entry.settle ?? SETTLE_DEFAULT.filter((name) => name in entry.clips);
+  if (settle.length > 0) steps.push(settleClips(doc, settle, ignore));
   steps.push(dropUnusedTextureSlots(doc));
   const sources = captureTextureSources(doc);
   steps.push(await processTextures(doc, limits.maxTextureSize, sources));
@@ -135,8 +142,7 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
     const meta = image ? await sharp(image).metadata() : null;
     textures.push({ w: meta?.width ?? 0, h: meta?.height ?? 0, mime: tex.getMimeType() });
   }
-  const synthNames = new Set(Object.entries(entry.clips).flatMap(([name, src]) => (isSynthSource(src) ? [name] : [])));
-  const clips = clipDurations(doc).map((c) => (synthNames.has(c.name) ? { ...c, synth: true as const } : c));
+  const clips = clipDurations(doc).map((c) => (synthNames.includes(c.name) ? { ...c, synth: true as const } : c));
   const stats = { tris: countTriangles(doc), bytes: glb.byteLength, textures, clips };
 
   const breaches = checkBudget(stats, limits);

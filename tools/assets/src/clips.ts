@@ -180,6 +180,7 @@ export function buildClips(doc: Document, clips: Partial<Record<ClipName, ClipSo
     if (src === undefined) continue;
     const kind = clipSourceKind(src);
     if (kind === 'unknown') throw new Error(`clip "${clipName}": unsupported clip source`);
+    if (kind === 'synth') continue; // made in code after normalise (synthClips)
     if (kind === 'retarget') {
       if (!retargeted.some((a) => a.getName() === clipName)) throw new Error(`clip "${clipName}": retarget clip was not built`);
       continue;

@@ -274,6 +274,12 @@ function libraryTakes(b: Built): void {
     for (const s of ['L', 'R']) Object.assign(legs, { [`DEF-thigh.${s}`]: [-a, 0, 0], [`DEF-shin.${s}`]: [2 * a, 0, 0], [`DEF-foot.${s}`]: [-a, 0, 0] });
     return { t, q: legs, p: { 'DEF-hips': [0, 1 - drop, 0] } };
   }));
+  // Step: a walk-like swing. The left foot stays planted while the right leg bends up (thigh -a, shin +2a,
+  // foot -a about X, the Crouch pattern) and comes back down; the hips do not move.
+  addTake(b, S, 'Step', steps(20, 2).map((t) => {
+    const a = 40 * Math.sin((Math.PI * t) / 2);
+    return { t, q: { 'DEF-thigh.R': [-a, 0, 0], 'DEF-shin.R': [2 * a, 0, 0], 'DEF-foot.R': [-a, 0, 0] } };
+  }));
   // Fall: the hips drop 0.85 while the whole body tips back 80 deg (lying on its back, legs forward).
   addTake(b, S, 'Fall', steps(10, 1).map((t) => ({ t, q: { 'DEF-hips': [-80 * t, 0, 0] }, p: { 'DEF-hips': [0, 1 - 0.85 * t, 0] } })));
 }

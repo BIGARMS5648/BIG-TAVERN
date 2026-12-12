@@ -33,17 +33,39 @@ export type TakeRange = { take: string; start: number; end: number };
 export type RetargetSource = { retarget: { lib: string; seq: string[]; mirror?: boolean } };
 
 /**
- * Where a clip comes from: a whole take (its name), a range inside a take, or library takes
- * retargeted onto the unit. Object variants are told apart by their exact key sets;
- * `clipSourceKind` is the single place that does it, so an object with a missing or an extra key
- * is 'unknown'.
+ * A clip made in code, as whole-body motion of the `motion` node (never bone animation), for
+ * models that lack the clip. Distances are world units (one board hex flat-to-flat = 1.0), +Z is
+ * the unit's forward and angles are in degrees.
+ * - attack: pulls back (windup), lunges forward, returns to rest; pitch about X at the base centre.
+ *   Defaults: dur 0.7, windup { t 0.22, back 0.08, pitchDeg -6 }, lunge { t 0.38, fwd 0.30, pitchDeg 10 }.
+ * - death: rolls about the forward axis around the bounds centre toward `side` ('right' = the
+ *   unit's right, -X) and settles on the floor; `flip` makes it a full 180 degrees (it lands on its
+ *   back) and `liftFrac` (of the unit's height) is how far it rises at mid-time before landing.
+ *   Defaults: dur 0.9, rollDeg 85, side 'right', flip false, liftFrac 0.
  */
-export type ClipSource = string | TakeRange | RetargetSource;
+export type SynthSpec =
+  | {
+      kind: 'attack';
+      dur?: number;
+      windup?: { t?: number; back?: number; pitchDeg?: number };
+      lunge?: { t?: number; fwd?: number; pitchDeg?: number };
+    }
+  | { kind: 'death'; dur?: number; rollDeg?: number; side?: 'left' | 'right'; flip?: boolean; liftFrac?: number };
+export type SynthSource = { synth: SynthSpec };
 
-export type ClipSourceKind = 'take' | 'range' | 'retarget' | 'unknown';
+/**
+ * Where a clip comes from: a whole take (its name), a range inside a take, library takes
+ * retargeted onto the unit, or motion made in code. Object variants are told apart by their exact
+ * key sets; `clipSourceKind` is the single place that does it, so an object with a missing or an
+ * extra key is 'unknown'.
+ */
+export type ClipSource = string | TakeRange | RetargetSource | SynthSource;
+
+export type ClipSourceKind = 'take' | 'range' | 'retarget' | 'synth' | 'unknown';
 
 const RANGE_KEYS = ['end', 'start', 'take'];
 const RETARGET_KEYS = ['retarget'];
+const SYNTH_KEYS = ['synth'];
 
 function hasExactKeys(v: Record<string, unknown>, keys: readonly string[]): boolean {
   const own = Object.keys(v).sort();
@@ -54,7 +76,12 @@ export function clipSourceKind(src: unknown): ClipSourceKind {
   if (typeof src === 'string') return 'take';
   if (isRecord(src) && hasExactKeys(src, RANGE_KEYS)) return 'range';
   if (isRecord(src) && hasExactKeys(src, RETARGET_KEYS)) return 'retarget';
+  if (isRecord(src) && hasExactKeys(src, SYNTH_KEYS)) return 'synth';
   return 'unknown';
+}
+
+export function isSynthSource(src: ClipSource | undefined): src is SynthSource {
+  return clipSourceKind(src) === 'synth';
 }
 
 export function isRetargetSource(src: ClipSource | undefined): src is RetargetSource {
@@ -65,7 +92,11 @@ export const REST_POSES = ['bind', 'nodes', 'take0'] as const;
 /** The rest reference of a rig: the skin bind pose, the node TRS, or the first frame of the first take. */
 export type RestPose = (typeof REST_POSES)[number];
 
-/** How a rig maps onto the canonical bones, and how the retarget treats it. */
+/**
+ * How a rig maps onto the canonical bones, and how the retarget treats it. Source (library) and
+ * target (unit) rigs must both be Y-up and face +Z in file space (left = +X); the retarget checks
+ * the target's left upper leg against the right one and fails if they are the wrong way round.
+ */
 export type RigSpec = {
   /** Name preset; node names match after one `_<digits>` suffix is stripped. */
   family?: RigFamily;
@@ -79,7 +110,14 @@ export type RigSpec = {
   modes?: Partial<Record<BodyPart, RetargetMode>>;
   /** Re-parents a joint (e.g. a prop rigged to the root) under a canonical bone, keeping its rest transform. */
   attach?: Record<string, CanonicalBone>;
+  /**
+   * 'none' drops the rotation channel of the hips joint from retargeted clips and keeps its
+   * translation (bob and sway); for rigs whose hips carry a hull that must not turn. Default 'full'.
+   */
+  hipsRotation?: HipsRotation;
 };
+export const HIPS_ROTATIONS = ['full', 'none'] as const;
+export type HipsRotation = (typeof HIPS_ROTATIONS)[number];
 
 export type AssetSource = {
   url: string;
@@ -173,7 +211,7 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
   validateSourceAndFile(raw, err);
   if (raw.kind === 'clipLibrary') {
     if (raw.rig === undefined) err('rig', 'is required on a clip library');
-    else validateRig(raw.rig, err);
+    else validateRig(raw.rig, err, false);
     return;
   }
   validateUnit(raw, err, refs);
@@ -221,7 +259,7 @@ function validateUnit(raw: Record<string, unknown>, err: Err, refs: LibraryRef[]
         err(`clips.${name}`, 'is not a known clip name');
         continue;
       }
-      validateClipSource(value, `clips.${name}`, err);
+      validateClipSource(value, name, `clips.${name}`, err);
       if (clipSourceKind(value) === 'retarget') {
         retargets++;
         const lib = (value as { retarget: Record<string, unknown> }).retarget.lib;
@@ -246,14 +284,18 @@ function validateUnit(raw: Record<string, unknown>, err: Err, refs: LibraryRef[]
   else if (retargets > 0) err('rig', 'is required on a unit with retarget clips');
 }
 
-const RIG_KEYS: ReadonlySet<string> = new Set(['family', 'bones', 'hips', 'rest', 'modes', 'attach']);
+const RIG_KEYS: ReadonlySet<string> = new Set(['family', 'bones', 'hips', 'rest', 'modes', 'attach', 'hipsRotation']);
 
-function validateRig(rig: unknown, err: Err): void {
+function validateRig(rig: unknown, err: Err, unit = true): void {
   if (!isRecord(rig)) {
     err('rig', 'must be an object');
     return;
   }
   for (const key of Object.keys(rig)) if (!RIG_KEYS.has(key)) err(`rig.${key}`, 'is not a rig field');
+  if (rig.hipsRotation !== undefined) {
+    if (!unit) err('rig.hipsRotation', 'is only allowed on a unit rig');
+    else if (!(HIPS_ROTATIONS as readonly unknown[]).includes(rig.hipsRotation)) err('rig.hipsRotation', `must be one of ${HIPS_ROTATIONS.join(', ')}`);
+  }
   let preset: Readonly<Partial<Record<CanonicalBone, string>>> = {};
   if (rig.family !== undefined) {
     if (!(RIG_FAMILIES as readonly unknown[]).includes(rig.family)) err('rig.family', `must be one of ${RIG_FAMILIES.join(', ')}`);
@@ -295,7 +337,7 @@ function validateRig(rig: unknown, err: Err): void {
   }
 }
 
-function validateClipSource(value: unknown, field: string, err: Err): void {
+function validateClipSource(value: unknown, clip: string, field: string, err: Err): void {
   switch (clipSourceKind(value)) {
     case 'take':
       if (value === '') err(field, 'take name must not be empty');
@@ -323,8 +365,67 @@ function validateClipSource(value: unknown, field: string, err: Err): void {
       if (r.mirror !== undefined && typeof r.mirror !== 'boolean') err(field, 'retarget mirror must be true or false');
       return;
     }
+    case 'synth':
+      validateSynth((value as { synth: unknown }).synth, clip, field, err);
+      return;
     default:
-      err(field, 'has an unsupported clip source (expected a take name, { take, start, end } or { retarget })');
+      err(field, 'has an unsupported clip source (expected a take name, { take, start, end }, { retarget } or { synth })');
+  }
+}
+
+const ATTACK_CLIPS: ReadonlySet<string> = new Set(['attack', ...OPTIONAL_CLIPS.filter((c) => /^attack\d$/.test(c))]);
+
+const ATTACK_DEFAULTS = { dur: 0.7, windupT: 0.22, lungeT: 0.38 };
+
+/** Checks one optional number key of a synth object. */
+function checkNumber(o: Record<string, unknown>, key: string, field: string, err: Err, ok: (n: number) => boolean, rule: string, prefix = ''): number | undefined {
+  const v = o[key];
+  if (v === undefined) return undefined;
+  if (typeof v !== 'number' || !Number.isFinite(v) || !ok(v)) {
+    err(field, `${prefix}${key} must be ${rule}`);
+    return undefined;
+  }
+  return v;
+}
+
+function checkKeys(o: Record<string, unknown>, allowed: readonly string[], field: string, err: Err): void {
+  for (const k of Object.keys(o)) if (!allowed.includes(k)) err(field, `has an unknown key "${k}"`);
+}
+
+function validateSynth(spec: unknown, clip: string, field: string, err: Err): void {
+  if (!isRecord(spec)) {
+    err(field, 'synth must be an object { kind, ... }');
+    return;
+  }
+  if (spec.kind === 'attack') {
+    if (!ATTACK_CLIPS.has(clip)) err(field, 'the attack kind is only allowed on attack..attack9');
+    checkKeys(spec, ['kind', 'dur', 'windup', 'lunge'], field, err);
+    const dur = checkNumber(spec, 'dur', field, err, (n) => n > 0, 'a number > 0') ?? ATTACK_DEFAULTS.dur;
+    const phase = (key: 'windup' | 'lunge', keys: readonly string[], def: number): number => {
+      const v = spec[key];
+      if (v === undefined) return def;
+      if (!isRecord(v)) {
+        err(field, `${key} must be an object`);
+        return def;
+      }
+      checkKeys(v, keys, `${field}.${key}`, err);
+      const t = checkNumber(v, 't', field, err, (n) => n >= 0 && n < dur, `a number in [0, dur = ${dur})`, `${key}.`);
+      keys.filter((k) => k !== 't').forEach((k) => checkNumber(v, k, field, err, () => true, 'a finite number', `${key}.`));
+      return t ?? def;
+    };
+    const wt = phase('windup', ['t', 'back', 'pitchDeg'], ATTACK_DEFAULTS.windupT);
+    const lt = phase('lunge', ['t', 'fwd', 'pitchDeg'], ATTACK_DEFAULTS.lungeT);
+    if (!(wt < lt)) err(field, `windup.t (${wt}) must be < lunge.t (${lt})`);
+  } else if (spec.kind === 'death') {
+    if (clip !== 'death') err(field, 'the death kind is only allowed on death');
+    checkKeys(spec, ['kind', 'dur', 'rollDeg', 'side', 'flip', 'liftFrac'], field, err);
+    checkNumber(spec, 'dur', field, err, (n) => n > 0, 'a number > 0');
+    checkNumber(spec, 'rollDeg', field, err, (n) => n > 0 && n <= 180, 'a number in (0, 180]');
+    checkNumber(spec, 'liftFrac', field, err, (n) => n >= 0 && n <= 1, 'a number in [0, 1]');
+    if (spec.side !== undefined && spec.side !== 'left' && spec.side !== 'right') err(field, 'side must be "left" or "right"');
+    if (spec.flip !== undefined && typeof spec.flip !== 'boolean') err(field, 'flip must be true or false');
+  } else {
+    err(field, 'synth kind must be "attack" or "death"');
   }
 }
 

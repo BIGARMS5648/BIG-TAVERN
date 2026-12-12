@@ -98,6 +98,7 @@ function lowestVertexY(doc: Document, clip: string, frame: number, keep: (joint:
 }
 
 const LEFT_FOOT = (j: string) => /LeftFoot|LeftToeBase/.test(j);
+const RIGHT_FOOT = (j: string) => /RightFoot|RightToeBase/.test(j);
 const NOT_FEET = (j: string) => !/Foot|ToeBase/.test(j);
 /** Target height: the bind-pose skinned vertices span y 0 .. 1.45. */
 const TARGET_HEIGHT = 1.45;
@@ -208,6 +209,22 @@ describe('retargetClips', () => {
     expect(worst).toBeLessThan(0.01 * TARGET_HEIGHT);
   });
 
+  it('foot planting with a walk-like swing: the stance foot stays on the floor while the swing foot rises', async () => {
+    const doc = await load('humanoid.glb');
+    retargetClips(doc, { clips: { move: take(['Step']) }, rig: HUMANIK }, await libraries());
+    const n = frames(doc, 'move');
+    expect(n).toBe(61);
+    let stance = 0;
+    let swing = 0;
+    for (let f = 0; f < n; f++) {
+      stance = Math.max(stance, Math.abs(lowestVertexY(doc, 'move', f, LEFT_FOOT)));
+      swing = Math.max(swing, lowestVertexY(doc, 'move', f, RIGHT_FOOT));
+    }
+    expect(stance).toBeLessThan(0.01 * TARGET_HEIGHT);
+    expect(swing).toBeGreaterThan(0.05 * TARGET_HEIGHT); // the swing foot really leaves the floor
+    expect(Math.abs(lowestVertexY(doc, 'move', 0, RIGHT_FOOT))).toBeLessThan(0.01 * TARGET_HEIGHT);
+  });
+
   it('floor clamp: no non-foot vertex goes below the floor', async () => {
     // Fall: the source lies down on its back; the target's thick pelvis would sink into the floor.
     const doc = await load('humanoid.glb');
@@ -249,6 +266,72 @@ describe('retargetClips', () => {
     for (const c of channels) expect(Array.from(c.getSampler()!.getOutput()!.getArray()!).every(Number.isFinite)).toBe(true);
     const thigh = (f: number) => dir(worldAt(doc, 'move', f), 'L.Thigh', 'L.Shin');
     expect(angleDeg(thigh(0), thigh(15))).toBeGreaterThan(15);
+  });
+
+  it("rig.hipsRotation 'none' drops the hips rotation channel, keeps its translation and keeps the legs moving", async () => {
+    const rotations = (doc: Document, clip: string) => anim(doc, clip).listChannels().filter((c) => c.getTargetPath() === 'rotation').map((c) => c.getTargetNode()!.getName());
+    const run = async (hipsRotation?: 'full' | 'none') => {
+      const doc = await load('legs.glb');
+      retargetClips(doc, { clips: { move: take(['Swing']) }, rig: { bones: LEGS_BONES, ...(hipsRotation ? { hipsRotation } : {}) } }, await libraries());
+      return doc;
+    };
+    expect(rotations(await run(), 'move')).toContain('Body');
+    expect(rotations(await run('full'), 'move')).toContain('Body');
+    const doc = await run('none');
+    expect(rotations(doc, 'move').sort()).toEqual(Object.values(LEGS_BONES).filter((n) => n !== 'Body').sort());
+    const translated = anim(doc, 'move').listChannels().filter((c) => c.getTargetPath() === 'translation').map((c) => c.getTargetNode()!.getName());
+    expect(translated).toEqual(['Body']);
+    const thigh = (f: number) => dir(worldAt(doc, 'move', f), 'L.Thigh', 'L.Shin');
+    expect(angleDeg(thigh(0), thigh(15))).toBeGreaterThan(15);
+  });
+
+  it('keeps the hull at its rest rotation with hipsRotation none while the library hips turn', async () => {
+    const doc = await load('humanoid.glb');
+    retargetClips(doc, { clips: { death: take(['Fall']) }, rig: { family: 'humanik', hipsRotation: 'none' } }, await libraries());
+    const hipsRot = anim(doc, 'death').listChannels().filter((c) => c.getTargetNode()!.getName() === 'Character1_Hips_01' && c.getTargetPath() === 'rotation');
+    expect(hipsRot).toHaveLength(0);
+    // the spine still follows the library's tipping body through the unrotated hips
+    const spineDir = (f: number) => dir(worldAt(doc, 'death', f), 'Character1_Spine_019', 'Character1_Spine1_020');
+    expect(angleDeg(spineDir(0), spineDir(30))).toBeGreaterThan(60);
+  });
+
+  it('fails loudly, naming the unit, when the left leg is not at larger X than the right', async () => {
+    const doc = await load('legs.glb');
+    const swapped = { ...LEGS_BONES, upperLegL: 'R.Thigh', lowerLegL: 'R.Shin', footL: 'R.Foot', toesL: 'R.Toe', upperLegR: 'L.Thigh', lowerLegR: 'L.Shin', footR: 'L.Foot', toesR: 'L.Toe' };
+    const libs = await libraries();
+    expect(() => retargetClips(doc, { id: 'odd-walker', clips: { move: take(['Swing']) }, rig: { bones: swapped } }, libs)).toThrow(/"odd-walker".*left.*X/s);
+    const ok = await load('legs.glb');
+    expect(() => retargetClips(ok, { id: 'odd-walker', clips: { move: take(['Swing']) }, rig: { bones: LEGS_BONES } }, libs)).not.toThrow();
+  });
+
+  it('measures the stride scale per library: a library without the move clip keeps H = k', async () => {
+    const doc = await load('humanoid.glb');
+    const libs = await libraries();
+    libs.set('lib2', { id: 'lib2', doc: await load('library.glb'), rig: { family: 'rigify' } });
+    const log = retargetClips(
+      doc,
+      { clips: { move: take(['Swing']), idle: { retarget: { lib: 'lib2', seq: ['Raise'] } } }, rig: HUMANIK },
+      libs,
+    ).log;
+    const h = (lib: string) => {
+      const m = new RegExp(`${lib} k=([\\d.]+) \\(leg [\\d.]+\\) H=([\\d.]+)`).exec(log);
+      if (!m) throw new Error(`no ratios for ${lib} in: ${log}`);
+      return { k: Number(m[1]), H: Number(m[2]) };
+    };
+    expect(h('lib').H).not.toBeCloseTo(h('lib').k, 3); // the move library's H is measured
+    expect(h('lib2').H).toBeCloseTo(h('lib2').k, 3); // the other library is not given it
+  });
+
+  it('attach also works for a prop that sits directly under the scene', async () => {
+    const doc = await load('humanoid.glb');
+    const gear = node(doc, 'Gear_joint_22');
+    const restWorld = new THREE.Matrix4().fromArray(gear.getWorldMatrix());
+    gear.getParentNode()?.removeChild(gear);
+    doc.getRoot().listScenes()[0]!.addChild(gear);
+    retargetClips(doc, { clips: { idle: take(['Raise']) }, rig: { family: 'humanik', attach: { Gear_joint_22: 'upperChest' } } }, await libraries());
+    expect(gear.getParentNode()?.getName()).toBe('Character1_Spine2_021');
+    expect(doc.getRoot().listScenes()[0]!.listChildren()).not.toContain(gear);
+    new THREE.Matrix4().fromArray(gear.getWorldMatrix()).elements.forEach((v, i) => expect(v).toBeCloseTo(restWorld.elements[i]!, 5));
   });
 
   it('leaves materials, textures and extensions untouched', async () => {

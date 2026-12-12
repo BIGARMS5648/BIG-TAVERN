@@ -197,6 +197,66 @@ describe('buildUnit', () => {
   });
 });
 
+describe('buildUnit: code-made clips', () => {
+  const synthEntry = (over: Partial<UnitEntry> = {}): UnitEntry =>
+    entry({
+      clips: { idle: 'Run', move: 'Run', attack: { synth: { kind: 'attack', lunge: { pitchDeg: 14, t: 0.34 } } }, death: { synth: { kind: 'death', flip: true, liftFrac: 0.4 } } },
+      ...over,
+    });
+
+  it('builds attack and death in code, marks them in the report and names them in the steps', async () => {
+    const e = synthEntry();
+    expect(() => validateManifest({ version: 1, assets: [e] })).not.toThrow();
+    const r = await buildUnit(e, { root });
+    expect(r.clips).toEqual([
+      { name: 'attack', duration: 0.7, synth: true },
+      { name: 'death', duration: 0.9, synth: true },
+      { name: 'idle', duration: expect.any(Number) as number },
+      { name: 'move', duration: expect.any(Number) as number },
+    ]);
+    const stepText = r.steps.find((x) => x.startsWith('synth:'))!;
+    expect(stepText).toMatch(/code-made/);
+    expect(stepText).toMatch(/attack/);
+    expect(stepText).toMatch(/death/);
+    const stepOrder = r.steps.map((x) => x.split(':')[0]);
+    expect(stepOrder.indexOf('synth')).toBeGreaterThan(stepOrder.indexOf('normalise'));
+    expect(stepOrder.indexOf('synth')).toBeLessThan(stepOrder.indexOf('simplify'));
+    const report = JSON.parse(readFileSync(join(root, 'assets/build-report.json'), 'utf8')) as Record<string, { clips: { name: string; synth?: boolean }[] }>;
+    expect(report.sample!.clips.filter((c) => c.synth).map((c) => c.name)).toEqual(['attack', 'death']);
+  });
+
+  it('writes the motion node above unit, animated by the synthesized clips only', async () => {
+    await buildUnit(synthEntry(), { root });
+    const doc = await readOut('sample');
+    const motion = doc.getRoot().listNodes().find((n) => n.getName() === 'motion')!;
+    expect(motion.getParentNode()).toBeNull();
+    expect(motion.listChildren().map((n) => n.getName())).toEqual(['unit']);
+    for (const name of ['attack', 'death']) {
+      const a = doc.getRoot().listAnimations().find((x) => x.getName() === name)!;
+      expect(a.listChannels().every((c) => c.getTargetNode() === motion)).toBe(true);
+    }
+    const idle = doc.getRoot().listAnimations().find((x) => x.getName() === 'idle')!;
+    expect(idle.listChannels().some((c) => c.getTargetNode() === motion)).toBe(false);
+  });
+
+  it('adds no motion node and no synth marks to a unit without code-made clips', async () => {
+    const r = await buildUnit(entry(), { root });
+    expect((await readOut('sample')).getRoot().listNodes().map((n) => n.getName())).not.toContain('motion');
+    expect(r.clips.some((c) => 'synth' in c)).toBe(false);
+    expect(r.steps.some((x) => x.startsWith('synth:'))).toBe(false);
+  });
+
+  it('builds byte-identically twice', async () => {
+    await buildUnit(synthEntry(), { root });
+    const a = readFileSync(join(root, 'assets/units/sample.glb'));
+    const ra = readFileSync(join(root, 'assets/build-report.json'), 'utf8');
+    rmSync(join(root, 'assets/units'), { recursive: true });
+    await buildUnit(synthEntry(), { root });
+    expect(Buffer.compare(a, readFileSync(join(root, 'assets/units/sample.glb')))).toBe(0);
+    expect(readFileSync(join(root, 'assets/build-report.json'), 'utf8')).toBe(ra);
+  });
+});
+
 describe('createLibraryCache', () => {
   it('reads each library once per run and hands out the same document', async () => {
     const cache = createLibraryCache(root, [LIBRARY]);

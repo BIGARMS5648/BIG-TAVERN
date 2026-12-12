@@ -12,7 +12,7 @@ import { hideParts } from './hide.js';
 import { createIO } from './io.js';
 import type { LibraryCache } from './library.js';
 import { lockRootTranslation } from './lock-root.js';
-import { isRetargetSource } from './manifest.js';
+import { isRetargetSource, isSynthSource } from './manifest.js';
 import type { UnitEntry } from './manifest.js';
 import { normaliseUnit } from './normalise.js';
 import { dropExtraScenes } from './read.js';
@@ -20,6 +20,7 @@ import { updateReport } from './report.js';
 import type { ReportEntry } from './report.js';
 import { countTriangles, simplifyToBudget } from './simplify.js';
 import { retargetClips } from './retarget.js';
+import { synthClips } from './synth.js';
 import { processTextures } from './textures.js';
 
 /** `libraries` reads the clip libraries for retarget clips; create one per build run and share it. */
@@ -63,6 +64,9 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
   if (entry.lockRoot && entry.lockRoot.length > 0) steps.push(lockRootTranslation(doc, entry.lockRoot, entry.rootJoint ?? entry.rig?.hips));
   steps.push(normaliseUnit(doc, { heightClass: entry.heightClass, face: entry.face ?? 0, fit: entry.fit ?? 'height' }));
 
+  const synthLog = synthClips(doc, entry.clips);
+  if (synthLog !== '') steps.push(synthLog);
+
   const simplified = await simplifyToBudget(doc, limits.maxTris);
   steps.push(
     simplified.simplified
@@ -79,7 +83,9 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
     const meta = image ? await sharp(image).metadata() : null;
     textures.push({ w: meta?.width ?? 0, h: meta?.height ?? 0, mime: tex.getMimeType() });
   }
-  const stats = { tris: countTriangles(doc), bytes: glb.byteLength, textures, clips: clipDurations(doc) };
+  const synthNames = new Set(Object.entries(entry.clips).flatMap(([name, src]) => (isSynthSource(src) ? [name] : [])));
+  const clips = clipDurations(doc).map((c) => (synthNames.has(c.name) ? { ...c, synth: true as const } : c));
+  const stats = { tris: countTriangles(doc), bytes: glb.byteLength, textures, clips };
 
   const breaches = checkBudget(stats, limits);
   if (breaches.length > 0) {

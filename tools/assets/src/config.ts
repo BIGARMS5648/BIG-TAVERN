@@ -1,7 +1,10 @@
 // Tunable constants of the unit pipeline.
 import type { HeightClass } from './manifest.js';
 
-/** Target model height per height class, in world units (hex circumradius = 1). */
+/**
+ * Target model height per height class, in world units. One world unit is one board hex measured
+ * flat-to-flat (the approved look sheets used a 1.0 flat-to-flat tile with a 1.15-tall normal unit).
+ */
 export const HEIGHTS: Record<HeightClass, number> = {
   small: 0.85,
   normal: 1.15,

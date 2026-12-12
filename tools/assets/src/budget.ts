@@ -5,7 +5,8 @@ export type BuildStats = {
   tris: number;
   bytes: number;
   textures: { w: number; h: number; mime: string }[];
-  clips: { name: string; duration: number }[];
+  /** `synth` is set on clips made in code (see synth.ts). */
+  clips: { name: string; duration: number; synth?: true }[];
 };
 
 /** Returns one message per budget breach; an empty list means the model is within budget. */

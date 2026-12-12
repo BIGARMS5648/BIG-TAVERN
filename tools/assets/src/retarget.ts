@@ -157,6 +157,7 @@ class Retargeter {
     private readonly tgt: Rig,
     private readonly spec: RigSpec,
     private readonly sources: ReadonlyMap<string, SourceRig>,
+    unitLabel: string,
   ) {
     const { g, bone } = tgt;
     // attach: re-parent props rigged to the root under a body bone, keeping the rest world transform
@@ -166,6 +167,14 @@ class Retargeter {
       parent.attach(nodeByName(g, name, 'retarget: attach'));
     }
     g.top.updateMatrixWorld(true);
+    // the character frame is fixed (Y up, +Z forward, left = +X): a mirrored or turned rig would be retargeted wrongly
+    const xL = wpos(need(bone, 'upperLegL')).x;
+    const xR = wpos(need(bone, 'upperLegR')).x;
+    if (!(xL > xR)) {
+      throw new Error(
+        `retarget: ${unitLabel}: the left upper leg (x ${xL.toFixed(3)}) is not at a larger X than the right one (x ${xR.toFixed(3)}) at rest; the rig must be Y-up and face +Z in file space, with left = +X`,
+      );
+    }
     // foot vertices (left, right; toes included) and body (non-foot) vertices for the floor clamp
     const footL = need(bone, 'footL');
     const footR = need(bone, 'footR');
@@ -315,7 +324,7 @@ class Retargeter {
   private solve(src: SourceRig, P: Prep, dy: number, mirror: boolean, plant: boolean): number {
     for (const o of this.tj) {
       const c = this.o2c.get(o);
-      if (!c || !P.common.has(c)) continue;
+      if (!c || !P.common.has(c) || this.skipsRotation(c)) continue;
       const Wt = P.Q.clone().multiply(this.srcQuat(src, c, mirror)).multiply(P.K.get(c)!);
       o.quaternion.copy(wquat(o.parent!).invert().multiply(Wt));
       o.updateMatrixWorld(true);
@@ -340,6 +349,11 @@ class Retargeter {
       }
     }
     return drop;
+  }
+
+  /** True for the hips joint when rig.hipsRotation is 'none': it keeps its rest rotation and has no rotation channel. */
+  private skipsRotation(c: CanonicalBone): boolean {
+    return c === 'hips' && this.spec.hipsRotation === 'none';
   }
 
   private footH(): number {
@@ -386,12 +400,12 @@ class Retargeter {
     if (known) return known;
     const src = this.source(lib);
     const base = this.prepare(src);
-    const P: Prep = { ...base, h: base.k, dy: 0, pl: undefined as unknown as PlantRest, raised: [], hipH0: 0 };
+    const pl = this.plantRest(src); // both rigs at rest (source not yet played)
+    const P: Prep = { ...base, h: base.k, dy: 0, pl, raised: [], hipH0: 0 };
     this.solve(src, P, 0, false, false); // target at the source rest pose: how far did the feet move vertically?
     const hAligned = this.footH();
     this.resetTarget();
     P.dy = this.footH() - hAligned;
-    P.pl = this.plantRest(src); // both rigs at rest (source not yet played)
     P.hipH0 = hipH(this.tgt.bone);
     this.preps.set(lib, P);
     return P;
@@ -438,7 +452,7 @@ class Retargeter {
     let dropped = 0;
     for (const o of this.tj) {
       const c = this.o2c.get(o);
-      if (c && P.common.has(c)) rot.set(o, []);
+      if (c && P.common.has(c) && !this.skipsRotation(c)) rot.set(o, []);
     }
     this.playFrames(lib, seq, P, mirror, true, (_f, t, drop) => {
       if (drop > 1e-6) dropped++;
@@ -469,8 +483,9 @@ class Retargeter {
     const P = this.getPrep(lib);
     return { k: P.k, kLeg: P.kLeg, h: P.h };
   }
-  setStride(h: number): void {
-    for (const P of this.preps.values()) P.h = h;
+  /** Sets the stride scale of one library; other libraries keep theirs (default k). */
+  setStride(lib: string, h: number): void {
+    this.getPrep(lib).h = h;
   }
 }
 
@@ -500,9 +515,10 @@ function sourceRig(lib: ClipLibrary): SourceRig {
  * channels on every mapped joint and translation on the hips (or rig.hips), sampled at 30 fps.
  * The rest pose is written to the joints' node TRS and `attach` re-parents its joints; materials,
  * textures and extensions are untouched. The stride scale H is measured on the unit's `move` clip
- * when it is a retarget clip, else H = k.
+ * when it is a retarget clip and applies to that clip's library; any other library uses H = k.
+ * With rig.hipsRotation 'none' the hips joint keeps its rest rotation (no rotation channel).
  */
-export function retargetClips(doc: Document, entry: Pick<UnitEntry, 'clips' | 'rig'>, libraries: ReadonlyMap<string, ClipLibrary>): RetargetResult {
+export function retargetClips(doc: Document, entry: Pick<UnitEntry, 'clips' | 'rig'> & { id?: string }, libraries: ReadonlyMap<string, ClipLibrary>): RetargetResult {
   const jobs = (Object.entries(entry.clips) as [ClipName, UnitEntry['clips'][ClipName]][]).flatMap(([name, src]) =>
     isRetargetSource(src) ? [{ name, ...src.retarget }] : [],
   );
@@ -517,11 +533,11 @@ export function retargetClips(doc: Document, entry: Pick<UnitEntry, 'clips' | 'r
     sources.set(lib, sourceRig(l));
   }
   const tgt = makeRig(doc, spec);
-  const R = new Retargeter(tgt, spec, sources);
+  const R = new Retargeter(tgt, spec, sources, entry.id !== undefined ? `unit "${entry.id}"` : 'unit');
   for (const lib of sources.keys()) R.getPrep(lib);
+  // H is measured on the move clip's library and belongs to that library only
   const move = jobs.find((j) => j.name === 'move');
-  const H = move ? R.strideScale(move.lib, move.seq) : undefined;
-  if (H !== undefined) R.setStride(H);
+  if (move) R.setStride(move.lib, R.strideScale(move.lib, move.seq));
 
   const results = jobs.map((j) => ({ name: j.name, lib: j.lib, ...R.run(j.lib, j.seq, j.mirror ?? false) }));
   R.resetTarget();
@@ -536,9 +552,9 @@ export function retargetClips(doc: Document, entry: Pick<UnitEntry, 'clips' | 'r
   for (const [name, c] of Object.entries(spec.attach ?? {})) {
     const o = nodeByName(tgt.g, name, 'retarget: attach');
     const n = nodeOf(o);
-    for (const p of n.listParents()) {
-      if (p.propertyType === 'Node' || p.propertyType === 'Scene') (p as unknown as { removeChild(x: typeof n): void }).removeChild(n);
-    }
+    const parentNode = n.getParentNode();
+    if (parentNode) parentNode.removeChild(n);
+    else for (const scene of root.listScenes()) if (scene.listChildren().includes(n)) scene.removeChild(n); // a prop at the scene root
     nodeOf(tgt.bone[c]!).addChild(n);
     n.setTranslation(o.position.toArray()).setRotation(o.quaternion.toArray() as [number, number, number, number]).setScale(o.scale.toArray());
   }

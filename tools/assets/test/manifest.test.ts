@@ -256,3 +256,71 @@ describe('validateManifest: clip libraries and retarget clips', () => {
     expect(errorOf(manifest(UAL1, { ...UAL2, id: 'ual1' }))).toMatch(/duplicate id "ual1"/);
   });
 });
+
+describe('validateManifest: synthesized clips', () => {
+  const synthUnit = (clips: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    manifest(entry({ clips: { idle: 'a', move: 'b', attack: { synth: { kind: 'attack' } }, death: { synth: { kind: 'death' } }, ...clips }, ...extra }));
+  const bad = (clips: Record<string, unknown>) => errorOf(synthUnit(clips));
+
+  it('accepts attack and death specs, with and without every optional field', () => {
+    expect(() => validateManifest(synthUnit({}))).not.toThrow();
+    const full = {
+      attack: { synth: { kind: 'attack', dur: 0.8, windup: { t: 0.2, back: 0.1, pitchDeg: -8 }, lunge: { t: 0.4, fwd: 0.3, pitchDeg: 14 } } },
+      attack3: { synth: { kind: 'attack', windup: {}, lunge: { t: 0.5 } } },
+      death: { synth: { kind: 'death', dur: 1, rollDeg: 180, side: 'left', flip: true, liftFrac: 0.4 } },
+    };
+    expect(() => validateManifest(synthUnit(full))).not.toThrow();
+  });
+
+  it('tells the synth variant apart by its exact key set', () => {
+    expect(bad({ attack: { synth: { kind: 'attack' }, take: 'T' } })).toMatch(/clips\.attack.*unsupported/s);
+    expect(bad({ attack: { synth: 'attack' } })).toMatch(/clips\.attack.*synth/s);
+  });
+
+  it('allows the attack kind only on attack..attack9 and the death kind only on death', () => {
+    expect(bad({ cast: { synth: { kind: 'attack' } } })).toMatch(/clips\.cast.*attack/s);
+    expect(bad({ attack: { synth: { kind: 'death' } } })).toMatch(/clips\.attack.*death/s);
+    expect(bad({ death: { synth: { kind: 'attack' } } })).toMatch(/clips\.death.*attack/s);
+    expect(() => validateManifest(synthUnit({ attack9: { synth: { kind: 'attack' } } }))).not.toThrow();
+    expect(bad({ attack: { synth: { kind: 'spin' } } })).toMatch(/clips\.attack.*kind/s);
+  });
+
+  it('rejects unknown keys and out-of-range attack values', () => {
+    expect(bad({ attack: { synth: { kind: 'attack', speed: 2 } } })).toMatch(/clips\.attack.*speed/s);
+    expect(bad({ attack: { synth: { kind: 'attack', windup: { t: 0.1, pitch: 3 } } } })).toMatch(/clips\.attack.*windup.*pitch/s);
+    expect(bad({ attack: { synth: { kind: 'attack', dur: 0 } } })).toMatch(/clips\.attack.*dur/s);
+    expect(bad({ attack: { synth: { kind: 'attack', windup: { t: -0.1 } } } })).toMatch(/clips\.attack.*windup\.t/s);
+    expect(bad({ attack: { synth: { kind: 'attack', lunge: { t: 0.7 } } } })).toMatch(/clips\.attack.*lunge\.t/s); // not < default dur 0.7
+    expect(bad({ attack: { synth: { kind: 'attack', windup: { t: 0.5 }, lunge: { t: 0.3 } } } })).toMatch(/clips\.attack.*windup\.t.*lunge\.t/s);
+    expect(bad({ attack: { synth: { kind: 'attack', windup: { back: 'far' } } } })).toMatch(/clips\.attack.*windup\.back/s);
+  });
+
+  it('rejects unknown keys and out-of-range death values', () => {
+    expect(bad({ death: { synth: { kind: 'death', spin: 1 } } })).toMatch(/clips\.death.*spin/s);
+    expect(bad({ death: { synth: { kind: 'death', rollDeg: 0 } } })).toMatch(/clips\.death.*rollDeg/s);
+    expect(bad({ death: { synth: { kind: 'death', rollDeg: 181 } } })).toMatch(/clips\.death.*rollDeg/s);
+    expect(bad({ death: { synth: { kind: 'death', liftFrac: 1.5 } } })).toMatch(/clips\.death.*liftFrac/s);
+    expect(bad({ death: { synth: { kind: 'death', side: 'up' } } })).toMatch(/clips\.death.*side/s);
+    expect(bad({ death: { synth: { kind: 'death', flip: 'yes' } } })).toMatch(/clips\.death.*flip/s);
+    expect(bad({ death: { synth: { kind: 'death', dur: -1 } } })).toMatch(/clips\.death.*dur/s);
+  });
+});
+
+describe('validateManifest: rig.hipsRotation', () => {
+  const withRig = (rig: Record<string, unknown>, clips: Record<string, unknown> = retargetClips) => manifest(UAL1, UAL2, entry({ clips, rig }));
+
+  it("accepts 'full' and 'none' on a unit with retarget clips", () => {
+    expect(() => validateManifest(withRig({ family: 'humanik', hipsRotation: 'none' }))).not.toThrow();
+    expect(() => validateManifest(withRig({ family: 'humanik', hipsRotation: 'full' }))).not.toThrow();
+  });
+
+  it('rejects other values and a rig on a clip library', () => {
+    expect(errorOf(withRig({ family: 'humanik', hipsRotation: 'half' }))).toMatch(/rig\.hipsRotation/);
+    expect(errorOf(manifest({ ...UAL1, rig: { ...UAL1.rig, hipsRotation: 'none' } }))).toMatch(/ual1.*rig\.hipsRotation/s);
+  });
+
+  it('is a rig field, so it needs a rig, but not retarget clips', () => {
+    // a rig is optional on a unit without retarget clips; hipsRotation needs that rig, which it is then given with
+    expect(() => validateManifest(withRig({ family: 'humanik', hipsRotation: 'none' }, { idle: 'a', move: 'b', attack: 'c', death: 'd' }))).not.toThrow();
+  });
+});

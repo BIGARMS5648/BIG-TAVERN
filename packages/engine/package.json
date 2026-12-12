@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/scenario.ts"
+    "./testing": "./src/testing/scenario.ts",
+    "./random-game": "./src/testing/random-game.ts"
   }
 }

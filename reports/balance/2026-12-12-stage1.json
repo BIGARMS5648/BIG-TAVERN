@@ -1,0 +1,192 @@
+{
+  "games": 2000,
+  "winRate": {
+    "a": 0.5045,
+    "b": 0.4955,
+    "draw": 0
+  },
+  "firstPlayerWinRate": 0.5345,
+  "avgTurns": 16.2865,
+  "perCard": {
+    "mc-blueprint-bundle": {
+      "drawnWinRate": 0.5259,
+      "playedWinRate": 0.5222,
+      "games": 985
+    },
+    "mc-brass-windup-knight": {
+      "drawnWinRate": 0.537,
+      "playedWinRate": 0.5482,
+      "games": 1000
+    },
+    "mc-cog-bomb": {
+      "drawnWinRate": 0.4922,
+      "playedWinRate": 0.4837,
+      "games": 1469
+    },
+    "mc-copper-shield-plate": {
+      "drawnWinRate": 0.5446,
+      "playedWinRate": 0.5468,
+      "games": 1502
+    },
+    "mc-dawn-clock-tower": {
+      "drawnWinRate": 0.5743,
+      "playedWinRate": 0.6014,
+      "games": 801
+    },
+    "mc-desk-alarm-clock": {
+      "drawnWinRate": 0.5527,
+      "playedWinRate": 0.5614,
+      "games": 1462
+    },
+    "mc-eccentric-clockmaker": {
+      "drawnWinRate": 0.5282,
+      "playedWinRate": 0.5201,
+      "games": 1452
+    },
+    "mc-high-pressure-boiler": {
+      "drawnWinRate": 0.54,
+      "playedWinRate": 0.561,
+      "games": 974
+    },
+    "mc-little-boiler": {
+      "drawnWinRate": 0.478,
+      "playedWinRate": 0.465,
+      "games": 1477
+    },
+    "mc-phoenix-furnace": {
+      "drawnWinRate": 0.5539,
+      "playedWinRate": 0.5625,
+      "games": 816
+    },
+    "mc-prototype-one": {
+      "drawnWinRate": 0.4966,
+      "playedWinRate": 0.4955,
+      "games": 1454
+    },
+    "mc-punchcard-calculator": {
+      "drawnWinRate": 0.536,
+      "playedWinRate": 0.5545,
+      "games": 1416
+    },
+    "mc-rivet-gun-shot": {
+      "drawnWinRate": 0.5328,
+      "playedWinRate": 0.5233,
+      "games": 1462
+    },
+    "mc-sentry-automaton": {
+      "drawnWinRate": 0.5551,
+      "playedWinRate": 0.5689,
+      "games": 1434
+    },
+    "mc-spiral-drill": {
+      "drawnWinRate": 0.5287,
+      "playedWinRate": 0.5367,
+      "games": 1481
+    },
+    "mc-spyglass-lens": {
+      "drawnWinRate": 0.5536,
+      "playedWinRate": 0.5523,
+      "games": 1418
+    },
+    "mc-steam-mender": {
+      "drawnWinRate": 0.523,
+      "playedWinRate": 0.5199,
+      "games": 1501
+    },
+    "mc-unfinished-masterwork": {
+      "drawnWinRate": 0.5213,
+      "playedWinRate": 0.5305,
+      "games": 844
+    },
+    "tv-angry-drunk": {
+      "drawnWinRate": 0.5239,
+      "playedWinRate": 0.5184,
+      "games": 1420
+    },
+    "tv-bar-brawl": {
+      "drawnWinRate": 0.514,
+      "playedWinRate": 0.434,
+      "games": 1354
+    },
+    "tv-bloody-nosed-brawler": {
+      "drawnWinRate": 0.5354,
+      "playedWinRate": 0.537,
+      "games": 1386
+    },
+    "tv-busy-barmaid": {
+      "drawnWinRate": 0.51,
+      "playedWinRate": 0.5074,
+      "games": 1394
+    },
+    "tv-disguised-dragon": {
+      "drawnWinRate": 0.5219,
+      "playedWinRate": 0.6159,
+      "games": 755
+    },
+    "tv-firewater-sailor": {
+      "drawnWinRate": 0.5039,
+      "playedWinRate": 0.4885,
+      "games": 899
+    },
+    "tv-head-cook": {
+      "drawnWinRate": 0.5439,
+      "playedWinRate": 0.5235,
+      "games": 774
+    },
+    "tv-high-roller": {
+      "drawnWinRate": 0.4986,
+      "playedWinRate": 0.4759,
+      "games": 1396
+    },
+    "tv-ledger-noble": {
+      "drawnWinRate": 0.4835,
+      "playedWinRate": 0.4725,
+      "games": 879
+    },
+    "tv-one-eyed-brawl-king": {
+      "drawnWinRate": 0.5361,
+      "playedWinRate": 0.5117,
+      "games": 735
+    },
+    "tv-pack-peddler": {
+      "drawnWinRate": 0.5308,
+      "playedWinRate": 0.5308,
+      "games": 1413
+    },
+    "tv-pot-boy": {
+      "drawnWinRate": 0.4969,
+      "playedWinRate": 0.494,
+      "games": 1437
+    },
+    "tv-snake-wine-hunter": {
+      "drawnWinRate": 0.5309,
+      "playedWinRate": 0.5278,
+      "games": 1390
+    },
+    "tv-table-pounding-giant": {
+      "drawnWinRate": 0.5362,
+      "playedWinRate": 0.5374,
+      "games": 746
+    },
+    "tv-tavern-bouncer": {
+      "drawnWinRate": 0.536,
+      "playedWinRate": 0.5314,
+      "games": 1403
+    },
+    "tv-tavern-chorus": {
+      "drawnWinRate": 0.4934,
+      "playedWinRate": 0.4992,
+      "games": 1437
+    },
+    "tv-tip-jar": {
+      "drawnWinRate": 0.4903,
+      "playedWinRate": 0.5266,
+      "games": 1395
+    },
+    "tv-wandering-bard": {
+      "drawnWinRate": 0.5049,
+      "playedWinRate": 0.5173,
+      "games": 1438
+    }
+  }
+}

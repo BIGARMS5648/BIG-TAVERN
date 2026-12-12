@@ -34,7 +34,7 @@ const BUILD: CardDef[] = [
     abilities: [{ on: 'attached', do: [{ k: 'draw', n: 1 }] }],
   }),
   part({
-    id: 'mc-copper-shield-plate', name: '구리 차폐판', arch: 'build', rarity: 'common', cost: 2, equip: { atk: 1, hp: 2 },
+    id: 'mc-copper-shield-plate', name: '구리 차폐판', arch: 'build', rarity: 'common', cost: 1, equip: { atk: 1, hp: 2 },
     abilities: [{ on: 'attached', target: 'host', do: [{ k: 'grant', keyword: 'shield' }] }],
   }),
   part({
@@ -57,11 +57,11 @@ const BUILD: CardDef[] = [
  */
 const WINDUP: CardDef[] = [
   machine({
-    id: 'mc-desk-alarm-clock', name: '탁상 자명종', arch: 'windup', rarity: 'common', cost: 1, atk: 1, hp: 3, windup: 1,
+    id: 'mc-desk-alarm-clock', name: '탁상 자명종', arch: 'windup', rarity: 'common', cost: 1, atk: 2, hp: 3, windup: 1,
     abilities: [{ on: 'wake', target: 'allOtherFriendlyMinions', do: [{ k: 'windDown', n: 1 }] }],
   }),
   machine({
-    id: 'mc-sentry-automaton', name: '보초 자동인형', arch: 'windup', rarity: 'common', cost: 2, atk: 2, hp: 4, keywords: ['guard'], windup: 2,
+    id: 'mc-sentry-automaton', name: '보초 자동인형', arch: 'windup', rarity: 'common', cost: 2, atk: 2, hp: 4, keywords: ['guard'], windup: 1,
   }),
   machine({
     id: 'mc-punchcard-calculator', name: '천공카드 계산기', arch: 'windup', rarity: 'rare', cost: 3, atk: 4, hp: 4, windup: 2,
@@ -131,7 +131,7 @@ const OVERHEAT: CardDef[] = [
     id: 'mc-phoenix-furnace', name: '불사조 용광로', arch: 'overheat', rarity: 'legendary', cost: 6, atk: 5, hp: 6, overheat: 3,
     abilities: [{
       on: 'explode',
-      do: [{ k: 'damage', n: 2, to: 'allEnemyMinions' }, { k: 'summon', card: 'mc-phoenix-furnace' }],
+      do: [{ k: 'damage', n: 1, to: 'allEnemyMinions' }, { k: 'summon', card: 'mc-phoenix-furnace' }],
     }],
   }),
 ];

@@ -136,8 +136,8 @@ describe('build (조립)', () => {
     expect(r.state.players[0].board[0]).toMatchObject({ atk: 2, hp: 4 });
     expect(r.state.players[0].hand.map((c) => c.cardId)).toEqual(['mc-rivet-gun-shot']);
   });
-  it("'mc-copper-shield-plate' adds +1/+2 and a shield that soaks the next hit", () => {
-    const s = scenario(DB).coins(0, 2).hand(0, ['mc-copper-shield-plate']).deck(0, FILLER).deck(1, FILLER)
+  it("'mc-copper-shield-plate' costs 1 and adds +1/+2 and a shield that soaks the next hit", () => {
+    const s = scenario(DB).coins(0, 1).hand(0, ['mc-copper-shield-plate']).deck(0, FILLER).deck(1, FILLER)
       .board(0, ['tok-cog']).board(1, ['mc-runaway-locomotive']).build();
     const after = play(s, 0, idOf(s, 0, 'board', 0)).state;
     expect(after.players[0].board[0]).toMatchObject({ atk: 2, hp: 3, keywords: ['shield'] });
@@ -172,21 +172,23 @@ describe('build (조립)', () => {
 });
 
 describe('windup (태엽)', () => {
-  it("'mc-desk-alarm-clock' winds every other friendly minion down 1 when it wakes", () => {
+  it("'mc-desk-alarm-clock' is a 2/3 that winds every other friendly minion down 1 when it wakes", () => {
     const s = scenario(DB, { active: 1 }).deck(0, FILLER).deck(1, FILLER)
       .board(0, [{ cardId: 'mc-desk-alarm-clock', windup: 1 }, { cardId: 'mc-sentry-automaton', windup: 2 }]).build();
+    expect(s.players[0].board[0]).toMatchObject({ atk: 2, hp: 3 });
     const r = act(s, { t: 'endTurn', p: 1 });
     // the alarm's wake takes the sentry from 2 to 1, then its own tick wakes it a turn early
     expect(r.state.players[0].board.map((m) => m.windup)).toEqual([null, null]);
     expect(r.events.filter((e) => e.e === 'wake')).toHaveLength(2);
   });
-  it("'mc-sentry-automaton' guards while it sleeps two turns", () => {
+  it("'mc-sentry-automaton' guards while it sleeps one turn", () => {
     const s = scenario(DB).coins(0, 2).hand(0, ['mc-sentry-automaton']).deck(0, FILLER).deck(1, FILLER)
       .board(1, ['mc-runaway-locomotive']).build();
     const after = play(s, 0).state;
-    expect(after.players[0].board[0]).toMatchObject({ atk: 2, hp: 4, windup: 2, keywords: ['guard'] });
+    expect(after.players[0].board[0]).toMatchObject({ atk: 2, hp: 4, windup: 1, keywords: ['guard'] });
     const theirs = endTurn(after);
     expect(() => attack(theirs, idOf(theirs, 1, 'board', 0), HERO_0)).toThrow(IllegalAction);
+    expect(endTurn(theirs).players[0].board[0]!.windup).toBeNull(); // awake at the start of my next turn
     const r = attack(theirs, idOf(theirs, 1, 'board', 0), idOf(theirs, 0, 'board', 0));
     expect(r.state.players[0].board).toHaveLength(0); // 7 damage against 4 health
   });
@@ -294,15 +296,15 @@ describe('overheat (과열)', () => {
     expect(r.state.players[0].hp).toBe(28); // the attack still lands
     expect(r.state.players[0].traps).toHaveLength(0);
   });
-  it("'mc-phoenix-furnace' clears enemy minions for 2 and rebuilds itself when it explodes", () => {
+  it("'mc-phoenix-furnace' hits enemy minions for 1 and rebuilds itself when it explodes", () => {
     const s = scenario(DB).board(0, [{ cardId: 'mc-phoenix-furnace', heat: 2 }]).board(1, ['mc-runaway-locomotive']).build();
     const old = idOf(s, 0, 'board', 0);
     const r = attack(s, old, HERO_1);
     expect(r.events).toContainEqual({ e: 'explode', minion: old });
-    expect(r.state.players[1].board[0]!.hp).toBe(4);
-    expect(r.state.players[1].hp).toBe(25);
+    expect(r.state.players[1].board[0]!.hp).toBe(5);
+    expect(r.state.players[1].hp).toBe(25); // the furnace's own attack; the blast hits minions only
     expect(r.state.players[0].board).toHaveLength(1);
-    expect(r.state.players[0].board[0]).toMatchObject({ cardId: 'mc-phoenix-furnace', heat: 0, hp: 6 });
+    expect(r.state.players[0].board[0]).toMatchObject({ cardId: 'mc-phoenix-furnace', heat: 0, atk: 5, hp: 6 });
     expect(r.state.players[0].board[0]!.id).not.toBe(old);
   });
 });

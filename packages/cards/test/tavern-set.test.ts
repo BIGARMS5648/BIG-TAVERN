@@ -145,9 +145,10 @@ describe('toast (건배)', () => {
     const narrow = scenario(DB).coins(0, 4).hand(0, ['tv-veteran-mercenary']).build();
     expect(play(narrow, 0).state.players[0].board[0]).toMatchObject({ atk: 4, hp: 4, keywords: [] });
   });
-  it("'tv-head-cook' brings two pot boys, which turns on the next toast", () => {
-    const s = scenario(DB).coins(0, 6).hand(0, ['tv-head-cook', 'tv-pot-boy']).build();
+  it("'tv-head-cook' costs 6 and brings two pot boys, which turns on the next toast", () => {
+    const s = scenario(DB).coins(0, 7).hand(0, ['tv-head-cook', 'tv-pot-boy']).build();
     const cook = play(s, 0).state;
+    expect(cook.players[0].coins).toBe(1);
     expect(cardIds(cook, 0)).toEqual(['tv-head-cook', 'tv-pot-boy', 'tv-pot-boy']);
     const r = play(cook, 0).state;
     expect(r.players[0].board.map((m) => m.tempAtk)).toEqual([1, 1, 1, 0]);
@@ -187,11 +188,11 @@ describe('tip (팁)', () => {
     expect(handIds(r, 0)).toEqual(['tv-tip-jar']);
     expect(r.players[0].board[0]).toMatchObject({ atk: 3, hp: 3 });
   });
-  it("'tv-high-roller' tips 2 when it arrives", () => {
-    const s = scenario(DB).coins(0, 4).hand(0, ['tv-high-roller', 'tv-twin-brewers']).build();
+  it("'tv-high-roller' tips 1 when it arrives", () => {
+    const s = scenario(DB).coins(0, 4).hand(0, ['tv-high-roller', 'tv-pot-boy']).build();
     const r = play(s, 0).state;
-    expect(r.players[0].coins).toBe(2);
-    expect(cardIds(play(r, 0).state, 0)).toEqual(['tv-high-roller', 'tv-twin-brewers', 'tv-twin-brewers']);
+    expect(r.players[0].coins).toBe(1);
+    expect(cardIds(play(r, 0).state, 0)).toEqual(['tv-high-roller', 'tv-pot-boy']);
   });
   it("'tv-ledger-noble' tips 1 at the start of each of my turns", () => {
     const s = scenario(DB, { active: 1 }).coins(0, 0, 4).deck(0, FILLER).deck(1, FILLER).board(0, ['tv-ledger-noble']).build();
@@ -214,12 +215,12 @@ describe('tip (팁)', () => {
     expect(attack(r, drunkId, HERO_1).state.players[1].hp).toBe(29);
     expect(() => attack(r, idOf(r, 0, 'board', 1), HERO_1)).toThrow(IllegalAction); // the captain itself waits
   });
-  it("'tv-disguised-dragon' deals 3 to every enemy", () => {
+  it("'tv-disguised-dragon' deals 2 to every enemy", () => {
     const s = scenario(DB).coins(0, 9).hand(0, ['tv-disguised-dragon']).board(1, ['tv-bandaged-pit-fighter', 'tv-pot-boy']).build();
     const r = play(s, 0).state;
-    expect(r.players[1].hp).toBe(27);
+    expect(r.players[1].hp).toBe(28);
     expect(cardIds(r, 1)).toEqual(['tv-bandaged-pit-fighter']);
-    expect(r.players[1].board[0]!.hp).toBe(3);
+    expect(r.players[1].board[0]!.hp).toBe(4);
     expect(r.players[0].board[0]).toMatchObject({ atk: 7, hp: 7 });
   });
 });

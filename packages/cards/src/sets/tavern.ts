@@ -43,7 +43,7 @@ const TOAST: CardDef[] = [
     abilities: [{ on: 'play', if: { k: 'toast' }, target: 'self', do: [{ k: 'buff', atk: 1, hp: 1 }, { k: 'grant', keyword: 'guard' }] }],
   }),
   regular({
-    id: 'tv-head-cook', name: '주방장', arch: 'toast', rarity: 'epic', cost: 5, atk: 3, hp: 4,
+    id: 'tv-head-cook', name: '주방장', arch: 'toast', rarity: 'epic', cost: 6, atk: 3, hp: 4,
     abilities: [{ on: 'play', do: [{ k: 'summon', card: 'tv-pot-boy', n: 2 }] }],
   }),
   regular({
@@ -78,7 +78,7 @@ const TIP: CardDef[] = [
   }),
   regular({
     id: 'tv-high-roller', name: '큰손 노름꾼', arch: 'tip', rarity: 'rare', cost: 4, atk: 3, hp: 4,
-    abilities: [{ on: 'play', do: [{ k: 'tip', n: 2 }] }],
+    abilities: [{ on: 'play', do: [{ k: 'tip', n: 1 }] }],
   }),
   regular({
     id: 'tv-ledger-noble', name: '장부 든 몰락 귀족', arch: 'tip', rarity: 'epic', cost: 4, atk: 2, hp: 4,
@@ -94,7 +94,7 @@ const TIP: CardDef[] = [
   }),
   regular({
     id: 'tv-disguised-dragon', name: '나그네로 변장한 용', arch: 'tip', rarity: 'legendary', cost: 9, atk: 7, hp: 7,
-    abilities: [{ on: 'play', target: 'allEnemies', do: [{ k: 'damage', n: 3 }] }],
+    abilities: [{ on: 'play', target: 'allEnemies', do: [{ k: 'damage', n: 2 }] }],
   }),
 ];
 

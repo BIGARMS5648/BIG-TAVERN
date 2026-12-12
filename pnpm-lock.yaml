@@ -48,6 +48,18 @@ importers:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@22.20.8)
 
+  tools/sim:
+    dependencies:
+      '@big-tavern/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@big-tavern/cards':
+        specifier: workspace:*
+        version: link:../../packages/cards
+      '@big-tavern/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+
 packages:
 
   '@emnapi/runtime@1.11.3':

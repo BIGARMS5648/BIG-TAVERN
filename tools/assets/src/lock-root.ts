@@ -1,4 +1,4 @@
-import type { AnimationChannel, Document, Node } from '@gltf-transform/core';
+import type { Document, Node } from '@gltf-transform/core';
 
 function depth(node: Node): number {
   let d = 0;
@@ -7,26 +7,50 @@ function depth(node: Node): number {
 }
 
 /**
+ * The model's root joint, resolved once for all clips: `rootJoint` by name when given, else the
+ * shallowest skin joint that has a translation channel in any clip. Two such joints at the same
+ * (shallowest) depth are ambiguous and need an explicit `rootJoint`.
+ */
+export function resolveRootJoint(doc: Document, rootJoint?: string): Node {
+  const root = doc.getRoot();
+  if (rootJoint !== undefined) {
+    const named = root.listNodes().find((n) => n.getName() === rootJoint);
+    if (!named) throw new Error(`lockRoot: rootJoint "${rootJoint}" is not a node of the model`);
+    return named;
+  }
+  const joints = new Set(root.listSkins().flatMap((s) => s.listJoints()));
+  const moving = new Set<Node>();
+  for (const a of root.listAnimations()) {
+    for (const c of a.listChannels()) {
+      const n = c.getTargetNode();
+      if (n && c.getTargetPath() === 'translation' && joints.has(n)) moving.add(n);
+    }
+  }
+  if (moving.size === 0) throw new Error('lockRoot: no skin joint has a translation channel in any clip');
+  const minDepth = Math.min(...[...moving].map(depth));
+  const top = [...moving].filter((n) => depth(n) === minDepth);
+  if (top.length > 1) {
+    const names = top.map((n) => `"${n.getName()}"`).join(', ');
+    throw new Error(`lockRoot: top-level joints ${names} all carry translation; set rootJoint to the one to pin`);
+  }
+  return top[0]!;
+}
+
+/**
  * Pins the root joint's X/Z translation to its first key on every key of the listed clips,
- * keeping Y. The root joint is `rootJoint` by name, or the top-most joint with a translation channel.
+ * keeping Y. The root joint is resolved once per model (see resolveRootJoint).
  */
 export function lockRootTranslation(doc: Document, clipNames: readonly string[], rootJoint?: string): string {
   const animations = doc.getRoot().listAnimations();
   for (const clip of clipNames) {
-    const animation = animations.find((a) => a.getName() === clip);
-    if (!animation) throw new Error(`lockRoot: clip "${clip}" does not exist`);
-    const candidates = animation
-      .listChannels()
-      .filter((c) => c.getTargetPath() === 'translation' && c.getTargetNode() && (rootJoint === undefined || c.getTargetNode()?.getName() === rootJoint));
-    let best: AnimationChannel | undefined;
-    for (const c of candidates) {
-      if (!best || depth(c.getTargetNode()!) < depth(best.getTargetNode()!)) best = c;
-    }
-    if (!best) {
-      const what = rootJoint === undefined ? 'any joint' : `joint "${rootJoint}"`;
-      throw new Error(`lockRoot: clip "${clip}" has no translation channel on ${what}`);
-    }
-    const out = best.getSampler()!.getOutput()!;
+    if (!animations.some((a) => a.getName() === clip)) throw new Error(`lockRoot: clip "${clip}" does not exist`);
+  }
+  const joint = resolveRootJoint(doc, rootJoint);
+  for (const clip of clipNames) {
+    const animation = animations.find((a) => a.getName() === clip)!;
+    const channel = animation.listChannels().find((c) => c.getTargetPath() === 'translation' && c.getTargetNode() === joint);
+    if (!channel) throw new Error(`lockRoot: clip "${clip}" has no translation channel on root joint "${joint.getName()}"`);
+    const out = channel.getSampler()!.getOutput()!;
     const first = out.getElement(0, [0, 0, 0]);
     const v = [0, 0, 0];
     for (let k = 0; k < out.getCount(); k++) {
@@ -34,5 +58,5 @@ export function lockRootTranslation(doc: Document, clipNames: readonly string[],
       out.setElement(k, [first[0] ?? 0, v[1] ?? 0, first[2] ?? 0]);
     }
   }
-  return `lockRoot: pinned root X/Z in ${clipNames.join(', ')}`;
+  return `lockRoot: pinned X/Z of root joint "${joint.getName()}" in ${clipNames.join(', ')}`;
 }

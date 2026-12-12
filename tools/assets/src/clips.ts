@@ -1,7 +1,7 @@
 import type { Accessor, Animation, AnimationChannel, Document } from '@gltf-transform/core';
 import { CUBIC_SAMPLE_FPS } from './config.js';
 import { clipSourceKind } from './manifest.js';
-import type { ClipSource } from './manifest.js';
+import type { ClipName, ClipSource } from './manifest.js';
 
 type Interp = 'LINEAR' | 'STEP' | 'CUBICSPLINE';
 type Track = { times: number[]; values: number[][]; interpolation: 'LINEAR' | 'STEP' };
@@ -168,13 +168,14 @@ function writeAnimation(doc: Document, name: string, take: Animation, from: numb
  * Builds one animation per manifest clip (a whole take, or a time range inside a take) and removes
  * every other animation. CUBICSPLINE channels are converted to LINEAR at 30 fps.
  */
-export function buildClips(doc: Document, clips: Record<string, ClipSource>): string {
+export function buildClips(doc: Document, clips: Partial<Record<ClipName, ClipSource>>): string {
   const sources = doc.getRoot().listAnimations();
   const byName = new Map(sources.map((a) => [a.getName(), a] as const));
   const lines: string[] = [];
   const created: Animation[] = [];
 
   for (const [clipName, src] of Object.entries(clips)) {
+    if (src === undefined) continue;
     const kind = clipSourceKind(src);
     if (kind === 'unknown') throw new Error(`clip "${clipName}": unsupported clip source`);
     const takeName = typeof src === 'string' ? src : src.take;

@@ -129,6 +129,28 @@ describe('validateManifest', () => {
     expect(errorOf(manifest(entry({ kind: 'prop' })))).toMatch(/kind/);
   });
 
+  it('rejects a retrieved date that is not a real calendar date', () => {
+    for (const retrieved of ['2026-02-30', '2026-13-01', '2026-00-10', '2026-02-29', '2026-04-31']) {
+      const src = { ...(entry().source as object), retrieved };
+      expect(errorOf(manifest(entry({ source: src })))).toMatch(/source\.retrieved/);
+    }
+    const leap = { ...(entry().source as object), retrieved: '2024-02-29' };
+    expect(() => validateManifest(manifest(entry({ source: leap })))).not.toThrow();
+  });
+
+  it('tells clip sources apart by their exact key sets', () => {
+    const extra = { idle: 'a', move: 'b', death: 'd', attack: { take: 'T', start: 1, end: 2, loop: true } };
+    expect(errorOf(manifest(entry({ clips: extra })))).toMatch(/clips\.attack.*unsupported clip source/s);
+    const missing = { idle: 'a', move: 'b', death: 'd', attack: { take: 'T', start: 1 } };
+    expect(errorOf(manifest(entry({ clips: missing })))).toMatch(/clips\.attack/);
+  });
+
+  it('accepts fit height or max and rejects anything else', () => {
+    expect(() => validateManifest(manifest(entry({ fit: 'max' })))).not.toThrow();
+    expect(() => validateManifest(manifest(entry({ fit: 'height' })))).not.toThrow();
+    expect(errorOf(manifest(entry({ fit: 'width' })))).toMatch(/fit/);
+  });
+
   it('requires an https source url', () => {
     const src = { ...(entry().source as object), url: 'http://example.org/x' };
     expect(errorOf(manifest(entry({ source: src })))).toMatch(/source\.url/);

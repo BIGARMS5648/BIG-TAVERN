@@ -1,8 +1,15 @@
 import type { Document, Node } from '@gltf-transform/core';
 
+/** True if the node or any node below it is a joint of a skin. */
+function holdsJoint(n: Node, joints: ReadonlySet<Node>): boolean {
+  return joints.has(n) || n.listChildren().some((c) => holdsJoint(c, joints));
+}
+
 /**
  * Removes nodes (with their children) whose name contains a pattern and primitives whose
  * material name contains a pattern. Matching is case-insensitive substring matching.
+ * A node that is a skin joint, or holds one below it, is never removed: that throws, and
+ * nothing is changed.
  */
 export function hideParts(doc: Document, patterns: readonly string[]): string {
   const pats = patterns.map((p) => p.toLowerCase()).filter((p) => p !== '');
@@ -12,14 +19,21 @@ export function hideParts(doc: Document, patterns: readonly string[]): string {
     return pats.some((p) => n.includes(p));
   };
 
+  const joints = new Set(doc.getRoot().listSkins().flatMap((s) => s.listJoints()));
+  const targets = doc.getRoot().listNodes().filter((n) => hit(n.getName()));
+  const blocked = targets.filter((n) => holdsJoint(n, joints)).map((n) => `"${n.getName()}"`);
+  if (blocked.length > 0) {
+    throw new Error(`hide: ${blocked.join(', ')} would remove a skin joint (the node is a joint or holds one); narrow the pattern`);
+  }
+
   let nodes = 0;
   const disposeTree = (n: Node): void => {
     n.listChildren().forEach(disposeTree);
     n.dispose();
     nodes++;
   };
-  for (const n of doc.getRoot().listNodes()) {
-    if (!n.isDisposed() && hit(n.getName())) disposeTree(n);
+  for (const n of targets) {
+    if (!n.isDisposed()) disposeTree(n);
   }
 
   const removedNodes = nodes;

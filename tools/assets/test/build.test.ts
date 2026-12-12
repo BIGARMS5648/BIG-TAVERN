@@ -121,9 +121,12 @@ describe('buildUnit', () => {
     expect(existsSync(join(root, 'assets/build-report.json'))).toBe(false);
   });
 
-  it('names several breaches at once with tiny limits', async () => {
-    const limits = { maxTris: 1000, maxTextureSize: 1024, maxBytes: 100 };
-    // A clip of zero length cannot be built, so combine a byte breach with a missing required clip.
+  it('names several breaches at once: bytes and a missing required clip', async () => {
+    // Triangle and texture breaches cannot happen in a build: the simplifier always reaches the
+    // triangle budget and every texture is resized to the size limit first (checkBudget's own
+    // tests cover those messages). A clip of zero length cannot be built either, so this combines
+    // a byte breach with a missing required clip.
+    const limits = { ...DEFAULT_LIMITS, maxBytes: 100 };
     const e = entry({ clips: { idle: 'Run', move: 'Run', attack: 'Take 001' } });
     const err = await buildUnit(e, { root, limits }).catch((x: Error) => x);
     expect((err as Error).message).toMatch(/bytes exceed/);

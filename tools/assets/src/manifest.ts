@@ -16,25 +16,36 @@ export const HEIGHT_CLASSES = ['small', 'normal', 'large', 'huge'] as const;
 export type HeightClass = (typeof HEIGHT_CLASSES)[number];
 
 export const REQUIRED_CLIPS = ['idle', 'move', 'attack', 'death'] as const;
-const OPTIONAL_CLIPS = ['attack2', 'attack3', 'attack4', 'attack5', 'attack6', 'attack7', 'attack8', 'attack9', 'cast', 'hit', 'victory'];
+export const OPTIONAL_CLIPS = ['attack2', 'attack3', 'attack4', 'attack5', 'attack6', 'attack7', 'attack8', 'attack9', 'cast', 'hit', 'victory'] as const;
+export type ClipName = (typeof REQUIRED_CLIPS)[number] | (typeof OPTIONAL_CLIPS)[number];
 const CLIP_NAMES: ReadonlySet<string> = new Set<string>([...REQUIRED_CLIPS, ...OPTIONAL_CLIPS]);
-export type ClipName = string;
+
+export const FITS = ['height', 'max'] as const;
+/** How a unit is scaled to its height class: by its height, or by its largest bounds dimension. */
+export type Fit = (typeof FITS)[number];
 
 /** A time range inside a take of the source file (seconds). */
 export type TakeRange = { take: string; start: number; end: number };
 
 /**
- * Where a clip comes from. Today: a whole take (its name) or a range inside a take.
- * New variants are added as objects with their own discriminating key (e.g. `{ retarget: ... }`,
- * `{ synth: ... }`); `clipSourceKind` is the single place that tells them apart.
+ * Where a clip comes from: a whole take (its name) or a range inside a take.
+ * Object variants are told apart by their exact key sets; `clipSourceKind` is the single place
+ * that does it, so an object with a missing or an extra key is 'unknown'.
  */
 export type ClipSource = string | TakeRange;
 
 export type ClipSourceKind = 'take' | 'range' | 'unknown';
 
+const RANGE_KEYS = ['end', 'start', 'take'];
+
+function hasExactKeys(v: Record<string, unknown>, keys: readonly string[]): boolean {
+  const own = Object.keys(v).sort();
+  return own.length === keys.length && own.every((k, i) => k === keys[i]);
+}
+
 export function clipSourceKind(src: unknown): ClipSourceKind {
   if (typeof src === 'string') return 'take';
-  if (isRecord(src) && 'take' in src) return 'range';
+  if (isRecord(src) && hasExactKeys(src, RANGE_KEYS)) return 'range';
   return 'unknown';
 }
 
@@ -54,9 +65,12 @@ export type UnitEntry = {
   credits?: string[];
   file: string;
   heightClass: HeightClass;
+  /** How the model is scaled to its height class; default 'height'. */
+  fit?: Fit;
   face?: number;
   hide?: string[];
-  clips: Record<ClipName, ClipSource>;
+  /** The required clips (idle, move, attack, death) are checked by validateManifest. */
+  clips: Partial<Record<ClipName, ClipSource>>;
   lockRoot?: ClipName[];
   rootJoint?: string;
   changes?: string[];
@@ -67,7 +81,17 @@ export type ManifestEntry = UnitEntry;
 export type Manifest = { version: 1; assets: ManifestEntry[] };
 
 const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** True for a YYYY-MM-DD string that names a real calendar day. */
+function isCalendarDate(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  const m = DATE_RE.exec(v);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -108,7 +132,7 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
       err('source.licence', `must be one of ${LICENCES.join(', ')}`);
     }
     if (!nonEmptyString(src.licenceQuote)) err('source.licenceQuote', 'must be the licence text, verbatim');
-    if (typeof src.retrieved !== 'string' || !DATE_RE.test(src.retrieved)) err('source.retrieved', 'must be YYYY-MM-DD');
+    if (!isCalendarDate(src.retrieved)) err('source.retrieved', 'must be a real calendar date written YYYY-MM-DD');
   }
 
   if (raw.credits !== undefined && !isStringArray(raw.credits)) err('credits', 'must be an array of strings');
@@ -118,6 +142,7 @@ function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: s
   if (!(HEIGHT_CLASSES as readonly unknown[]).includes(raw.heightClass)) {
     err('heightClass', `must be one of ${HEIGHT_CLASSES.join(', ')}`);
   }
+  if (raw.fit !== undefined && !(FITS as readonly unknown[]).includes(raw.fit)) err('fit', `must be one of ${FITS.join(', ')}`);
   if (raw.face !== undefined && (typeof raw.face !== 'number' || !Number.isInteger(raw.face))) {
     err('face', 'must be an integer number of degrees');
   }

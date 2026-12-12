@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Document } from '@gltf-transform/core';
+import { Document } from '@gltf-transform/core';
+import type { Node } from '@gltf-transform/core';
 import { makeSampleDocument } from './fixtures/make-sample.js';
 import { hideParts } from '../src/hide.js';
 import { buildClips } from '../src/clips.js';
@@ -34,6 +35,22 @@ function channel(doc: Document, clip: string, node: string, path: string) {
   return c.getSampler()!;
 }
 
+function node(doc: Document, name: string): Node {
+  const n = doc.getRoot().listNodes().find((x) => x.getName() === name);
+  if (!n) throw new Error(`no node ${name}`);
+  return n;
+}
+
+/** Adds a two-key (0 s, 1 s) LINEAR translation channel to a take. */
+function addTranslation(doc: Document, take: string, target: Node, values: number[]): void {
+  const buffer = doc.getRoot().listBuffers()[0]!;
+  const acc = (type: 'SCALAR' | 'VEC3', a: number[]) => doc.createAccessor().setType(type).setArray(new Float32Array(a)).setBuffer(buffer);
+  const sampler = doc.createAnimationSampler().setInterpolation('LINEAR').setInput(acc('SCALAR', [0, 1])).setOutput(acc('VEC3', values));
+  const a = anim(doc, take);
+  a.addSampler(sampler);
+  a.addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath('translation').setSampler(sampler));
+}
+
 describe('dropExtraScenes', () => {
   it('keeps only the default scene and removes cameras', async () => {
     const doc = await makeSampleDocument();
@@ -57,6 +74,15 @@ describe('hideParts', () => {
     hideParts(doc, ['base_mat']);
     expect(doc.getRoot().listMeshes().some((m) => m.getName() === 'base_mesh')).toBe(false);
     expect(doc.getRoot().listMeshes().some((m) => m.getName() === 'Body')).toBe(true);
+  });
+
+  it('refuses to remove a skin joint or an ancestor of one, and changes nothing', async () => {
+    const doc = await makeSampleDocument();
+    const before = doc.getRoot().listNodes().length;
+    expect(() => hideParts(doc, ['spine'])).toThrow(/"Spine".*skin joint/s);
+    expect(() => hideParts(doc, ['armature'])).toThrow(/"Armature".*skin joint/s);
+    expect(() => hideParts(doc, ['display_base', 'head'])).toThrow(/"Head"/);
+    expect(doc.getRoot().listNodes()).toHaveLength(before);
   });
 
   it('is a no-op without patterns', async () => {
@@ -134,6 +160,30 @@ describe('buildClips', () => {
     expect(ns.getOutput()!.getCount()).toBe(31);
   });
 
+  it('samples CUBICSPLINE with its tangents: endpoints, a key and a midpoint', async () => {
+    const doc = await makeSampleDocument();
+    const s = channel(doc, 'Run', 'Hips', 'translation');
+    // Keys at 0, 0.5, 1 s with values (1.5, 0.5, -2.5), (1.5, 0.7, -2.5), (1.5, 0.5, -2.5);
+    // per key (in-tangent, value, out-tangent). Non-zero tangents on the first segment.
+    const cubic = new Float32Array([
+      0, 0, 0, 1.5, 0.5, -2.5, 2, 1, 0,
+      -1, 0.5, 3, 1.5, 0.7, -2.5, 0, 0, 0,
+      0, 0, 0, 1.5, 0.5, -2.5, 0, 0, 0,
+    ]);
+    s.getOutput()!.setArray(cubic);
+    s.setInterpolation('CUBICSPLINE');
+    buildClips(doc, { idle: 'Run' });
+    const ns = channel(doc, 'idle', 'Hips', 'translation');
+    const at = (frame: number) => ns.getOutput()!.getElement(frame, [0, 0, 0]);
+    expect(ns.getInput()!.getScalar(6)).toBeCloseTo(0.2, 6);
+    expect(at(0)).toEqual([1.5, 0.5, -2.5].map((x) => expect.closeTo(x, 6)));
+    expect(at(30)).toEqual([1.5, 0.5, -2.5].map((x) => expect.closeTo(x, 6)));
+    expect(at(15)).toEqual([1.5, 0.7, -2.5].map((x) => expect.closeTo(x, 6)));
+    // t = 0.2 s: s = 0.4 in [0, 0.5]; Hermite p(s) = h00 p0 + h10 dt m0 + h01 p1 + h11 dt m1 with
+    // h00 = 0.648, h10 = 0.144, h01 = 0.352, h11 = -0.096 and dt = 0.5.
+    expect(at(6)).toEqual([1.692, 0.6184, -2.644].map((x) => expect.closeTo(x, 5)));
+  });
+
   it('throws a clear error for a missing take or a range outside the take', async () => {
     const doc = await makeSampleDocument();
     expect(() => buildClips(doc, { idle: 'Nope' })).toThrow(/take "Nope"/);
@@ -165,6 +215,36 @@ describe('lockRootTranslation', () => {
     // the unlocked clip keeps its motion
     const idle = channel(doc, 'idle', 'Hips', 'translation').getOutput()!;
     expect(idle.getElement(1, [0, 0, 0])[1]).toBeCloseTo(0.7, 6);
+  });
+
+  it('resolves the root joint once per model, not per clip', async () => {
+    const doc = await makeSampleDocument();
+    // "Run" keeps no Hips translation, only a Spine one; Hips (shallower) still moves in "Take 001".
+    const run = anim(doc, 'Run');
+    run.listChannels().find((c) => c.getTargetPath() === 'translation')!.dispose();
+    addTranslation(doc, 'Run', node(doc, 'Spine'), [0, 1, 0, 0.5, 1, 0]);
+    buildClips(doc, { attack: 'Take 001', idle: 'Run' });
+    expect(() => lockRootTranslation(doc, ['idle'])).toThrow(/idle.*"Hips"/s);
+  });
+
+  it('counts only skin joints when it looks for the root', async () => {
+    const doc = await makeSampleDocument();
+    addTranslation(doc, 'Take 001', node(doc, 'Armature'), [0, 0, 0, 3, 0, 3]);
+    buildClips(doc, { attack: 'Take 001' });
+    lockRootTranslation(doc, ['attack']);
+    const out = channel(doc, 'attack', 'Hips', 'translation').getOutput()!;
+    for (let k = 0; k < out.getCount(); k++) expect(out.getElement(k, [0, 0, 0])[0]).toBeCloseTo(1.5, 6);
+  });
+
+  it('requires an explicit rootJoint when two top-level joints carry translation', async () => {
+    const doc = await makeSampleDocument();
+    const prop = doc.createNode('Prop').setTranslation([0, 1, 0]);
+    node(doc, 'Armature').addChild(prop);
+    doc.getRoot().listSkins()[0]!.addJoint(prop);
+    addTranslation(doc, 'Take 001', prop, [0, 1, 0, 0, 2, 0]);
+    buildClips(doc, { attack: 'Take 001' });
+    expect(() => lockRootTranslation(doc, ['attack'])).toThrow(/Hips.*Prop.*rootJoint|Prop.*Hips.*rootJoint/s);
+    expect(() => lockRootTranslation(doc, ['attack'], 'Hips')).not.toThrow();
   });
 
   it('honours an explicit rootJoint and fails clearly when it has no translation channel', async () => {
@@ -216,6 +296,32 @@ describe('normaliseUnit', () => {
     normaliseUnit(doc, { heightClass: 'normal', face: 0 });
     const unit = doc.getRoot().listNodes().find((n) => n.getName() === 'unit')!;
     expect(rotate(unit.getRotation(), [0, 0, 1])[2]).toBeCloseTo(1, 6);
+  });
+
+  it('fit: max scales a long, low model by its largest dimension; height (default) by its height', async () => {
+    const make = (): Document => {
+      // A rigid 4 x 1 x 2 box (x by y by z).
+      const doc = new Document();
+      const buffer = doc.createBuffer();
+      const pos: number[] = [];
+      for (let i = 0; i < 8; i++) pos.push(i & 1 ? 4 : 0, i & 2 ? 1 : 0, i & 4 ? 2 : 0);
+      const prim = doc
+        .createPrimitive()
+        .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(pos)).setBuffer(buffer))
+        .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array([0, 1, 3, 0, 3, 2])).setBuffer(buffer));
+      doc.createScene('s').addChild(doc.createNode('box').setMesh(doc.createMesh('box').addPrimitive(prim)));
+      return doc;
+    };
+    const long = make();
+    normaliseUnit(long, { heightClass: 'normal', face: 0, fit: 'max' });
+    let b = bindPoseBounds(long);
+    expect(b.max[0] - b.min[0]).toBeCloseTo(HEIGHTS.normal, 4);
+    expect(b.max[1] - b.min[1]).toBeCloseTo(HEIGHTS.normal / 4, 4);
+    expect(b.min[1]).toBeCloseTo(0, 4);
+    const tall = make();
+    normaliseUnit(tall, { heightClass: 'normal', face: 0 });
+    b = bindPoseBounds(tall);
+    expect(b.max[1] - b.min[1]).toBeCloseTo(HEIGHTS.normal, 4);
   });
 });
 

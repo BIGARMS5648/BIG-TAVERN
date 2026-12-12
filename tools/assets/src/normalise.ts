@@ -1,6 +1,6 @@
-import type { Document, Node } from '@gltf-transform/core';
+import type { Accessor, Document, Node, Skin } from '@gltf-transform/core';
 import { HEIGHTS } from './config.js';
-import type { HeightClass } from './manifest.js';
+import type { Fit, HeightClass } from './manifest.js';
 
 export type Bounds = { min: [number, number, number]; max: [number, number, number] };
 
@@ -59,7 +59,7 @@ export function bindPoseBounds(doc: Document): Bounds {
         const pos = prim.getAttribute('POSITION');
         if (!pos) continue;
         const world = node.getWorldMatrix();
-        const jointSets: [import('@gltf-transform/core').Accessor, import('@gltf-transform/core').Accessor][] = [];
+        const jointSets: [Accessor, Accessor][] = [];
         for (let set = 0; ; set++) {
           const j = prim.getAttribute(`JOINTS_${set}`);
           const w = prim.getAttribute(`WEIGHTS_${set}`);
@@ -102,7 +102,7 @@ export function bindPoseBounds(doc: Document): Bounds {
   return { min, max };
 }
 
-function skinMatrices(skin: import('@gltf-transform/core').Skin): number[][] {
+function skinMatrices(skin: Skin): number[][] {
   const ibm = skin.getInverseBindMatrices();
   const joints = skin.listJoints();
   return joints.map((joint, i) => {
@@ -115,14 +115,19 @@ function skinMatrices(skin: import('@gltf-transform/core').Skin): number[][] {
  * Wraps every scene root under one new node `unit` that scales the model to its height class,
  * puts the lowest bind-pose point at y = 0, centres the bounds on x = z = 0 and turns it by `face`
  * degrees about Y. The model's forward is +Z.
+ *
+ * `fit: 'height'` (default) scales the bind-pose height to the class height; `fit: 'max'` scales the
+ * largest bounds dimension to it instead (for long, low models such as quadrupeds).
  */
-export function normaliseUnit(doc: Document, opts: { heightClass: HeightClass; face: number }): string {
+export function normaliseUnit(doc: Document, opts: { heightClass: HeightClass; face: number; fit?: Fit }): string {
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   if (!scene) throw new Error('model has no scene');
   const b = bindPoseBounds(doc);
   const height = b.max[1] - b.min[1];
   if (!(height > 0)) throw new Error('model has zero height');
-  const s = HEIGHTS[opts.heightClass] / height;
+  const fit = opts.fit ?? 'height';
+  const size = fit === 'max' ? Math.max(height, b.max[0] - b.min[0], b.max[2] - b.min[2]) : height;
+  const s = HEIGHTS[opts.heightClass] / size;
   const cx = (b.min[0] + b.max[0]) / 2;
   const cz = (b.min[2] + b.max[2]) / 2;
   const theta = (opts.face * Math.PI) / 180;
@@ -136,5 +141,5 @@ export function normaliseUnit(doc: Document, opts: { heightClass: HeightClass; f
     unit.addChild(child);
   }
   scene.addChild(unit);
-  return `normalise: scaled by ${s.toFixed(4)} to ${HEIGHTS[opts.heightClass]} (${opts.heightClass}), grounded at y=0, centred on x/z, face ${opts.face} deg`;
+  return `normalise: scaled by ${s.toFixed(4)} to ${HEIGHTS[opts.heightClass]} (${opts.heightClass}, fit ${fit}), grounded at y=0, centred on x/z, face ${opts.face} deg`;
 }

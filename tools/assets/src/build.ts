@@ -52,7 +52,7 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
   steps.push(hideParts(doc, entry.hide ?? []));
   steps.push(buildClips(doc, entry.clips));
   if (entry.lockRoot && entry.lockRoot.length > 0) steps.push(lockRootTranslation(doc, entry.lockRoot, entry.rootJoint));
-  steps.push(normaliseUnit(doc, { heightClass: entry.heightClass, face: entry.face ?? 0 }));
+  steps.push(normaliseUnit(doc, { heightClass: entry.heightClass, face: entry.face ?? 0, fit: entry.fit ?? 'height' }));
 
   const simplified = await simplifyToBudget(doc, limits.maxTris);
   steps.push(

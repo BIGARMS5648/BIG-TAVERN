@@ -28,13 +28,13 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
   // Build: frames that pay off when their parts are all bolted on.
   {
     id: 'mc-prototype-one', aspect: '3:2', shot: 'full',
-    subject: 'A young gnome engineer with cropped copper hair and a grease-stained apron crouches on the broad shoulder of her first prototype, a boxy, unpainted iron machine on two thick legs, and tightens the last bolt on a freshly fitted brass part. As the machine is finished, its single eye-lamp blazes to life, and two fresh rolled blueprints are tucked under her arm.',
+    subject: 'A young gnome engineer with cropped copper hair and a grease-stained apron crouches on the broad shoulder of her first prototype, a boxy, unpainted iron machine on two thick legs, and tightens the last bolt on a freshly fitted brass part. As the machine is finished, its single eye-lamp blazes to life, and two fresh rolled blueprints, white line drawings only without any writing, are tucked under her arm.',
     background: 'a test bay in a cramped workshop, chains and oil lamps hanging from low smoke-blackened beams',
   },
   {
     id: 'mc-crank-generator', aspect: '3:2', shot: 'knee',
-    subject: 'A broad dwarf woman mechanic with braided auburn hair and bare, scarred forearms leans her whole weight into the iron crank of a hulking generator, a squat machine of copper coils and a great spinning flywheel on riveted iron legs. Thick copper cables run out from it to both sides of the image, crackling with surging amber light.',
-    background: 'a vaulted generator hall in a foundry, pipes and catwalks fading into soot-dark shadow',
+    subject: 'A broad dwarf woman mechanic with braided auburn hair and bare, scarred forearms leans her whole weight into the iron crank of a hulking power engine, a squat riveted machine built around a great spinning flywheel. Heavy leather drive belts and turning iron shafts run out from it to both sides, toward the dark shapes of other machines at the edges, whose fireboxes flare and vents puff fresh steam as the power reaches them.',
+    background: 'a vaulted engine hall in a foundry, pipes and catwalks fading into soot-dark shadow',
   },
   {
     id: 'mc-unfinished-masterwork', aspect: '3:2', shot: 'full',
@@ -43,7 +43,7 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'mc-spyglass-lens', aspect: '3:2', shot: 'object', focus: 'the brass spyglass lens being clamped onto the machine',
-    subject: 'A heavy brass spyglass lens on a jointed arm, freshly clamped onto the riveted iron head of a hulking machine, its telescoping tubes extending forward and its polished glass catching a bright glint as if peering far ahead. A wrench still hangs from a half-tightened bolt on the new mount, and a coil of copper wire trails from the fitting.',
+    subject: 'A heavy brass spyglass lens on a jointed arm, freshly clamped onto the riveted iron head of a hulking machine, its telescoping tubes extending forward and its polished glass catching a bright glint as if peering far ahead. A wrench still hangs from a half-tightened bolt on the new mount, and fresh oil drips from the fitting.',
     background: 'a rooftop workshop platform at sunset, chimneys and distant hills behind',
   },
   {
@@ -80,7 +80,7 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'mc-punchcard-calculator', aspect: '3:2', shot: 'knee',
-    subject: 'A towering calculating engine on four riveted legs, a cabinet of brass drums, meshing gears and glass valves, coming awake as its eye-lamps flicker on. An older goblin operator with half-moon spectacles and a long leather coat feeds a strip of holed paper into its intake, while two freshly punched paper slips, marked only with rows of holes, shoot out of its output slot.',
+    subject: 'A towering calculating engine on four riveted legs, a cabinet of brass drums, meshing gears and clacking levers, coming awake as its eye-lamps flicker on. An older goblin operator with half-moon spectacles and a long leather coat feeds a strip of holed paper into its intake, while two freshly punched paper slips, marked only with rows of holes, shoot out of its output slot.',
     background: 'a lamplit guild archive of tall shelves and rolled plans, dust floating in the light',
   },
   {
@@ -95,7 +95,7 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'mc-wind-the-spring', aspect: '3:2', shot: 'object', focus: 'the turning winding key',
-    subject: 'A large brass winding key turning in the back of a sleeping iron machine, the open hatch beside it showing the mainspring coiling tight and the gears starting to move. The machine\'s eye-lamp is flickering awake, and the burst of steam from the hatch lifts a single loose blueprint sheet into the air.',
+    subject: 'A large brass winding key turning in the back of a sleeping iron machine, the open hatch beside it showing the mainspring coiling tight and the gears starting to move. The machine\'s eye-lamp is flickering awake, and the burst of steam from the hatch lifts a single loose blueprint sheet, white line drawings only without any writing, into the air.',
     background: 'a quiet workshop at night, a single lantern and racks of tools in shadow',
   },
   {
@@ -122,7 +122,7 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'mc-chain-igniter', aspect: '3:2', shot: 'knee',
-    subject: 'A tall, lean igniter machine of blackened iron with a ring of sparking brass coils around its chest, glowing red-hot. From its shoulders, burning fuse chains whip outward to both sides, flames racing along every link like a chain reaction, as the machine starts to blow apart in a crackling burst of fire.',
+    subject: 'A tall, lean igniter machine of blackened iron with a ring of spinning flint wheels spitting sparks around its chest, glowing red-hot. From its shoulders, burning fuse chains whip outward to both sides, flames racing along every link like a chain reaction, as the machine starts to blow apart in a roaring burst of fire.',
     background: 'a rain-soaked rooftop at night, chimney pots and smoke lit orange by the blaze',
   },
   {
@@ -159,17 +159,17 @@ export const MACHINE_BRIEFS: ArtBrief[] = [
   },
   {
     id: 'mc-auto-toolbox', aspect: '3:2', shot: 'full',
-    subject: 'A heavy walking tool chest of dented iron and oak on four jointed crab legs, its lid flung open and hinged tool arms unfolding from inside with a wrench and pincers. Out of its lower drawer clambers a squat cog automaton with a toothed cog-wheel body and a single amber eye-lamp, freshly assembled and steaming.',
+    subject: 'A walking tool chest as big as an ox cart, built of dented, oil-black iron plate with heavy brass corner straps, stands braced on four thick jointed iron legs like a piece of foundry machinery. Its lid is bolted shut, and two hinged work arms unfold from hatches in its flanks, gripping a heavy wrench and pincers. From a deep drawer in its side clambers a squat cog automaton with a toothed cog-wheel body and a single amber eye-lamp, freshly assembled and steaming.',
     background: 'the back storeroom of a tavern, barrels, crates and the warm glow of a doorway',
   },
   {
     id: 'mc-rivet-gun-shot', aspect: '3:2', shot: 'scene', focus: 'the red-hot rivet in flight',
-    subject: 'Seen past her shoulder, a stout middle-aged gnome riveter in a scorched leather apron fires a heavy brass rivet gun from its swivel mount on a workbench, in a thunderous puff of steam. A single red-hot rivet streaks across the scene trailing sparks and punches straight through a thick oak-and-iron tower shield propped against a pillar, splinters and molten droplets bursting out of the far side.',
-    background: 'a long firing range inside a foundry, brick walls and hanging smoke',
+    subject: 'Seen past her shoulder, a stout middle-aged gnome riveter in a scorched leather apron fires a heavy brass rivet gun from a swivel mount in a thunderous puff of steam. A single red-hot rivet streaks across the scene trailing sparks and punches straight through the riveted chest plate of a hostile iron war machine lumbering toward her, torn metal and molten droplets bursting out of its back as it staggers.',
+    background: 'a smoky workshop courtyard at dusk, a broken gate behind the attacking machine',
   },
   {
     id: 'mc-blueprint-bundle', aspect: '3:2', shot: 'object', focus: 'the blueprint sheets fanning out of the bundle',
-    subject: 'A thick bundle of rolled blueprints bursts its leather tie on a drafting table, the sheets springing open and fanning upward into the air. The deep blue sheets carry only white line drawings of gears, pistons and machine silhouettes, without any writing. A brass compass, a set square and a flickering oil lamp sit beside them.',
+    subject: 'A thick bundle of rolled blueprints bursts its leather tie on a drafting table, the sheets springing open and fanning upward into the air. The deep blue sheets carry only white line drawings of gears, pistons and machine silhouettes, without any writing. A flickering oil lamp beside the bundle lights the rising sheets from below.',
     background: 'a drafting loft in a guildhall, tall arched windows and night outside',
   },
   {

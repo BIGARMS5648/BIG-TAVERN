@@ -4,7 +4,7 @@ import { FORBIDDEN } from './forbidden';
 import { FRONT_JOBS, STAGE1_FACTIONS, stage1Content, stage1Roster } from '../src/index';
 
 const DRAFT_IDS = [
-  'gw-gnome-mechanic', 'gw-goblin-sapper', 'gw-brass-inventor', 'gw-drill-rider', 'gw-gauntlet-girl', 'gw-walker-gunner',
+  'gw-gnome-mechanic', 'gw-gnome-bomber', 'gw-brass-inventor', 'gw-drill-rider', 'gw-gauntlet-girl', 'gw-walker-gunner',
   'ew-toad-warrior', 'ew-beetle-guard', 'ew-flytrap', 'ew-moss-witch', 'ew-bear-forester', 'ew-forest-wyvern',
   'ff-horned-axe', 'ff-north-brawler', 'ff-snow-bear', 'ff-crystal-wolf', 'ff-werewolf', 'ff-frost-troll',
   'ba-bouncer', 'ba-sewer-rat', 'ba-jester', 'ba-smuggler', 'ba-crow-fiend', 'ba-smuggler-boss',
@@ -106,7 +106,7 @@ describe('stage-1 roster', () => {
     // Melee 1; ranged 3-4; documented exceptions: bite attackers (sages) at 2, the walker gunner (a gun-armed front liner) at 4,
     // throwers and casters at 3, the bear forester (melee commander) at 1.
     const expected: Record<string, number> = {
-      'gw-gnome-mechanic': 1, 'gw-goblin-sapper': 3, 'gw-brass-inventor': 4, 'gw-drill-rider': 1, 'gw-gauntlet-girl': 3, 'gw-walker-gunner': 4,
+      'gw-gnome-mechanic': 1, 'gw-gnome-bomber': 3, 'gw-brass-inventor': 4, 'gw-drill-rider': 1, 'gw-gauntlet-girl': 3, 'gw-walker-gunner': 4,
       'ew-toad-warrior': 1, 'ew-beetle-guard': 1, 'ew-flytrap': 2, 'ew-moss-witch': 3, 'ew-bear-forester': 1, 'ew-forest-wyvern': 4,
       'ff-horned-axe': 1, 'ff-north-brawler': 1, 'ff-snow-bear': 1, 'ff-crystal-wolf': 2, 'ff-werewolf': 1, 'ff-frost-troll': 1,
       'ba-bouncer': 1, 'ba-sewer-rat': 1, 'ba-jester': 3, 'ba-smuggler': 4, 'ba-crow-fiend': 1, 'ba-smuggler-boss': 1,

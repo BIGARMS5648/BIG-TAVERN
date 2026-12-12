@@ -57,7 +57,7 @@ const rows: Row[] = [
   },
   {
     // Throws bombs: range 3.
-    id: 'gw-goblin-sapper', name: '고블린 폭파병', faction: 'gearworks', jobs: ['artillery'], cost: 1,
+    id: 'gw-gnome-bomber', name: '노움 폭탄공', faction: 'gearworks', jobs: ['artillery'], cost: 1,
     hp: 92, ad: 105, range: 3, maxMana: 80, startMana: 10,
     skill: skill('꾸러미 폭탄', 'densest', [{ kind: 'damage', dmg: 'magic', amount: { base: t(150, 225, 340), scale: 'ap' }, area: { shape: 'radius', center: 'target', r: 1 } }],
       `가장 밀집한 곳 주변 적에게 마법 피해 ${j(t(150, 225, 340))}.`),

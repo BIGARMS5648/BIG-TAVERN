@@ -1,1 +1,1649 @@
-{ "version": 1, "assets": [] }
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "ual1",
+      "kind": "clipLibrary",
+      "title": "Universal Animation Library (Standard)",
+      "source": {
+        "url": "https://opengameart.org/content/universal-animation-library",
+        "author": "Quaternius",
+        "licence": "CC0-1.0",
+        "licenceQuote": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Animation clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/lib/ual1.glb",
+      "rig": {
+        "family": "rigify",
+        "rest": "nodes"
+      },
+      "changes": ["Build-time input only: its clips are retargeted onto the units that list it; the file itself is never shipped"],
+      "usedBy": [
+        "ba-bouncer",
+        "ba-jester",
+        "ba-smuggler",
+        "ba-smuggler-boss",
+        "ew-bear-forester",
+        "ew-beetle-guard",
+        "ew-toad-warrior",
+        "ff-frost-troll",
+        "ff-horned-axe",
+        "ff-north-brawler",
+        "ff-werewolf",
+        "gw-brass-inventor",
+        "gw-drill-rider",
+        "gw-gauntlet-girl",
+        "gw-gnome-bomber",
+        "gw-gnome-mechanic",
+        "gw-walker-gunner",
+        "masterwork"
+      ]
+    },
+    {
+      "id": "ual2",
+      "kind": "clipLibrary",
+      "title": "Universal Animation Library 2 (Standard)",
+      "source": {
+        "url": "https://opengameart.org/content/universal-animation-library-2",
+        "author": "Quaternius",
+        "licence": "CC0-1.0",
+        "licenceQuote": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Animation clips: Universal Animation Library 2 by Quaternius, CC0"],
+      "file": "assets/source/lib/ual2.glb",
+      "rig": {
+        "family": "unreal",
+        "rest": "nodes"
+      },
+      "changes": ["Build-time input only: its clips are retargeted onto the units that list it; the file itself is never shipped"],
+      "usedBy": ["ba-bouncer", "ba-jester", "ew-bear-forester", "ff-frost-troll", "gw-gnome-bomber"]
+    },
+    {
+      "id": "gw-gnome-mechanic",
+      "kind": "unit",
+      "title": "He Gnome Clockwork- Mechanic",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/42fcd7f7f052465189b098e3a1e29cb9",
+        "author": "milakpro",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: milakpro, CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/gw-gnome-mechanic.glb",
+      "heightClass": "small",
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Sword_Attack"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "CC_Base_Pelvis_03",
+          "spine": "CC_Base_Waist_034",
+          "chest": "CC_Base_Spine01_035",
+          "upperChest": "CC_Base_Spine02_036",
+          "head": "CC_Base_Head_039",
+          "shoulderL": "CC_Base_L_Clavicle_050",
+          "upperArmL": "CC_Base_L_Upperarm_051",
+          "lowerArmL": "CC_Base_L_Forearm_052",
+          "handL": "CC_Base_L_Hand_055",
+          "upperLegL": "CC_Base_L_Thigh_04",
+          "lowerLegL": "CC_Base_L_Calf_05",
+          "footL": "CC_Base_L_Foot_06",
+          "toesL": "CC_Base_L_ToeBase_08",
+          "shoulderR": "CC_Base_R_Clavicle_058",
+          "upperArmR": "CC_Base_R_Upperarm_059",
+          "lowerArmR": "CC_Base_R_Forearm_062",
+          "handR": "CC_Base_R_Hand_066",
+          "upperLegR": "CC_Base_R_Thigh_019",
+          "lowerLegR": "CC_Base_R_Calf_022",
+          "footR": "CC_Base_R_Foot_023",
+          "toesR": "CC_Base_R_ToeBase_024"
+        },
+        "rest": "bind",
+        "hips": "root_01"
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, attack Sword_Attack, death Death01"
+      ],
+      "usedBy": ["gw-gnome-mechanic"]
+    },
+    {
+      "id": "gw-gnome-bomber",
+      "kind": "unit",
+      "title": "He Gnome Clockwork- Mechanic-female",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/7386b132b0c44d1d856b6da5f4dd12cf",
+        "author": "milakpro",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: milakpro, CC BY 4.0", "Retargeted clips: Universal Animation Library and Universal Animation Library 2 by Quaternius, CC0"],
+      "file": "assets/source/gw-gnome-bomber.glb",
+      "heightClass": "small",
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual2",
+            "seq": ["OverhandThrow"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "CC_Base_Pelvis_03",
+          "spine": "CC_Base_Waist_034",
+          "chest": "CC_Base_Spine01_035",
+          "upperChest": "CC_Base_Spine02_036",
+          "head": "CC_Base_Head_039",
+          "shoulderL": "CC_Base_L_Clavicle_050",
+          "upperArmL": "CC_Base_L_Upperarm_051",
+          "lowerArmL": "CC_Base_L_Forearm_052",
+          "handL": "CC_Base_L_Hand_055",
+          "upperLegL": "CC_Base_L_Thigh_04",
+          "lowerLegL": "CC_Base_L_Calf_05",
+          "footL": "CC_Base_L_Foot_06",
+          "toesL": "CC_Base_L_ToeBase_08",
+          "shoulderR": "CC_Base_R_Clavicle_058",
+          "upperArmR": "CC_Base_R_Upperarm_059",
+          "lowerArmR": "CC_Base_R_Forearm_062",
+          "handR": "CC_Base_R_Hand_066",
+          "upperLegR": "CC_Base_R_Thigh_019",
+          "lowerLegR": "CC_Base_R_Calf_022",
+          "footR": "CC_Base_R_Foot_023",
+          "toesR": "CC_Base_R_ToeBase_024"
+        },
+        "rest": "bind",
+        "hips": "root_01"
+      },
+      "recolour": [
+        {
+          "material": "Material_Pbr",
+          "dark": [0.08, 0.03, 0.06],
+          "light": [0.8, 0.5, 0.42]
+        }
+      ],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Recoloured: its single texture (hat, clothes, skin and hair share one atlas) is remapped by luminance onto a crimson ramp, so it reads apart from the gnome mechanic",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, death Death01",
+        "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack OverhandThrow"
+      ],
+      "usedBy": ["gw-gnome-bomber"]
+    },
+    {
+      "id": "gw-brass-inventor",
+      "kind": "unit",
+      "title": "Steampunk Character",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/aefabca9bdcf41548d6435c9ad4b7fcb",
+        "author": "ljungman",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: ljungman, CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/gw-brass-inventor.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Spell_Simple_Enter", "Spell_Simple_Shoot", "Spell_Simple_Exit"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "Character1_Hips_01",
+          "spine": "Character1_Spine_019",
+          "chest": "Character1_Spine1_020",
+          "upperChest": "Character1_Spine2_021",
+          "neck": "Character1_Neck_010",
+          "head": "Character1_Head_00",
+          "shoulderL": "Character1_LeftShoulder_07",
+          "upperArmL": "Character1_LeftArm_02",
+          "lowerArmL": "Character1_LeftForeArm_04",
+          "handL": "Character1_LeftHand_05",
+          "upperLegL": "Character1_LeftUpLeg_09",
+          "lowerLegL": "Character1_LeftLeg_06",
+          "footL": "Character1_LeftFoot_03",
+          "toesL": "Character1_LeftToeBase_08",
+          "shoulderR": "Character1_RightShoulder_016",
+          "upperArmR": "Character1_RightArm_011",
+          "lowerArmR": "Character1_RightForeArm_013",
+          "handR": "Character1_RightHand_014",
+          "upperLegR": "Character1_RightUpLeg_018",
+          "lowerLegR": "Character1_RightLeg_015",
+          "footR": "Character1_RightFoot_012",
+          "toesR": "Character1_RightToeBase_017"
+        },
+        "rest": "bind",
+        "attach": {
+          "Mastergeat_joint_022": "upperChest"
+        }
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, attack Spell_Simple_Enter + Spell_Simple_Shoot + Spell_Simple_Exit, death Death01"
+      ],
+      "usedBy": ["gw-brass-inventor"]
+    },
+    {
+      "id": "gw-drill-rider",
+      "kind": "unit",
+      "title": "Goblin Azerite Excavator",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/946fef5a20f540cd971a1243360985f9",
+        "author": "Batuhan13",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": [
+        "Model: Batuhan13, CC BY 4.0",
+        "Retargeted clips: Universal Animation Library by Quaternius, CC0",
+        "Attack and death clips are code-made (whole-body motion)",
+        "Rider: Goblin by indieptr, CC BY 4.0 (entry gw-goblin-driver)",
+        "Rider lean on attack and drill spin are code-made"
+      ],
+      "file": "assets/source/gw-drill-rider.glb",
+      "heightClass": "normal",
+      "fit": "max",
+      "face": -90,
+      "clips": {
+        "idle": "Machine|Idle",
+        "move": "Machine|Walk",
+        "attack": {
+          "synth": {
+            "kind": "attack"
+          }
+        },
+        "death": {
+          "synth": {
+            "kind": "death"
+          }
+        }
+      },
+      "rider": {
+        "unit": "gw-goblin-driver",
+        "attach": "Root_01",
+        "offset": [-156.38, 1411.33, -24.35],
+        "rotation": [92.5, 40, -5],
+        "scale": 2290.5,
+        "lean": {
+          "bone": "mixamorig:Spine_02",
+          "deg": 28
+        }
+      },
+      "spin": {
+        "node": "Drill_08",
+        "axis": "y",
+        "turns": 3
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Attack and death are code-made whole-body motion (no bone animation)",
+        "The rider lean (forward bend of the spine on attack) and the drill spin are code-made",
+        "The rider (the recoloured goblin, gw-goblin-driver) is merged in and follows the Root_01 node"
+      ],
+      "usedBy": ["gw-drill-rider"]
+    },
+    {
+      "id": "gw-gauntlet-girl",
+      "kind": "unit",
+      "title": "Ara from Ara and Chimera (PunkVerse Game Jam)",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/feba4358d387458a8f442a8aaa402a6b",
+        "author": "SmugglersStudio",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: SmugglersStudio, CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/gw-gauntlet-girl.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": "idle_active",
+        "move": "run_1",
+        "attack": "throw",
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "hips_70",
+          "spine": "spine.01_54",
+          "chest": "spine.02_53",
+          "upperChest": "chest_52",
+          "neck": "neck_3",
+          "head": "head_2",
+          "shoulderL": "shoulder.L_25",
+          "upperArmL": "arm.L_24",
+          "lowerArmL": "forearm.L_23",
+          "handL": "hand.L_22",
+          "upperLegL": "thigh.L_58",
+          "lowerLegL": "leg.L_57",
+          "footL": "foot.L_56",
+          "toesL": "toe.L_55",
+          "shoulderR": "shoulder.R_47",
+          "upperArmR": "arm.R_46",
+          "lowerArmR": "forearm.R_45",
+          "handR": "hand.R_44",
+          "upperLegR": "thigh.R_62",
+          "lowerLegR": "leg.R_61",
+          "footR": "foot.R_60",
+          "toesR": "toe.R_59"
+        },
+        "rest": "bind",
+        "hips": "root_71"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"
+      ],
+      "usedBy": ["gw-gauntlet-girl"]
+    },
+    {
+      "id": "gw-walker-gunner",
+      "kind": "unit",
+      "title": "Steampunk Mech",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/c0d2bbdbf2d34c5e91263cc8c6e13bf2",
+        "author": "EricTheBlock (erictheblock)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": [
+        "Model: EricTheBlock (erictheblock), CC BY 4.0",
+        "Retargeted clips: Universal Animation Library by Quaternius, CC0",
+        "Attack and death clips are code-made (whole-body motion), not part of the source model",
+        "Rider: Goblin by indieptr, CC BY 4.0 (entry gw-goblin-driver)",
+        "Rider lean on attack is code-made"
+      ],
+      "file": "assets/source/gw-walker-gunner.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "synth": {
+            "kind": "attack"
+          }
+        },
+        "death": {
+          "synth": {
+            "kind": "death"
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "Hull_01",
+          "upperLegR": "R.UpperLeg_02",
+          "lowerLegR": "R.LowerLeg_03",
+          "footR": "R.Foot_04",
+          "toesR": "R.toe_06",
+          "upperLegL": "L.UpperLeg_014",
+          "lowerLegL": "L.LowerLeg_015",
+          "footL": "L.Foot_016",
+          "toesL": "L.toe_018"
+        },
+        "modes": {
+          "spine": "delta",
+          "legs": "delta",
+          "feet": "delta",
+          "arms": "delta"
+        },
+        "hipsRotation": "none"
+      },
+      "rider": {
+        "unit": "gw-goblin-driver",
+        "attach": "Hull_01",
+        "offset": [0.293, 3.095, -0.05],
+        "rotation": [-105, 12.5, -5],
+        "scale": 4.188,
+        "lean": {
+          "bone": "mixamorig:Spine_02",
+          "deg": 28
+        }
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Idle and move retargeted onto the legs from a shared library",
+        "Attack and death are code-made whole-body motion (no bone animation)",
+        "The rider lean (forward bend of the spine on attack) is code-made",
+        "The rider (the recoloured goblin, gw-goblin-driver) is merged in and follows the Hull_01 node",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop"
+      ],
+      "usedBy": ["gw-walker-gunner"]
+    },
+    {
+      "id": "ew-toad-warrior",
+      "kind": "unit",
+      "title": "Toad Warrior",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/toad-warrior-93d113fb565e4ccfbf72bfd86a2ead43",
+        "author": "SmugglersStudio",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: SmugglersStudio, CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/ew-toad-warrior.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": "idle",
+        "move": "run",
+        "attack": "attack",
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "CC_Base_Pelvis_00",
+          "spine": "spine_01.x_03",
+          "chest": "spine_02.x_04",
+          "upperChest": "spine_03.x_05",
+          "neck": "neck.x_07",
+          "head": "head.x_08",
+          "shoulderL": "shoulder.l_09",
+          "upperArmL": "arm_stretch.l_010",
+          "lowerArmL": "forearm_stretch.l_013",
+          "handL": "hand.l_017",
+          "upperLegL": "thigh_stretch.l_027",
+          "lowerLegL": "leg_stretch.l_028",
+          "footL": "foot.l_030",
+          "toesL": "toes_01.l_032",
+          "shoulderR": "shoulder.r_018",
+          "upperArmR": "arm_stretch.r_019",
+          "lowerArmR": "forearm_stretch.r_022",
+          "handR": "hand.r_026",
+          "upperLegR": "thigh_stretch.r_042",
+          "lowerLegR": "leg_stretch.r_043",
+          "footR": "foot.r_045",
+          "toesR": "toes_01.r_047"
+        },
+        "rest": "nodes",
+        "hips": "root.x_02"
+      },
+      "changes": ["Scaled, grounded and centred to the unit size", "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"],
+      "usedBy": ["ew-toad-warrior"]
+    },
+    {
+      "id": "ew-beetle-guard",
+      "kind": "unit",
+      "title": "Pteran - Humanoid Beetle",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/pteran-humanoid-beetle-6fe9ab8e42554c83bfc4ae1571007c0d",
+        "author": "HighPolyDensity",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: HighPolyDensity, CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/ew-beetle-guard.glb",
+      "heightClass": "normal",
+      "hide": ["Eyes"],
+      "clips": {
+        "idle": "Idle",
+        "move": "Walk",
+        "attack": "Headbutt",
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "spine_01",
+          "spine": "spine.001_02",
+          "chest": "spine.002_03",
+          "upperChest": "spine.003_04",
+          "neck": "spine.004_05",
+          "head": "spine.006_07",
+          "shoulderL": "shoulder.L_012",
+          "upperArmL": "upper_arm.L_013",
+          "lowerArmL": "forearm.L_014",
+          "handL": "hand.L_015",
+          "upperLegL": "thigh.L_048",
+          "lowerLegL": "shin.1.L_049",
+          "footL": "foot.L_051",
+          "toesL": "toe.L_053",
+          "shoulderR": "shoulder.R_026",
+          "upperArmR": "upper_arm.R_027",
+          "lowerArmR": "forearm.R_028",
+          "handR": "hand.R_029",
+          "upperLegR": "thigh.R_043",
+          "lowerLegR": "shin.1.R_044",
+          "footR": "foot.R_046",
+          "toesR": "toe.R_059"
+        },
+        "rest": "nodes"
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Hidden parts: Eyes",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"
+      ],
+      "usedBy": ["ew-beetle-guard"]
+    },
+    {
+      "id": "ew-flytrap",
+      "kind": "unit",
+      "title": "Plant Monster",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/plant-monster-a38d264b77e148679b364543668eb405",
+        "author": "Adam (shaow798)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": [
+        "Model: Adam (shaow798), CC BY 4.0",
+        "Inspired by the \"Thorns\" of King's Bounty (as stated by the author)",
+        "Death clip is code-made (whole-body motion)"
+      ],
+      "file": "assets/source/ew-flytrap.glb",
+      "heightClass": "normal",
+      "fit": "height",
+      "clips": {
+        "idle": "metarig.001|idle",
+        "move": "metarig.001|walk",
+        "attack": "metarig.001|attack",
+        "death": {
+          "synth": {
+            "kind": "death"
+          }
+        }
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death is code-made whole-body motion (no bone animation); the model has no death clip"
+      ],
+      "usedBy": ["ew-flytrap"]
+    },
+    {
+      "id": "ew-moss-witch",
+      "kind": "unit",
+      "title": "Witch",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/witch-fd9a39890fc64ae8bb3cad97e4a2d4f3",
+        "author": "LxNazarov",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: LxNazarov, CC BY 4.0"],
+      "file": "assets/source/ew-moss-witch.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": "Witch.Skeleton|idle",
+        "move": "Witch.Skeleton|walk",
+        "attack": "Witch.Skeleton|attack",
+        "death": {
+          "take": "Witch.Skeleton|death",
+          "start": 0,
+          "end": 2.7
+        }
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile"
+      ],
+      "usedBy": ["ew-moss-witch"]
+    },
+    {
+      "id": "ew-bear-forester",
+      "kind": "unit",
+      "title": "Forester",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/forester-374ab6e15c0847338ee768eac190cc8f",
+        "author": "BeardenInc",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": [
+        "Model: BeardenInc, CC BY 4.0",
+        "Retargeted clips: Universal Animation Library and Universal Animation Library 2 by Quaternius, CC0"
+      ],
+      "file": "assets/source/ew-bear-forester.glb",
+      "heightClass": "large",
+      "hide": ["soil", "Material #15"],
+      "clips": {
+        "idle": "Take 001",
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual2",
+            "seq": ["Melee_Hook", "Melee_Hook_Rec"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "b_pelvis_03",
+          "spine": "b_belly_010",
+          "chest": "b_chest_011",
+          "neck": "b_neck_012",
+          "head": "b_head_013",
+          "shoulderL": "b_shoulder_left_033",
+          "upperArmL": "b_arm_upper_left_034",
+          "lowerArmL": "b_arm_lower_left_035",
+          "handL": "b_hand_left_036",
+          "upperLegL": "b_leg_upper_left_07",
+          "lowerLegL": "b_leg_lower_left_08",
+          "footL": "b_foot_left_09",
+          "shoulderR": "b_shoulder_right_019",
+          "upperArmR": "b_arm_upper_right_020",
+          "lowerArmR": "b_arm_lower_right_021",
+          "handR": "b_hand_right_022",
+          "upperLegR": "b_leg_upper_right_04",
+          "lowerLegR": "b_leg_lower_right_05",
+          "footR": "b_foot_right_06"
+        },
+        "rest": "take0",
+        "hips": "b_plateau_01"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Hidden parts: soil, Material #15",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): move Walk_Loop, death Death01",
+        "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack Melee_Hook + Melee_Hook_Rec"
+      ],
+      "usedBy": ["ew-bear-forester"]
+    },
+    {
+      "id": "ew-forest-wyvern",
+      "kind": "unit",
+      "title": "Magic Forest Dragon",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/magic-forest-dragon-9e1bcd17aa0f441fbf204fdfc7b8d8f7",
+        "author": "LivindorCreation",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: LivindorCreation, CC BY 4.0"],
+      "file": "assets/source/ew-forest-wyvern.glb",
+      "heightClass": "huge",
+      "fit": "max",
+      "clips": {
+        "idle": "idle",
+        "move": {
+          "take": "travelmove",
+          "start": 0,
+          "end": 2.7
+        },
+        "attack": {
+          "take": "attack_1",
+          "start": 0,
+          "end": 2.0
+        },
+        "death": {
+          "take": "dead",
+          "start": 0,
+          "end": 4.1
+        }
+      },
+      "changes": ["Scaled, grounded and centred to the unit size"],
+      "usedBy": ["ew-forest-wyvern"]
+    },
+    {
+      "id": "ff-horned-axe",
+      "kind": "unit",
+      "title": "Girl barbarian",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/girl-barbarian-01223c7bdc6146c885c4a8fec19447da",
+        "author": "Vlad Chok (whitecrang)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: Vlad Chok (whitecrang), CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/ff-horned-axe.glb",
+      "heightClass": "normal",
+      "hide": ["lambert2", "Skeleton_BB", "Sword"],
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Sword_Attack"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"],
+            "mirror": true
+          }
+        }
+      },
+      "rig": {
+        "family": "biped",
+        "bones": {
+          "upperChest": "Bip001 Spine2_04"
+        },
+        "rest": "nodes",
+        "attach": {
+          "Dummy_Weapon_1_072": "handR",
+          "Dummy_helmet_071": "head"
+        },
+        "hips": "Bip001_00"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Hidden parts: lambert2, Skeleton_BB, Sword",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Death: the retargeted fall is mirrored left to right",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, attack Sword_Attack, death Death01"
+      ],
+      "usedBy": ["ff-horned-axe"]
+    },
+    {
+      "id": "ff-north-brawler",
+      "kind": "unit",
+      "title": "Stylized viking (rigify rig)",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/stylized-viking-rigify-rig-54757df4c7c34a63a0f48916d33fd2f3",
+        "author": "SlagPerch 3D (slagperch3d)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: SlagPerch 3D (slagperch3d), CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/ff-north-brawler.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": {
+          "take": "Idle",
+          "start": 0,
+          "end": 7.9
+        },
+        "move": {
+          "take": "Relaxed_walk",
+          "start": 0,
+          "end": 8.75
+        },
+        "attack": {
+          "take": "Boxing",
+          "start": 5.3,
+          "end": 6.5
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rootJoint": "spine_151",
+      "rig": {
+        "bones": {
+          "hips": "spine_151",
+          "spine": "spine.001_130",
+          "chest": "spine.002_129",
+          "upperChest": "spine.003_127",
+          "neck": "spine.004_70",
+          "head": "spine.006_68",
+          "shoulderL": "shoulder.L_98",
+          "upperArmL": "upper_arm.L_97",
+          "lowerArmL": "forearm.L_96",
+          "handL": "hand.L_95",
+          "upperLegL": "thigh.L_139",
+          "lowerLegL": "shin.L_138",
+          "footL": "foot.L_137",
+          "toesL": "toe.L_134",
+          "shoulderR": "shoulder.R_126",
+          "upperArmR": "upper_arm.R_125",
+          "lowerArmR": "forearm.R_124",
+          "handR": "hand.R_123",
+          "upperLegR": "thigh.R_146",
+          "lowerLegR": "shin.R_145",
+          "footR": "foot.R_144",
+          "toesR": "toe.R_141"
+        },
+        "rest": "nodes"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"
+      ],
+      "usedBy": ["ff-north-brawler"]
+    },
+    {
+      "id": "ff-snow-bear",
+      "kind": "unit",
+      "title": "Bear Animated Cel Shading 3D Model",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/bear-animated-cel-shading-3d-model-3befd34f44924848a75c3217c0bf3d3e",
+        "author": "WildMesh 3D (WildMesh_3D)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: WildMesh 3D (WildMesh_3D), CC BY 4.0"],
+      "file": "assets/source/ff-snow-bear.glb",
+      "heightClass": "large",
+      "fit": "max",
+      "clips": {
+        "idle": "Stand_Idle_01",
+        "move": "Walk",
+        "attack": "Attack_StandAngry_01_High",
+        "death": "Death_Stand_R01"
+      },
+      "lockRoot": ["move", "attack", "death"],
+      "changes": ["Scaled, grounded and centred to the unit size"],
+      "usedBy": ["ff-snow-bear"]
+    },
+    {
+      "id": "ff-crystal-wolf",
+      "kind": "unit",
+      "title": "Magic Wolf",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/magic-wolf-2b183ca4a3984c1385856ca864c7508c",
+        "author": "alice.duarte13 (liiceduarte)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: alice.duarte13 (liiceduarte), CC BY 4.0", "Death clip is code-made (whole-body motion)"],
+      "file": "assets/source/ff-crystal-wolf.glb",
+      "heightClass": "large",
+      "fit": "max",
+      "clips": {
+        "idle": "magic_wolf|Idle",
+        "move": "magic_wolf|walk",
+        "attack": "magic_wolf|claw attack",
+        "death": {
+          "synth": {
+            "kind": "death"
+          }
+        }
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death is code-made whole-body motion (no bone animation); the model has no death clip"
+      ],
+      "usedBy": ["ff-crystal-wolf"]
+    },
+    {
+      "id": "ff-werewolf",
+      "kind": "unit",
+      "title": "Werewolf Stylized Animated",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/werewolf-stylized-animated-16cefdf83e5e457eb6e53f1fbd97edb5",
+        "author": "imitate",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: imitate, CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/ff-werewolf.glb",
+      "heightClass": "large",
+      "clips": {
+        "idle": "Idle",
+        "move": "Run",
+        "attack": "Attack",
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "lockRoot": ["attack"],
+      "rig": {
+        "bones": {
+          "hips": "Pelvis_38",
+          "spine": "Spine1_37",
+          "chest": "Spine2_36",
+          "head": "Head_19",
+          "shoulderL": "shoulder.L_35",
+          "upperArmL": "Arm2.L_34",
+          "lowerArmL": "Arm1.L_33",
+          "handL": "Palm.L_31",
+          "upperLegL": "Leg1.L_9",
+          "lowerLegL": "Leg2.L_8",
+          "footL": "Leg3.L_7",
+          "toesL": "Foot.L_6",
+          "shoulderR": "shoulder.R_27",
+          "upperArmR": "Arm2.R_26",
+          "lowerArmR": "Arm1.R_25",
+          "handR": "Palm.R_23",
+          "upperLegR": "Leg1.R_3",
+          "lowerLegR": "Leg2.R_2",
+          "footR": "Leg3.R_1",
+          "toesR": "Foot.R_0"
+        },
+        "modes": {
+          "legs": "delta",
+          "feet": "delta"
+        },
+        "rest": "bind",
+        "hips": "Root_39"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"
+      ],
+      "usedBy": ["ff-werewolf"]
+    },
+    {
+      "id": "ff-frost-troll",
+      "kind": "unit",
+      "title": "Frost Troll",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/frost-troll-c0b30d5460f54736b0556a552688148c",
+        "author": "MoonBaby2402 (moonbaby2402)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": [
+        "Model: MoonBaby2402 (moonbaby2402), CC BY 4.0",
+        "Retargeted clips: Universal Animation Library and Universal Animation Library 2 by Quaternius, CC0"
+      ],
+      "file": "assets/source/ff-frost-troll.glb",
+      "heightClass": "large",
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual2",
+            "seq": ["Melee_Hook", "Melee_Hook_Rec"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "Mutant:Hips_01",
+          "spine": "Mutant:Spine_02",
+          "chest": "Mutant:Spine1_03",
+          "upperChest": "Mutant:Spine2_04",
+          "neck": "Mutant:Neck_05",
+          "head": "Mutant:Head_06",
+          "shoulderL": "Mutant:LeftShoulder_08",
+          "upperArmL": "Mutant:LeftArm_09",
+          "lowerArmL": "Mutant:LeftForeArm_010",
+          "handL": "Mutant:LeftHand_011",
+          "upperLegL": "Mutant:LeftUpLeg_027",
+          "lowerLegL": "Mutant:LeftLeg_028",
+          "footL": "Mutant:LeftFoot_029",
+          "toesL": "Mutant:LeftToeBase_030",
+          "shoulderR": "Mutant:RightShoulder_012",
+          "upperArmR": "Mutant:RightArm_013",
+          "lowerArmR": "Mutant:RightForeArm_014",
+          "handR": "Mutant:RightHand_015",
+          "upperLegR": "Mutant:RightUpLeg_032",
+          "lowerLegR": "Mutant:RightLeg_033",
+          "footR": "Mutant:RightFoot_034",
+          "toesR": "Mutant:RightToeBase_035"
+        },
+        "rest": "bind"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, death Death01",
+        "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack Melee_Hook + Melee_Hook_Rec"
+      ],
+      "usedBy": ["ff-frost-troll"]
+    },
+    {
+      "id": "ba-bouncer",
+      "kind": "unit",
+      "title": "Old Veteran",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/old-veteran-87349c1ea8fc4a4c9ca06f0899d7f56d",
+        "author": "Splodeman",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: Splodeman, CC BY 4.0", "Retargeted clips: Universal Animation Library and Universal Animation Library 2 by Quaternius, CC0"],
+      "file": "assets/source/ba-bouncer.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": "Take 001",
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual2",
+            "seq": ["Melee_Hook", "Melee_Hook_Rec"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rootJoint": "SkeletonPelvis_01",
+      "rig": {
+        "bones": {
+          "hips": "SkeletonPelvis_01",
+          "spine": "SkeletonSpine1_08",
+          "chest": "SkeletonSpine2_09",
+          "upperChest": "SkeletonRibcage_012",
+          "neck": "SkeletonNeck1_052",
+          "head": "SkeletonHead_054",
+          "shoulderL": "SkeletonLCollarbone_013",
+          "upperArmL": "SkeletonLUpperarm_014",
+          "lowerArmL": "SkeletonLForearm_015",
+          "handL": "SkeletonLPalm_016",
+          "upperLegL": "SkeletonLThigh_02",
+          "lowerLegL": "SkeletonLCalf_03",
+          "footL": "SkeletonLFoot_04",
+          "shoulderR": "SkeletonRCollarbone_033",
+          "upperArmR": "SkeletonRUpperarm_034",
+          "lowerArmR": "SkeletonRForearm_035",
+          "handR": "SkeletonRPalm_036",
+          "upperLegR": "SkeletonRThigh_05",
+          "lowerLegR": "SkeletonRCalf_06",
+          "footR": "SkeletonRFoot_07"
+        },
+        "rest": "bind"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): move Walk_Loop, death Death01",
+        "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack Melee_Hook + Melee_Hook_Rec"
+      ],
+      "usedBy": ["ba-bouncer"]
+    },
+    {
+      "id": "ba-sewer-rat",
+      "kind": "unit",
+      "title": "Evil Giant Rat",
+      "source": {
+        "url": "https://opengameart.org/content/evil-giant-rat",
+        "author": "Cestmir Dammer (CDmir)",
+        "licence": "CC0-1.0",
+        "licenceQuote": "Model: Evil Giant Rat | Author: Cestmir Dammer | Concept: Alan Perreira | License: CC0 - Public Domain | Project: www.kelgar.org",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: Cestmir Dammer (CDmir), CC0", "Concept: Alan Perreira", "Project: www.kelgar.org"],
+      "file": "assets/source/ba-sewer-rat.glb",
+      "heightClass": "normal",
+      "fit": "max",
+      "hide": ["Hair"],
+      "clips": {
+        "idle": "Idle.001",
+        "move": "Walk",
+        "attack": "Attack.000",
+        "death": "Die"
+      },
+      "changes": [
+        "Re-exported from the author's .blend by the research step (materials rebuilt from the packed images, hair blob hidden)",
+        "Scaled, grounded and centred to the unit size"
+      ],
+      "usedBy": ["ba-sewer-rat"]
+    },
+    {
+      "id": "ba-jester",
+      "kind": "unit",
+      "title": "Jester",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/jester-cf3f5ac98ee049e78537cc45776f611a",
+        "author": "chol (ChloeWhittall)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": [
+        "Model: chol (ChloeWhittall), CC BY 4.0",
+        "Retargeted clips: Universal Animation Library and Universal Animation Library 2 by Quaternius, CC0"
+      ],
+      "file": "assets/source/ba-jester.glb",
+      "heightClass": "normal",
+      "hide": ["Material_94"],
+      "clips": {
+        "idle": "Idle",
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual2",
+            "seq": ["Melee_Hook", "Melee_Hook_Rec"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "family": "biped",
+        "bones": {
+          "upperChest": "Bip001 Spine2_06"
+        },
+        "rest": "bind",
+        "hips": "Bip001_01"
+      },
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Hidden parts: Material_94",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): move Walk_Loop, death Death01",
+        "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack Melee_Hook + Melee_Hook_Rec"
+      ],
+      "usedBy": ["ba-jester"]
+    },
+    {
+      "id": "ba-smuggler",
+      "kind": "unit",
+      "title": "Nautical Adventurer - AS3",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/nautical-adventurer-as3-1b7c32db71cc485fb6c606dc4a468f44",
+        "author": "Ceed (frogrot)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: Ceed (frogrot), CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/ba-smuggler.glb",
+      "heightClass": "normal",
+      "hide": ["GeoSphere"],
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Pistol_Shoot"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "Pelvis _01",
+          "spine": "CATRigSpine1_07",
+          "chest": "CATRigSpine2_08",
+          "upperChest": "CATRigHub002_011",
+          "neck": "CATRigSpine1_030",
+          "head": "CATRigSpine2_00",
+          "shoulderL": "CATRigLArmCollarbone_012",
+          "upperArmL": "CATRigLArm1_013",
+          "lowerArmL": "CATRigLArm2_014",
+          "handL": "CATRigLArmPalm_015",
+          "upperLegL": "CATRigLLeg1_02",
+          "lowerLegL": "CATRigLLeg2_03",
+          "footL": "CATRigLLegAnkle_04",
+          "toesL": "CATRigLLegDigit11_05",
+          "shoulderR": "CATRigRArmCollarbone_052",
+          "upperArmR": "CATRigRArm1_053",
+          "lowerArmR": "CATRigRArm2_054",
+          "handR": "CATRigRArmPalm_055",
+          "upperLegR": "CATRigRLeg1_073",
+          "lowerLegR": "CATRigRLeg2_074",
+          "footR": "CATRigRLegAnkle_075",
+          "toesR": "CATRigRLegDigit11_076"
+        },
+        "rest": "nodes"
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Hidden parts: GeoSphere",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, attack Pistol_Shoot, death Death01"
+      ],
+      "usedBy": ["ba-smuggler"]
+    },
+    {
+      "id": "ba-crow-fiend",
+      "kind": "unit",
+      "title": "Big bad Crow",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/big-bad-crow-e2bd71580ba746809dc52d5c68a5ad49",
+        "author": "Adam (shaow798)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: Adam (shaow798), CC BY 4.0", "Death clip is code-made (whole-body motion)"],
+      "file": "assets/source/ba-crow-fiend.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": "rig|idle",
+        "move": "rig|walking",
+        "attack": "rig|attack light",
+        "death": {
+          "synth": {
+            "kind": "death"
+          }
+        }
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death is code-made whole-body motion (no bone animation); the model has no death clip"
+      ],
+      "usedBy": ["ba-crow-fiend"]
+    },
+    {
+      "id": "ba-smuggler-boss",
+      "kind": "unit",
+      "title": "Pirate Captain",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/pirate-captain-bae2223031094f629ad86242e26a37e6",
+        "author": "Shurt (byenbyen)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: Shurt (byenbyen), CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/ba-smuggler-boss.glb",
+      "heightClass": "normal",
+      "clips": {
+        "idle": {
+          "take": "Take 001",
+          "start": 0.1,
+          "end": 3.3
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Sword_Attack"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "CATRigHub001_00",
+          "spine": "CATRigSpine1_015",
+          "chest": "CATRigSpine2_016",
+          "upperChest": "CATRigHub002_017",
+          "neck": "CATRigSpine1_056",
+          "head": "CATRigSpine2_057",
+          "shoulderL": "CATRigLArmCollarbone_018",
+          "upperArmL": "CATRigLArm1_019",
+          "lowerArmL": "CATRigLArm2_020",
+          "handL": "CATRigLArmPalm_021",
+          "upperLegL": "CATRigLLeg1_01",
+          "lowerLegL": "CATRigLLeg2_02",
+          "footL": "CATRigLLegAnkle_03",
+          "toesL": "CATRigLLegDigit11_07",
+          "shoulderR": "CATRigRArmCollarbone_037",
+          "upperArmR": "CATRigRArm1_038",
+          "lowerArmR": "CATRigRArm2_039",
+          "handR": "CATRigRArmPalm_040",
+          "upperLegR": "CATRigRLeg1_08",
+          "lowerLegR": "CATRigRLeg2_09",
+          "footR": "CATRigRLegAnkle_010",
+          "toesR": "CATRigRLegDigit11_011"
+        },
+        "rest": "nodes"
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): move Walk_Loop, attack Sword_Attack, death Death01"
+      ],
+      "usedBy": ["ba-smuggler-boss"]
+    },
+    {
+      "id": "masterwork",
+      "kind": "unit",
+      "title": "Combat Steampunk Robot",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/combat-steampunk-robot-81914abdc5b64b259d36ec7044118949",
+        "author": "Andrei Milin (milinam2002)",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": [
+        "Model: Andrei Milin (milinam2002), CC BY 4.0",
+        "Retargeted clips: Universal Animation Library by Quaternius, CC0",
+        "Attack and death clips are code-made (whole-body motion)"
+      ],
+      "file": "assets/source/masterwork.glb",
+      "heightClass": "huge",
+      "fit": "max",
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Idle_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Walk_Loop"]
+          }
+        },
+        "attack": {
+          "synth": {
+            "kind": "attack"
+          }
+        },
+        "death": {
+          "synth": {
+            "kind": "death"
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "Torso1_01",
+          "upperLegR": "Leg1_R_019",
+          "lowerLegR": "Leg2_R_020",
+          "footR": "Foot_R_023",
+          "upperLegL": "Leg1_L_024",
+          "lowerLegL": "Leg2_L_025",
+          "footL": "Foot_L_028"
+        },
+        "modes": {
+          "spine": "delta",
+          "legs": "delta",
+          "feet": "delta",
+          "arms": "delta"
+        },
+        "hipsRotation": "none",
+        "rest": "nodes"
+      },
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Attack and death are code-made whole-body motion (no bone animation)",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop"
+      ],
+      "usedBy": ["masterwork"]
+    },
+    {
+      "id": "gw-goblin-driver",
+      "kind": "unit",
+      "role": "rider",
+      "title": "Goblin (indieptr), recoloured, seated driver",
+      "source": {
+        "url": "https://sketchfab.com/3d-models/8558296f10c743b78fbd70f907666c42",
+        "author": "indieptr",
+        "licence": "CC-BY-4.0",
+        "licenceQuote": "CC Attribution -- Author must be credited. Commercial use is allowed.",
+        "retrieved": "2026-12-12"
+      },
+      "credits": ["Model: indieptr, CC BY 4.0", "Retargeted clips: Universal Animation Library by Quaternius, CC0"],
+      "file": "assets/source/gw-goblin-driver.glb",
+      "heightClass": "small",
+      "hide": ["Weapon_Claw"],
+      "clips": {
+        "idle": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Driving_Loop"]
+          }
+        },
+        "move": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Driving_Loop"]
+          }
+        },
+        "attack": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Driving_Loop"]
+          }
+        },
+        "death": {
+          "retarget": {
+            "lib": "ual1",
+            "seq": ["Death01"]
+          }
+        }
+      },
+      "rig": {
+        "bones": {
+          "hips": "mixamorig:Hips_01",
+          "spine": "mixamorig:Spine_02",
+          "chest": "mixamorig:Spine1_03",
+          "upperChest": "mixamorig:Spine2_04",
+          "neck": "mixamorig:Neck_05",
+          "head": "mixamorig:Head_06",
+          "shoulderL": "mixamorig:LeftShoulder_08",
+          "upperArmL": "mixamorig:LeftArm_09",
+          "lowerArmL": "mixamorig:LeftForeArm_010",
+          "handL": "mixamorig:LeftHand_011",
+          "upperLegL": "mixamorig:LeftUpLeg_031",
+          "lowerLegL": "mixamorig:LeftLeg_032",
+          "footL": "mixamorig:LeftFoot_033",
+          "toesL": "mixamorig:LeftToeBase_034",
+          "shoulderR": "mixamorig:RightShoulder_019",
+          "upperArmR": "mixamorig:RightArm_020",
+          "lowerArmR": "mixamorig:RightForeArm_021",
+          "handR": "mixamorig:RightHand_022",
+          "upperLegR": "mixamorig:RightUpLeg_036",
+          "lowerLegR": "mixamorig:RightLeg_037",
+          "footR": "mixamorig:RightFoot_038",
+          "toesR": "mixamorig:RightToeBase_039"
+        },
+        "rest": "bind"
+      },
+      "recolour": [
+        {
+          "material": "m_Boots",
+          "dark": [0.098, 0.056, 0.028],
+          "light": [0.294, 0.182, 0.098]
+        },
+        {
+          "material": "m_Legs",
+          "dark": [0.14, 0.098, 0.056],
+          "light": [0.364, 0.266, 0.154]
+        },
+        {
+          "material": "m_Belt",
+          "dark": [0.126, 0.07, 0.035],
+          "light": [0.322, 0.203, 0.098]
+        },
+        {
+          "material": "m_Shirt",
+          "dark": [0.154, 0.105, 0.07],
+          "light": [0.392, 0.287, 0.196]
+        },
+        {
+          "material": "m_Gloves",
+          "dark": [0.084, 0.049, 0.028],
+          "light": [0.252, 0.161, 0.084]
+        },
+        {
+          "material": "m_clawStrap",
+          "dark": [0.21, 0.14, 0.049],
+          "light": [0.56, 0.42, 0.168]
+        },
+        {
+          "material": "m_Mask",
+          "dark": [0.16, 0.07, 0.04],
+          "light": [0.42, 0.2, 0.1]
+        },
+        {
+          "material": "m_Hair",
+          "dark": [0.1, 0.05, 0.03],
+          "light": [0.46, 0.24, 0.1]
+        }
+      ],
+      "changes": [
+        "Clothes and hair recoloured (dark leather, canvas, brass, rust cloth; hair darkened to rust brown) by remapping the luminance of their own textures, so the small driver does not outshine the machine; skin untouched",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Driving_Loop, move Driving_Loop, attack Driving_Loop, death Death01"
+      ],
+      "usedBy": ["gw-drill-rider", "gw-walker-gunner"]
+    }
+  ]
+}

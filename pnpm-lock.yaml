@@ -39,7 +39,11 @@ importers:
 
   packages/engine: {}
 
-  tools/art: {}
+  tools/art:
+    dependencies:
+      '@big-tavern/cards':
+        specifier: workspace:*
+        version: link:../../packages/cards
 
 packages:
 

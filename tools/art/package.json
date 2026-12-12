@@ -2,5 +2,8 @@
   "name": "@big-tavern/art",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@big-tavern/cards": "workspace:*"
+  }
 }

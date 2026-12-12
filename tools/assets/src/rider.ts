@@ -123,6 +123,22 @@ function addSpin(doc: Document, clip: Animation, node: Node, spin: SpinSpec): vo
   replaceTrack(doc, clip, node, 'rotation', times, values);
 }
 
+/** The one machine node a spin turns; throws if the name is missing or not unique. */
+export function findSpinNode(doc: Document, spin: SpinSpec): Node {
+  return uniqueNode(doc, spin.node, 'spin node', 'machine');
+}
+
+/**
+ * Spins the machine part `spin.node` during every attack clip of the document (code-made, so the
+ * attack clip must exist already). The node is looked up first and must be unique, so a bad name
+ * fails before anything changes. Returns the build step text (no leading separator).
+ */
+export function applySpin(doc: Document, spin: SpinSpec, node: Node = findSpinNode(doc, spin)): string {
+  const attacks = doc.getRoot().listAnimations().filter((a) => ATTACK_NAME.test(a.getName()));
+  for (const clip of attacks) addSpin(doc, clip, node, spin);
+  return `spin of "${spin.node}" ${spin.turns} turn(s) about ${spin.axis} during ${attacks.map((a) => a.getName()).join(', ') || 'no attack clip'} (code-made, not part of the source)`;
+}
+
 /**
  * Bends `bone` forward (about the rider's own +X, which pitches +Y toward +Z) by up to `deg` at
  * `lunge` seconds into the clip, eased in and out, composed with the bone's own rotation. The
@@ -158,7 +174,7 @@ function addLean(doc: Document, clip: Animation, bone: Node, riderRoot: Node, de
  */
 export function combineRider(machine: Document, rider: Document, spec: RiderSpec, opts: CombineOptions): string {
   const attach = uniqueNode(machine, spec.attach, 'attach node', 'machine');
-  const spinNode = opts.spin ? uniqueNode(machine, opts.spin.node, 'spin node', 'machine') : null;
+  const spinNode = opts.spin ? findSpinNode(machine, opts.spin) : null; // looked up before the rider's nodes are merged in
   const leanBone = spec.lean ? uniqueNode(rider, spec.lean.bone, 'lean bone', 'rider') : null;
   const riderScene = rider.getRoot().getDefaultScene() ?? rider.getRoot().listScenes()[0];
   if (!riderScene) throw new Error(`rider "${opts.riderId}" has no scene`);
@@ -203,9 +219,9 @@ export function combineRider(machine: Document, rider: Document, spec: RiderSpec
   const machineOnly = all.filter((a) => before.has(a) && !merged.includes(a.getName())).map((a) => a.getName());
 
   // Code-made motion on the attack clips; the spin goes first so the lean sees the spun parent chain.
+  const spinText = opts.spin && spinNode ? applySpin(machine, opts.spin, spinNode) : '';
   const attacks = machine.getRoot().listAnimations().filter((a) => ATTACK_NAME.test(a.getName()));
   for (const clip of attacks) {
-    if (spinNode && opts.spin) addSpin(machine, clip, spinNode, opts.spin);
     if (mappedLean && spec.lean) addLean(machine, clip, mappedLean, riderRoot, spec.lean.deg, opts.lungeTime(clip.getName(), clipDuration(clip)));
   }
 
@@ -216,6 +232,6 @@ export function combineRider(machine: Document, rider: Document, spec: RiderSpec
   if (riderOnly.length > 0) parts.push(`rider only: ${riderOnly.join(', ')}`);
   let text = parts.join('; ');
   if (spec.lean) text += `; lean of "${spec.lean.bone}" ${spec.lean.deg} deg forward at the lunge of ${attacks.map((a) => a.getName()).join(', ') || 'no attack clip'} (code-made, not part of the source)`;
-  if (opts.spin) text += `; spin of "${opts.spin.node}" ${opts.spin.turns} turn(s) about ${opts.spin.axis} during ${attacks.map((a) => a.getName()).join(', ') || 'no attack clip'} (code-made, not part of the source)`;
+  if (spinText) text += `; ${spinText}`;
   return text;
 }

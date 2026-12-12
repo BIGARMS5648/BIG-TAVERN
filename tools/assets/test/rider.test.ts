@@ -166,6 +166,26 @@ describe('buildUnit: a machine with a rider', () => {
     expect(half(0, 1)).toBeLessThan(half(Math.floor(times.getCount() / 2), Math.floor(times.getCount() / 2) + 1));
   });
 
+  it('spins a machine part without a rider, and says so in the step text', async () => {
+    const r = await buildUnit(machine({ rider: undefined }), { root });
+    const doc = await readOut('machine');
+    const spine = named(doc, 'Spine');
+    const sampler = clipOf(doc, 'attack').listChannels().find((c) => c.getTargetNode() === spine && c.getTargetPath() === 'rotation')!.getSampler()!;
+    let total = 0;
+    let prev = quat(sampler.getOutput()!.getElement(0, [0, 0, 0, 1]));
+    for (let k = 1; k < sampler.getInput()!.getCount(); k++) {
+      const q = quat(sampler.getOutput()!.getElement(k, [0, 0, 0, 1]));
+      total += angleBetween(prev, q);
+      prev = q;
+    }
+    expect(Math.abs(total - 1080)).toBeLessThan(2);
+    expect(r.steps.filter((s) => /spin of "Spine" 3 turn\(s\) about y.*attack.*code-made/.test(s))).toHaveLength(1);
+  });
+
+  it('fails clearly when a riderless spin names a missing node', async () => {
+    await expect(buildUnit(machine({ rider: undefined, spin: { node: 'Nope', axis: 'y', turns: 1 } }), { root })).rejects.toThrow(/spin node "Nope"/);
+  });
+
   it('does not write the rider entry as its own unit, and records only the machine', async () => {
     await build();
     expect(existsSync(join(root, 'assets/units/machine.glb'))).toBe(true);

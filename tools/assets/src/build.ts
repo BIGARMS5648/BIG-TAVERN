@@ -20,7 +20,7 @@ import { dropExtraScenes } from './read.js';
 import { updateReport } from './report.js';
 import type { ReportEntry } from './report.js';
 import { recolourTextures } from './recolour.js';
-import { combineRider, lungeTimeOf } from './rider.js';
+import { applySpin, combineRider, lungeTimeOf } from './rider.js';
 import { countTriangles, shareBudget, simplifyToBudget } from './simplify.js';
 import { retargetClips } from './retarget.js';
 import { synthClips } from './synth.js';
@@ -102,6 +102,9 @@ export async function buildUnit(entry: UnitEntry, opts: BuildOptions): Promise<B
     const shared = await shareBudget({ name: 'machine', doc }, { name: 'rider', doc: rider.doc }, limits.maxTris);
     if (shared) steps.push(shared);
     steps.push(combineRider(doc, rider.doc, entry.rider, { riderId: entry.rider.unit, frame, spin: entry.spin, lungeTime: (clip, duration) => lungeTimeOf(entry.clips[clip as ClipName], duration) }));
+  } else if (entry.spin) {
+    // A machine without a rider can still have a part that spins; the attack clip exists after synth.
+    steps.push(applySpin(doc, entry.spin));
   }
 
   const simplified = await simplifyToBudget(doc, limits.maxTris);

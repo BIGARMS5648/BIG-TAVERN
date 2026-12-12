@@ -64,7 +64,7 @@
   - Supply after the strict re-check: elderwood and frostfang each have 9 usable (3 non-humanoid). Backalley has 9 usable, but only 1 is non-humanoid. Gearworks has 9 on paper, but all 5 ready models are VGDC uploads whose Sketchfab field says CC-BY while every description says "Free for personal use". Under the spec's "unclear licence" rule that leaves 4 humanoid retargets and no non-humanoid. These went to the user as the pack request below.
 - [x] If a faction cannot reach 5 usable guests, prepare a pack request (links, licences) for the user before using the reuse rule.
   - User decisions (2026-12-12, "추천안대로 진행"): (1) the five VGDC/MooKorea robots are excluded (unclear licence). (2) Gearworks is filled with the borderline steam machines that lack clips (Steampunk Mech by erictheblock, Steampunk Spiderbot by s4306270, Sphere Bot Rusty by dennish2010 [CC-BY-NC]; SteamBot by Meleagors as a spare). Their missing attack (and death, if missing) clips are made in code as whole-body keyframe motion; the faction contact sheet (checkpoint C) decides whether they pass. (3) Backalley's second non-humanoid: check the CC0 "Evil Giant Rat" from opengameart and use it if it fits.
-- [ ] Follow-up: inspect the gearworks machines' takes (usable idle/move time ranges), prototype the code-made attack and death motions on them, and convert and check the Evil Giant Rat (.blend → glb with scripts disabled). Output feeds Task 5c.
+- [x] Follow-up: inspect the gearworks machines' takes (usable idle/move time ranges), prototype the code-made attack and death motions on them, and convert and check the Evil Giant Rat (.blend → glb with scripts disabled). Output feeds Task 5c.
 
 ### Task 5: `tools/assets` pipeline (in repo, TDD)
 
@@ -91,8 +91,8 @@ Rulings after checkpoint C (2026-12-12, user: "너 알아서 해"):
 
 ### Task 7: Stage-1 roster
 
-- [ ] 7a (tools, TDD): a `combine` step in `tools/assets` that seats a rider unit on a node or bone of a machine unit (offset, rotation, scale), plays the rider's and the machine's clips together under the standard names, adds the approved code-made rider lean on attack and spin of a named machine part, and fits the combined file to the budget; plus clip grounding so no clip's lowest point goes below the floor and death clips can lock their horizontal drift.
+- [x] 7a (tools, TDD): a `combine` step in `tools/assets` that seats a rider unit on a node or bone of a machine unit (offset, rotation, scale), plays the rider's and the machine's clips together under the standard names, adds the approved code-made rider lean on attack and spin of a named machine part, and fits the combined file to the budget; plus clip grounding so no clip's lowest point goes below the floor and death clips can lock their horizontal drift.
 
-- [ ] Map approved models to 24 guests (6 per faction, see the rulings above): Korean name, cost (each faction ≥ 3 cost tiers, front and back present), jobs (every job on ≥ 2 guests), role, one skill from the plan-1A effect primitives with Korean text showing its numbers. Apply §7.3.
-- [ ] Add the roster to `packages/content` (alongside, not replacing, the `시험-` test roster that sim tests use), with the content tests extended to it.
-- [ ] Processed `.glb` files and manifest entries for every guest committed under `assets/`.
+- [x] Map approved models to 24 guests (6 per faction, see the rulings above): Korean name, cost (each faction ≥ 3 cost tiers, front and back present), jobs (every job on ≥ 2 guests), role, one skill from the plan-1A effect primitives with Korean text showing its numbers. Apply §7.3.
+- [x] Add the roster to `packages/content` (alongside, not replacing, the `시험-` test roster that sim tests use), with the content tests extended to it.
+- [x] Processed `.glb` files and manifest entries for every guest committed under `assets/`.

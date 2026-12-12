@@ -77,12 +77,22 @@
 
 ### Task 6: Faction contact sheets (checkpoint C)
 
-- [ ] For each stage-1 faction, render one sheet: every candidate toon-treated at the same scale on a hex, idle and attack frames, name/author/licence under each.
-- [ ] My defect pass per §9.5: unity of style, weight, reads as the faction, clips healthy. Drop or replace failures, re-render.
-- [ ] Show the user the four sheets; get approval per faction (never skip — three looks were rejected before).
+- [x] For each stage-1 faction, render one sheet: every candidate toon-treated at the same scale on a hex, idle and attack frames, name/author/licence under each. (2026-12-12: every candidate built through `tools/assets` at normal limits; one shared camera for all four sheets.)
+- [x] My defect pass per §9.5: unity of style, weight, reads as the faction, clips healthy. Drop or replace failures, re-render. (Two rounds. Tool defects found on the way were fixed in Task 5d. frost-predator dropped: its rig and animation alone exceed 1.5 MB.)
+- [x] Show the user the four sheets; get approval per faction (never skip — three looks were rejected before). (2026-12-12. Gearworks: the user rejected bare machines — "고블린들이 기계를 다루는 땜장이 느낌" — then widened it to any species that reads as a tinkerer, approved the goblin+drill-machine and goblin+mech combinations, and approved a code-made rider lean. Resemblance to other games' characters is fine; only fan art of one specific character is out. On the four final sheets and the open questions the user answered "너 알아서 해"; the picks below are my rulings.)
+
+Rulings after checkpoint C (2026-12-12, user: "너 알아서 해"):
+- Six guests per faction, not five: faction breakpoints are 2/4/6 (`packages/content/src/traits.ts`) and spec §7.3 says about six per faction.
+- gearworks: Ara (SmugglersStudio), goblin driving the Goblin Azerite Excavator (combination), Steampunk Character (ljungman), 3DRT goblin sapper, goblin gunner on the Steampunk Mech (combination), He Gnome Clockwork-Mechanic male (milakpro). The two combinations are the faction's two non-humanoids. Masterwork summon: Combat Steampunk Robot. Reserves: the female gnome mechanic, the Steampunk Spiderbot.
+- elderwood: Witch, Toad Warrior, Forester, Pteran (humanoid beetle), Plant Monster, Magic Forest Dragon. Reserves: Deer, Hawley the Archer, Mushroom Warrior.
+- frostfang: Bear (cel shading), Frost Troll, Werewolf Stylized Animated, Stylized viking, Magic Wolf, Girl barbarian. Reserves: Stylized Nightmarish Werewolf, armoured Werewolf.
+- backalley: Old Veteran, Jester, Pirate Captain, Nautical Adventurer, Big bad Crow, Evil Giant Rat (fit on its length, larger class). The crow-fiend counts as non-humanoid (beast head and wings). Reserves: Human Male Assassin, Goblin (bagatir). The indieptr goblin is not a backalley guest: its body is already used by the two gearworks combinations (reuse cap 2).
+- Code-made whole-body death (the tool's `synth` death) is allowed for non-humanoid guests that have no death clip: Plant Monster, Magic Wolf, Big bad Crow.
 
 ### Task 7: Stage-1 roster
 
-- [ ] Map approved models to ~20 guests (5 per faction): Korean name, cost (each faction ≥ 3 cost tiers, front and back present), jobs (every job on ≥ 2 guests), role, one skill from the plan-1A effect primitives with Korean text showing its numbers. Apply §7.3.
+- [ ] 7a (tools, TDD): a `combine` step in `tools/assets` that seats a rider unit on a node or bone of a machine unit (offset, rotation, scale), plays the rider's and the machine's clips together under the standard names, adds the approved code-made rider lean on attack and spin of a named machine part, and fits the combined file to the budget; plus clip grounding so no clip's lowest point goes below the floor and death clips can lock their horizontal drift.
+
+- [ ] Map approved models to 24 guests (6 per faction, see the rulings above): Korean name, cost (each faction ≥ 3 cost tiers, front and back present), jobs (every job on ≥ 2 guests), role, one skill from the plan-1A effect primitives with Korean text showing its numbers. Apply §7.3.
 - [ ] Add the roster to `packages/content` (alongside, not replacing, the `시험-` test roster that sim tests use), with the content tests extended to it.
 - [ ] Processed `.glb` files and manifest entries for every guest committed under `assets/`.

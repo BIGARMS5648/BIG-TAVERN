@@ -6,9 +6,9 @@ function hour24(hour12: number, pm: boolean): number {
   return (hour12 % 12) + (pm ? 12 : 0);
 }
 
-/** ms since epoch (local wall-clock read as UTC) parsed from a ChatGPT download name, else null. */
+/** ms since epoch (local wall-clock read as UTC) parsed from a ChatGPT download name (the base name when given a path relative to uploads/), else null. */
 export function uploadTime(name: string): number | null {
-  const n = name.normalize('NFC');
+  const n = (name.split('/').pop() ?? name).normalize('NFC');
   const k = KOREAN.exec(n);
   if (k) return Date.UTC(+k[1]!, +k[2]! - 1, +k[3]!, hour24(+k[5]!, k[4] === '오후'), +k[6]!, +k[7]!);
   const e = ENGLISH.exec(n);

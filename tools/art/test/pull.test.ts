@@ -52,4 +52,32 @@ describe('pullInbox', () => {
     expect(() => pullInbox(clone)).toThrow();
     expect(existsSync(join(clone, '.art-inbox', 'keep.txt'))).toBe(true);
   });
+
+  it('skips the extraction while origin/art-inbox is at the commit last extracted (M-e)', () => {
+    const origin = join(tmp, 'origin3.git');
+    const work = join(tmp, 'work3');
+    const clone = join(tmp, 'clone3');
+    git(tmp, 'init', '--bare', origin);
+    git(tmp, 'init', work);
+    git(work, 'checkout', '-b', 'art-inbox');
+    mkdirSync(join(work, 'uploads'));
+    writeFileSync(join(work, 'uploads', 'a.png'), 'x');
+    git(work, 'add', '.');
+    git(work, 'commit', '-m', 'one');
+    git(work, 'push', origin, 'art-inbox');
+    git(tmp, 'clone', origin, clone);
+
+    const dir = pullInbox(clone);
+    writeFileSync(join(clone, '.art-inbox', 'marker.txt'), 'm');
+    pullInbox(clone);
+    expect(existsSync(join(clone, '.art-inbox', 'marker.txt'))).toBe(true);
+
+    writeFileSync(join(work, 'uploads', 'b.png'), 'y');
+    git(work, 'add', '.');
+    git(work, 'commit', '-m', 'two');
+    git(work, 'push', origin, 'art-inbox');
+    pullInbox(clone);
+    expect(existsSync(join(clone, '.art-inbox', 'marker.txt'))).toBe(false);
+    expect(existsSync(join(dir, 'b.png'))).toBe(true);
+  });
 });

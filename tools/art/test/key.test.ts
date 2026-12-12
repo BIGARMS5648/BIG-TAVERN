@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { findPieces, findWindows, keyMagenta } from '../src/intake/key';
+import { findPieces, findWindows, keyMagenta, splitSheet } from '../src/intake/key';
 
 let seed = 7;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -99,5 +99,60 @@ describe('findPieces', () => {
     box(300, 20); box(50, 30); box(200, 250); box(40, 260);
     const p = findPieces(alpha, w, h);
     expect(p.map((r) => [r.x, r.y])).toEqual([[50, 30], [300, 20], [40, 260], [200, 250]]);
+  });
+});
+
+describe('keying keeps violet and pink parts (I5)', () => {
+  const VIOLET: [number, number, number] = [170, 40, 230];
+  const PINK: [number, number, number] = [240, 90, 220];
+  const INK: [number, number, number] = [20, 14, 24];
+  /** Violet gem with an ink outline and a pink highlight, on a noisy magenta sheet. */
+  const gem = (x: number, y: number): [number, number, number] => {
+    const d = Math.hypot(x - 300, y - 300);
+    if (d < 70) return Math.hypot(x - 280, y - 280) < 15 ? PINK : VIOLET;
+    if (d < 78) return INK;
+    return noisyMagenta();
+  };
+
+  it('leaves an enclosed violet gem and its pink highlight opaque and unspilled', async () => {
+    const k = await keyMagenta(await draw(600, 600, gem));
+    const { data } = await sharp(k.png).raw().toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) => (y * k.width + x) * 4;
+    expect([...data.subarray(at(320, 320), at(320, 320) + 4)]).toEqual([...VIOLET, 255]);
+    expect([...data.subarray(at(280, 280), at(280, 280) + 4)]).toEqual([...PINK, 255]);
+    expect(data[at(10, 10) + 3]).toBe(0);
+    expect(findPieces(k.alpha, k.width, k.height)).toHaveLength(1);
+  });
+
+  it('still keys a pure magenta window enclosed by a frame', async () => {
+    const k = await keyMagenta(noisyFrame);
+    expect(k.alpha[500 * k.width + 500]).toBe(0);
+  });
+});
+
+describe('border around a sheet and nested windows (I6)', () => {
+  it('ignores an opaque region touching the edge and reports it', async () => {
+    const BORDER: [number, number, number] = [90, 70, 60];
+    const img = await draw(1536, 1024, (x, y) => {
+      if (x < 12 || y < 12 || x >= 1524 || y >= 1012) return BORDER;
+      for (const cx of [250, 600, 950, 1300]) if (Math.hypot(x - cx, y - 500) < 100) return [128, 128, 128];
+      return noisyMagenta();
+    });
+    const k = await keyMagenta(img);
+    const s = splitSheet(k.alpha, k.width, k.height);
+    expect(s.pieces).toHaveLength(4);
+    expect(s.ignoredEdge).toBe(1);
+    expect(findPieces(k.alpha, k.width, k.height)).toHaveLength(4);
+  });
+
+  it('drops a window that contains another window', async () => {
+    const k = await keyMagenta(await draw(1024, 1024, (x, y) => {
+      const inner = x >= 400 && x < 600 && y >= 400 && y < 600;
+      const outer = x >= 100 && x < 924 && y >= 100 && y < 924;
+      const ring = x >= 300 && x < 700 && y >= 300 && y < 700;
+      return inner ? noisyMagenta() : ring ? DARK : outer ? noisyMagenta() : DARK;
+    }));
+    const w = findWindows(k.alpha, k.width, k.height);
+    expect(w).toEqual([{ x: 400, y: 400, w: 200, h: 200 }]);
   });
 });

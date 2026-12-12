@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PASTE_FILES, UI_IMAGES } from './files';
 import { buildAll } from './intake/build';
-import { checkUploads, proposeMapping, type CheckReport, type Mapping } from './intake/check';
+import { checkUploads, proposeDetailed, type CheckReport, type Mapping } from './intake/check';
 import { uploadTime } from './intake/order';
 import { pullInbox } from './intake/pull';
 import { expectedImages, renderPasteFile } from './paste';
@@ -29,7 +29,7 @@ function pull(): void {
 const untimed = (r: CheckReport) => r.unassigned.filter((f) => uploadTime(f) === null);
 
 function printReport(r: CheckReport): void {
-  console.log(`배정 ${r.assigned.length} / 미배정 ${r.unassigned.length} / 아직 없음 ${r.missing.length} / 비율 틀림 ${r.wrongAspect.length} / 작음 ${r.tooSmall.length} / 중복 ${r.duplicates.length} / 못 읽음 ${r.unreadable.length} / 매핑 문제 ${r.mappingProblems.length}`);
+  console.log(`배정 ${r.assigned.length} / 미배정 ${r.unassigned.length} / 아직 없음 ${r.missing.length} / 비율 틀림 ${r.wrongAspect.length} / 작음 ${r.tooSmall.length} / 중복 ${r.duplicates.length} / 비슷함 ${r.similar.length} / 못 읽음 ${r.unreadable.length} / 매핑 문제 ${r.mappingProblems.length}`);
   const group = (title: string, lines: string[]) => {
     if (lines.length) console.log(`\n${title}\n${lines.map((l) => `  ${l}`).join('\n')}`);
   };
@@ -38,6 +38,7 @@ function printReport(r: CheckReport): void {
   group('비율 틀림', r.wrongAspect.map((w) => `${w.id} <- ${w.file} (${w.ratio.toFixed(3)})`));
   group('작음', r.tooSmall.map((t) => `${t.id} <- ${t.file}`));
   group('중복', r.duplicates.map(([a, b]) => `${a} == ${b}`));
+  group('비슷함(눈으로 확인)', r.similar.map(([a, b]) => `${a} ~ ${b}`));
   group('못 읽음', r.unreadable);
   group('시각 없는 파일 (제안에서 제외됨)', untimed(r));
   group('매핑 문제', r.mappingProblems);
@@ -54,11 +55,12 @@ async function propose(file?: string): Promise<void> {
     process.exit(1);
   }
   const report = await checkUploads(pullInbox(ROOT), loadMapping());
-  const proposal = proposeMapping(report, images);
+  const { mapping: proposal, skippedShape } = proposeDetailed(report, images);
   const pairs = Object.entries(proposal);
   for (const [upload, id] of pairs) console.log(`${upload} -> ${id}`);
   const skipped = untimed(report);
   if (skipped.length) console.log(`시각 없는 파일 ${skipped.length}개는 제안에서 뺌: ${skipped.join(', ')}`);
+  if (skippedShape.length) console.log(`모양이 이 파일의 그림과 달라 제안에서 뺌 ${skippedShape.length}개: ${skippedShape.join(', ')}`);
   console.log(`${pairs.length}쌍 제안 (mapping.json에는 그림을 눈으로 본 뒤 손으로 옮긴다)`);
   writeFileSync(join(ROOT, '.art-inbox', 'proposed.json'), `${JSON.stringify(proposal, null, 2)}\n`);
 }
@@ -68,6 +70,8 @@ async function build(): Promise<void> {
   const mapping = loadMapping();
   printReport(await checkUploads(dir, mapping));
   const r = await buildAll(dir, mapping, join(ROOT, 'assets', 'game'));
+  for (const id of r.removed) console.log(`이전 결과 지움: ${id}`);
+  for (const n of r.notices) console.log(n);
   console.log(r.written.length ? `\n만든 파일 ${r.written.length}개\n${r.written.map((f) => `  ${f}`).join('\n')}` : '\n만든 파일 없음 (배정된 그림이 없음)');
   if (r.problems.length) console.log(`\n문제 ${r.problems.length}개\n${r.problems.map((p) => `  ${p}`).join('\n')}`);
 }

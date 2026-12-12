@@ -1,16 +1,26 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { PASTE_FILES, UI_IMAGES } from '../files';
 import { expectedImages } from '../paste';
 import { checkUploads, type Mapping } from './check';
-import { findPieces, findWindows, keyMagenta, type Rect } from './key';
+import { findWindows, keyMagenta, splitSheet, type Rect } from './key';
 
-export interface BuildResult { written: string[]; problems: string[] }
+export interface BuildResult {
+  written: string[];
+  problems: string[];
+  /** Ids whose earlier output this run no longer produced (files deleted). */
+  removed: string[];
+  /** Things done on purpose that the owner should know (e.g. a border ignored). */
+  notices: string[];
+}
 
 export interface Manifest {
   cards: Record<string, { file: string }>;
   frames: Record<string, { file: string; width: number; height: number; windows: Rect[] }>;
+  /** Whole images used as they are (card back, board). */
+  images: Record<string, { file: string; width: number; height: number }>;
+  /** Pieces cut from the UI sheets. */
   pieces: Record<string, { file: string; width: number; height: number }>;
 }
 
@@ -26,10 +36,21 @@ const SQUARE_IDS = new Set(PASTE_FILES.flatMap(expectedImages).filter((e) => e.a
 const CARD_IDS = new Set(PASTE_FILES.flatMap(expectedImages).map((e) => e.id));
 const UI_IDS = new Set(UI_IMAGES.map((e) => e.id));
 
-function readManifest(path: string): Manifest {
-  const empty: Manifest = { cards: {}, frames: {}, pieces: {} };
-  if (!existsSync(path)) return empty;
-  return { ...empty, ...(JSON.parse(readFileSync(path, 'utf8')) as Partial<Manifest>) };
+const emptyManifest = (): Manifest => ({ cards: {}, frames: {}, images: {}, pieces: {} });
+
+/** Files the earlier manifest listed, by id (a corrupt or missing manifest lists nothing). */
+function previousFiles(path: string): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!existsSync(path)) return out;
+  try {
+    const old = JSON.parse(readFileSync(path, 'utf8')) as Partial<Record<keyof Manifest, Record<string, { file?: unknown }>>>;
+    for (const section of [old.cards, old.frames, old.images, old.pieces]) {
+      for (const [id, e] of Object.entries(section ?? {})) if (typeof e?.file === 'string') out.set(id, e.file);
+    }
+  } catch {
+    // unreadable manifest: nothing to clean up
+  }
+  return out;
 }
 
 function write(outDir: string, rel: string, data: Buffer, result: BuildResult): void {
@@ -39,23 +60,10 @@ function write(outDir: string, rel: string, data: Buffer, result: BuildResult): 
   result.written.push(rel);
 }
 
+/** Square ids become 512x512; the rest keep the whole 3:2 image at 720x480 (the client crops to the frame's measured window). */
 async function buildCard(src: string, id: string, outDir: string, m: Manifest, result: BuildResult): Promise<void> {
-  const meta = await sharp(src).metadata();
-  const w = meta.width!;
-  const h = meta.height!;
-  let box: Rect;
-  let size: [number, number];
-  if (SQUARE_IDS.has(id)) {
-    const side = Math.min(w, h);
-    box = { x: Math.floor((w - side) / 2), y: Math.floor((h - side) / 2), w: side, h: side };
-    size = [512, 512];
-  } else {
-    const cropW = Math.min(w, Math.round((h * 4) / 3));
-    const cropH = Math.min(h, Math.round((w * 3) / 4));
-    box = { x: Math.floor((w - cropW) / 2), y: Math.floor((h - cropH) / 2), w: cropW, h: cropH };
-    size = [640, 480];
-  }
-  const webp = await sharp(src).extract({ left: box.x, top: box.y, width: box.w, height: box.h }).resize(size[0], size[1]).webp({ quality: 82 }).toBuffer();
+  const [w, h] = SQUARE_IDS.has(id) ? [512, 512] : [720, 480];
+  const webp = await sharp(src).resize(w, h, { fit: 'cover' }).webp({ quality: 82 }).toBuffer();
   const file = `cards/${id}.webp`;
   write(outDir, file, webp, result);
   m.cards[id] = { file };
@@ -76,7 +84,8 @@ async function buildFrame(src: string, id: string, outDir: string, m: Manifest, 
 async function buildSheet(src: string, id: string, outDir: string, m: Manifest, result: BuildResult): Promise<void> {
   const names = SHEETS[id]!;
   const k = await keyMagenta(readFileSync(src));
-  const pieces = findPieces(k.alpha, k.width, k.height);
+  const { pieces, ignoredEdge } = splitSheet(k.alpha, k.width, k.height);
+  if (ignoredEdge) result.notices.push(`테두리 무시: ${id}`);
   if (pieces.length !== names.length) {
     result.problems.push(`조각 수가 맞지 않음: ${id} (${pieces.length}/${names.length})`);
     return;
@@ -94,20 +103,22 @@ async function buildSheet(src: string, id: string, outDir: string, m: Manifest, 
 }
 
 async function buildPlain(src: string, id: string, outDir: string, m: Manifest, result: BuildResult): Promise<void> {
-  const [width, height, quality] = id === 'card-back' ? [1024, 1536, 90] : [1920, 0, 85];
-  const img = sharp(src).resize(width, height || undefined, { fit: id === 'card-back' ? 'cover' : 'inside' });
-  const { data, info } = await img.webp({ quality }).toBuffer({ resolveWithObject: true });
+  const img = id === 'card-back'
+    ? sharp(src).resize(1024, 1536, { fit: 'cover' })
+    : sharp(src).resize(1920, undefined, { fit: 'inside', withoutEnlargement: true });
+  const { data, info } = await img.webp({ quality: id === 'card-back' ? 90 : 85 }).toBuffer({ resolveWithObject: true });
   const file = `ui/${id}.webp`;
   write(outDir, file, data, result);
-  m.pieces[id] = { file, width: info.width, height: info.height };
+  m.images[id] = { file, width: info.width, height: info.height };
 }
 
-/** Builds every assigned image by its id; entries merge into <outDir>/manifest.json. */
+/** Builds every assigned image by its id and writes <outDir>/manifest.json fresh from this run; earlier outputs it no longer produces are deleted. */
 export async function buildAll(dir: string, mapping: Mapping, outDir: string): Promise<BuildResult> {
   const report = await checkUploads(dir, mapping);
-  const result: BuildResult = { written: [], problems: [] };
+  const result: BuildResult = { written: [], problems: [], removed: [], notices: [] };
   const manifestPath = join(outDir, 'manifest.json');
-  const manifest = readManifest(manifestPath);
+  const manifest = emptyManifest();
+  const before = previousFiles(manifestPath);
   const byId = new Map<string, string[]>();
   for (const a of report.assigned) byId.set(a.id, [...(byId.get(a.id) ?? []), a.file]);
   for (const [id, files] of byId) {
@@ -118,7 +129,7 @@ export async function buildAll(dir: string, mapping: Mapping, outDir: string): P
     const src = join(dir, files[0]!);
     try {
       if (CARD_IDS.has(id)) await buildCard(src, id, outDir, manifest, result);
-      else if (id.startsWith('frame-') || id === 'hero-frame') await buildFrame(src, id, outDir, manifest, result);
+      else if (UI_IDS.has(id) && (id.startsWith('frame-') || id === 'hero-frame')) await buildFrame(src, id, outDir, manifest, result);
       else if (id in SHEETS) await buildSheet(src, id, outDir, manifest, result);
       else if (id === 'card-back' || id === 'board') await buildPlain(src, id, outDir, manifest, result);
       else if (UI_IDS.has(id)) result.problems.push(`만드는 법을 모름: ${id}`);
@@ -126,7 +137,13 @@ export async function buildAll(dir: string, mapping: Mapping, outDir: string): P
       result.problems.push(`만들지 못함: ${id} (${(e as Error).message})`);
     }
   }
-  if (result.written.length) {
+  const now = new Set(result.written);
+  for (const [id, file] of before) {
+    if (now.has(file) || !/^(cards|ui)\//.test(file) || file.includes('..')) continue;
+    rmSync(join(outDir, file), { force: true });
+    result.removed.push(id);
+  }
+  if (result.written.length || result.removed.length) {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   }

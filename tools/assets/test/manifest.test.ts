@@ -333,3 +333,82 @@ describe('validateManifest: rig.hipsRotation', () => {
     expect(() => validateManifest(withRig({ family: 'humanik', hipsRotation: 'none' }, { idle: 'a', move: 'b', attack: 'c', death: 'd' }))).not.toThrow();
   });
 });
+
+describe('validateManifest: recolour', () => {
+  const rc = (over: Record<string, unknown> = {}) => ({ material: 'cloth', dark: [0.1, 0.1, 0.1], light: [0.8, 0.6, 0.4], ...over });
+  const withRecolour = (recolour: unknown) => manifest(entry({ recolour }));
+
+  it('accepts a list of material ramps with colours in 0..1', () => {
+    expect(() => validateManifest(withRecolour([rc(), rc({ material: 'boots' })]))).not.toThrow();
+  });
+
+  it('rejects an empty list, a non-list, unknown keys and a missing material', () => {
+    expect(errorOf(withRecolour([]))).toMatch(/recolour.*at least one/s);
+    expect(errorOf(withRecolour({ material: 'x' }))).toMatch(/recolour.*array/s);
+    expect(errorOf(withRecolour([rc({ tint: 1 })]))).toMatch(/recolour\[0\].*tint/s);
+    expect(errorOf(withRecolour([rc({ material: '' })]))).toMatch(/recolour\[0\].*material/s);
+  });
+
+  it('rejects colours outside 0..1 or not three numbers', () => {
+    expect(errorOf(withRecolour([rc({ dark: [0, 0, 1.5] })]))).toMatch(/recolour\[0\]\.dark.*0.*1/s);
+    expect(errorOf(withRecolour([rc({ light: [0.5, 0.5] })]))).toMatch(/recolour\[0\]\.light.*three/s);
+    expect(errorOf(withRecolour([rc({ light: [0.5, 'a', 0.5] })]))).toMatch(/recolour\[0\]\.light/s);
+  });
+});
+
+describe('validateManifest: rider, spin, ground, lockDrift', () => {
+  const rider = (over: Record<string, unknown> = {}) => ({ unit: 'driver', attach: 'Root_01', offset: [0, 0.6, -0.1], scale: 0.9, ...over });
+  const driver = (over: Record<string, unknown> = {}) =>
+    entry({ id: 'driver', title: 'Driver', role: 'rider', clips: { idle: 'a', death: 'd' }, ...over });
+  const machine = (over: Record<string, unknown> = {}) => entry({ id: 'machine', rider: rider(), ...over });
+
+  it('accepts a machine with a rider, lean and spin, and a rider entry with only idle and death', () => {
+    const m = machine({
+      rider: rider({ rotation: [0, 180, 0], lean: { bone: 'Spine', deg: 20 } }),
+      spin: { node: 'Drill', axis: 'y', turns: 3 },
+    });
+    expect(() => validateManifest(manifest(m, driver()))).not.toThrow();
+  });
+
+  it('needs the rider to be a unit entry with role "rider" in the same manifest', () => {
+    expect(errorOf(manifest(machine()))).toMatch(/machine.*rider\.unit.*"driver".*not in the manifest/s);
+    expect(errorOf(manifest(machine(), driver({ role: undefined, clips: { idle: 'a', move: 'b', attack: 'c', death: 'd' } })))).toMatch(/rider\.unit.*"driver".*role/s);
+    expect(errorOf(manifest(machine({ rider: rider({ unit: 'machine' }) })))).toMatch(/rider\.unit.*itself|role/s);
+  });
+
+  it('checks the rider fields', () => {
+    expect(errorOf(manifest(machine({ rider: rider({ offset: [0, 1] }) }), driver()))).toMatch(/rider\.offset.*three/s);
+    expect(errorOf(manifest(machine({ rider: rider({ scale: 0 }) }), driver()))).toMatch(/rider\.scale/s);
+    expect(errorOf(manifest(machine({ rider: rider({ attach: '' }) }), driver()))).toMatch(/rider\.attach/s);
+    expect(errorOf(manifest(machine({ rider: rider({ rotation: [0, 0] }) }), driver()))).toMatch(/rider\.rotation.*three/s);
+    expect(errorOf(manifest(machine({ rider: rider({ lean: { bone: 'S' } }) }), driver()))).toMatch(/rider\.lean\.deg/s);
+    expect(errorOf(manifest(machine({ rider: rider({ lean: { deg: 5 } }) }), driver()))).toMatch(/rider\.lean\.bone/s);
+    expect(errorOf(manifest(machine({ rider: rider({ pose: 1 }) }), driver()))).toMatch(/rider\.pose/s);
+  });
+
+  it('checks spin', () => {
+    expect(errorOf(manifest(entry({ spin: { node: 'Drill', axis: 'w', turns: 1 } })))).toMatch(/spin\.axis/s);
+    expect(errorOf(manifest(entry({ spin: { node: '', axis: 'y', turns: 1 } })))).toMatch(/spin\.node/s);
+    expect(errorOf(manifest(entry({ spin: { node: 'D', axis: 'y', turns: 0 } })))).toMatch(/spin\.turns/s);
+  });
+
+  it('lets a rider entry skip move and attack but not idle or death, and keeps it plain', () => {
+    expect(errorOf(manifest(driver({ clips: { idle: 'a' } })))).toMatch(/clips\.death.*required/s);
+    expect(errorOf(manifest(driver({ clips: { death: 'a' } })))).toMatch(/clips\.idle.*required/s);
+    expect(errorOf(manifest(driver({ clips: { idle: 'a', death: { synth: { kind: 'death' } } } })))).toMatch(/clips\.death.*synth.*rider/s);
+    for (const extra of [{ rider: rider() }, { spin: { node: 'a', axis: 'x', turns: 1 } }, { ground: ['idle'] }, { lockDrift: ['death'] }, { face: 90 }, { fit: 'max' }]) {
+      expect(errorOf(manifest(driver(extra), machine()))).toMatch(/driver.*not allowed on a rider/s);
+    }
+  });
+
+  it('rejects an unknown role', () => {
+    expect(errorOf(manifest(entry({ role: 'boss' })))).toMatch(/role/);
+  });
+
+  it('checks ground and lockDrift name clips of the unit; ground may be empty', () => {
+    expect(() => validateManifest(manifest(entry({ ground: [], lockDrift: ['attack'] })))).not.toThrow();
+    expect(errorOf(manifest(entry({ ground: ['cast'] })))).toMatch(/ground.*"cast".*not in clips/s);
+    expect(errorOf(manifest(entry({ lockDrift: 'death' })))).toMatch(/lockDrift.*array/s);
+    expect(errorOf(manifest(entry({ lockDrift: ['dance'] })))).toMatch(/lockDrift.*"dance"/s);
+  });
+});

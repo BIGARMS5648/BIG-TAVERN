@@ -32,7 +32,7 @@ const rotX = (rad: number): Quat => [Math.sin(rad / 2), 0, 0, Math.cos(rad / 2)]
 const rotZ = (rad: number): Quat => [0, 0, Math.sin(rad / 2), Math.cos(rad / 2)];
 
 /** Key times: every frame of the clip at SYNTH_FPS, the clip's end and the given extra times, sorted and deduplicated. */
-function sampleTimes(dur: number, extra: readonly number[]): number[] {
+export function sampleTimes(dur: number, extra: readonly number[]): number[] {
   const all = [0, dur, ...extra];
   for (let f = 1; f / SYNTH_FPS < dur - EPS; f++) all.push(f / SYNTH_FPS);
   all.sort((a, b) => a - b);
@@ -40,7 +40,7 @@ function sampleTimes(dur: number, extra: readonly number[]): number[] {
 }
 
 /** Smoothstep interpolation through keys: values[i] at times[i]. */
-function eased(times: readonly number[], values: readonly number[], t: number): number {
+export function eased(times: readonly number[], values: readonly number[], t: number): number {
   if (t <= times[0]!) return values[0]!;
   for (let i = 0; i < times.length - 1; i++) {
     if (t <= times[i + 1]!) return values[i]! + (values[i + 1]! - values[i]!) * smoothstep((t - times[i]!) / (times[i + 1]! - times[i]!));

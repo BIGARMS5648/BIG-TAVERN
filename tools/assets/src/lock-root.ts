@@ -1,4 +1,4 @@
-import type { Document, Node } from '@gltf-transform/core';
+import type { Animation, AnimationChannel, Document, Node } from '@gltf-transform/core';
 
 function depth(node: Node): number {
   let d = 0;
@@ -36,6 +36,20 @@ export function resolveRootJoint(doc: Document, rootJoint?: string): Node {
   return top[0]!;
 }
 
+/** Pins X/Z of a translation channel to its first key, keeping Y. */
+function pinHorizontal(channel: AnimationChannel): void {
+  const out = channel.getSampler()!.getOutput()!;
+  const first = out.getElement(0, [0, 0, 0]);
+  const v = [0, 0, 0];
+  for (let k = 0; k < out.getCount(); k++) {
+    out.getElement(k, v);
+    out.setElement(k, [first[0] ?? 0, v[1] ?? 0, first[2] ?? 0]);
+  }
+}
+
+const translationOf = (animation: Animation, joint: Node): AnimationChannel | undefined =>
+  animation.listChannels().find((c) => c.getTargetPath() === 'translation' && c.getTargetNode() === joint);
+
 /**
  * Pins the root joint's X/Z translation to its first key on every key of the listed clips,
  * keeping Y. The root joint is resolved once per model (see resolveRootJoint).
@@ -48,15 +62,38 @@ export function lockRootTranslation(doc: Document, clipNames: readonly string[],
   const joint = resolveRootJoint(doc, rootJoint);
   for (const clip of clipNames) {
     const animation = animations.find((a) => a.getName() === clip)!;
-    const channel = animation.listChannels().find((c) => c.getTargetPath() === 'translation' && c.getTargetNode() === joint);
+    const channel = translationOf(animation, joint);
     if (!channel) throw new Error(`lockRoot: clip "${clip}" has no translation channel on root joint "${joint.getName()}"`);
-    const out = channel.getSampler()!.getOutput()!;
-    const first = out.getElement(0, [0, 0, 0]);
-    const v = [0, 0, 0];
-    for (let k = 0; k < out.getCount(); k++) {
-      out.getElement(k, v);
-      out.setElement(k, [first[0] ?? 0, v[1] ?? 0, first[2] ?? 0]);
-    }
+    pinHorizontal(channel);
   }
   return `lockRoot: pinned X/Z of root joint "${joint.getName()}" in ${clipNames.join(', ')}`;
+}
+
+/**
+ * Removes the horizontal travel of the root joint in the listed clips, so the model stays over its
+ * tile: X/Z are pinned to the first key, Y is kept. Unlike lockRoot it runs after synth, on the
+ * finished clips, and a clip whose root joint has no translation (a code-made clip) has no travel
+ * to remove and is left alone. Reuses resolveRootJoint.
+ */
+export function lockDrift(doc: Document, clipNames: readonly string[], rootJoint?: string): string {
+  const animations = doc.getRoot().listAnimations();
+  for (const clip of clipNames) {
+    if (!animations.some((a) => a.getName() === clip)) throw new Error(`lockDrift: clip "${clip}" does not exist`);
+  }
+  const joints = new Set(doc.getRoot().listSkins().flatMap((sk) => sk.listJoints()));
+  const moves = animations.some(
+    (a) => clipNames.includes(a.getName()) && a.listChannels().some((c) => c.getTargetPath() === 'translation' && joints.has(c.getTargetNode()!)),
+  );
+  if (!moves) return `lockDrift: nothing to pin, no joint travels in ${clipNames.join(', ')}`;
+  const joint = resolveRootJoint(doc, rootJoint);
+  const pinned: string[] = [];
+  for (const clip of clipNames) {
+    const channel = translationOf(animations.find((a) => a.getName() === clip)!, joint);
+    if (!channel) continue;
+    pinHorizontal(channel);
+    pinned.push(clip);
+  }
+  return pinned.length > 0
+    ? `lockDrift: removed the X/Z travel of root joint "${joint.getName()}" in ${pinned.join(', ')}`
+    : `lockDrift: nothing to pin, no travel of root joint "${joint.getName()}" in ${clipNames.join(', ')}`;
 }

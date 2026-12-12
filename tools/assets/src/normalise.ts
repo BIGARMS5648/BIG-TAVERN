@@ -1,4 +1,4 @@
-import type { Accessor, Document, Node, Skin } from '@gltf-transform/core';
+import type { Accessor, AnimationSampler, Document, Node, Skin } from '@gltf-transform/core';
 import { HEIGHTS } from './config.js';
 import type { Fit, HeightClass } from './manifest.js';
 
@@ -27,7 +27,7 @@ function apply(m: Mat, x: number, y: number, z: number): [number, number, number
   ];
 }
 
-type WorldOf = (n: Node) => ArrayLike<number>;
+export type WorldOf = (n: Node) => ArrayLike<number>;
 type Trs = { t: [number, number, number]; r: [number, number, number, number]; s: [number, number, number] };
 
 /**
@@ -138,11 +138,34 @@ function slerp(a: readonly number[], b: readonly number[], u: number): [number, 
 }
 
 /**
- * Bounds of the model posed by animation `clipName` at time `t` (seconds): the clip's translation,
- * rotation and scale channels (STEP and LINEAR sampling; CUBICSPLINE reads its keyframe values)
- * replace the nodes' TRS, then the geometry is skinned like bindPoseBounds. The document is not changed.
+ * The value of a channel's sampler at time `t`: STEP and LINEAR sampling (CUBICSPLINE reads its
+ * keyframe values), clamped to the first and last key. Rotations are slerped.
  */
-export function posedBounds(doc: Document, clipName: string, t: number): Bounds {
+export function sampleChannel(sampler: AnimationSampler, path: 'translation' | 'rotation' | 'scale', t: number): number[] | null {
+  const input = sampler.getInput();
+  const output = sampler.getOutput();
+  if (!input || !output || input.getCount() === 0) return null;
+  const n = input.getCount();
+  const width = path === 'rotation' ? 4 : 3;
+  const cubic = sampler.getInterpolation() === 'CUBICSPLINE';
+  const at = (k: number): number[] => output.getElement(cubic ? 3 * k + 1 : k, new Array<number>(width).fill(0));
+  let i = 0;
+  while (i < n - 1 && input.getScalar(i + 1) <= t) i++;
+  let value = at(i);
+  if (sampler.getInterpolation() === 'LINEAR' && i < n - 1 && t > input.getScalar(i)) {
+    const t0 = input.getScalar(i);
+    const u = Math.min(1, (t - t0) / (input.getScalar(i + 1) - t0));
+    const next = at(i + 1);
+    value = path === 'rotation' ? slerp(value, next, u) : value.map((x, c) => x + (next[c]! - x) * u);
+  }
+  return value;
+}
+
+/**
+ * World matrices of the nodes with animation `clipName` sampled at time `t` (seconds): the clip's
+ * translation, rotation and scale channels replace the nodes' TRS. The document is not changed.
+ */
+export function posedWorlds(doc: Document, clipName: string, t: number): WorldOf {
   const clip = doc.getRoot().listAnimations().find((a) => a.getName() === clipName);
   if (!clip) throw new Error(`posedBounds: no clip "${clipName}"`);
   const trs = new Map<Node, Trs>();
@@ -158,23 +181,10 @@ export function posedBounds(doc: Document, clipName: string, t: number): Bounds 
     const node = ch.getTargetNode();
     const sampler = ch.getSampler();
     const path = ch.getTargetPath();
-    const input = sampler?.getInput();
-    const output = sampler?.getOutput();
-    if (!node || !sampler || !input || !output || input.getCount() === 0) continue;
+    if (!node || !sampler) continue;
     if (path !== 'translation' && path !== 'rotation' && path !== 'scale') continue;
-    const n = input.getCount();
-    const width = path === 'rotation' ? 4 : 3;
-    const cubic = sampler.getInterpolation() === 'CUBICSPLINE';
-    const at = (k: number): number[] => output.getElement(cubic ? 3 * k + 1 : k, new Array<number>(width).fill(0));
-    let i = 0;
-    while (i < n - 1 && input.getScalar(i + 1) <= t) i++;
-    let value = at(i);
-    if (sampler.getInterpolation() === 'LINEAR' && i < n - 1 && t > input.getScalar(i)) {
-      const t0 = input.getScalar(i);
-      const u = Math.min(1, (t - t0) / (input.getScalar(i + 1) - t0));
-      const next = at(i + 1);
-      value = path === 'rotation' ? slerp(value, next, u) : value.map((x, c) => x + (next[c]! - x) * u);
-    }
+    const value = sampleChannel(sampler, path, t);
+    if (!value) continue;
     const target = trsOf(node);
     if (path === 'translation') target.t = [value[0]!, value[1]!, value[2]!];
     else if (path === 'scale') target.s = [value[0]!, value[1]!, value[2]!];
@@ -191,7 +201,15 @@ export function posedBounds(doc: Document, clipName: string, t: number): Bounds 
     }
     return m;
   };
-  return geometryBounds(doc, worldOf);
+  return worldOf;
+}
+
+/**
+ * Bounds of the model posed by animation `clipName` at time `t` (seconds), skinned like
+ * bindPoseBounds (see posedWorlds for the pose). The document is not changed.
+ */
+export function posedBounds(doc: Document, clipName: string, t: number): Bounds {
+  return geometryBounds(doc, posedWorlds(doc, clipName, t));
 }
 
 function skinMatrices(skin: Skin, worldOf: WorldOf): number[][] {

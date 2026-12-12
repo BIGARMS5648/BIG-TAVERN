@@ -285,6 +285,51 @@ describe('buildUnit: code-made clips', () => {
   });
 });
 
+describe('buildUnit: recolour, ground and lockDrift', () => {
+  const ramp = { dark: [0.1, 0.05, 0.05], light: [0.9, 0.5, 0.2] } as const;
+
+  it('recolours before the textures step and names the material', async () => {
+    const r = await buildUnit(entry({ recolour: [{ material: 'BODY', dark: [...ramp.dark], light: [...ramp.light] }] }), { root });
+    const names = r.steps.map((x) => x.split(':')[0]);
+    expect(names.indexOf('recolour')).toBeGreaterThan(names.indexOf('clips'));
+    expect(names.indexOf('recolour')).toBeLessThan(names.indexOf('textures'));
+    expect(r.steps.find((x) => x.startsWith('recolour:'))).toContain('body_mat');
+    // the sample texture has blue 128 everywhere; recoloured, blue lies on the ramp between 0.05 and 0.2 (13..51)
+    const px = await sharp((await readOut('sample')).getRoot().listTextures()[0]!.getImage()!).removeAlpha().raw().toBuffer();
+    const blues = Array.from(px).filter((_, i) => i % 3 === 2);
+    expect(blues.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(70);
+  });
+
+  it('fails the build when a recolour pattern matches no material', async () => {
+    await expect(buildUnit(entry({ recolour: [{ material: 'boots', dark: [0, 0, 0], light: [1, 1, 1] }] }), { root })).rejects.toThrow(/"boots".*no material/s);
+  });
+
+  it('grounds every clip by default and says so, and ground: [] turns it off', async () => {
+    const on = await buildUnit(entry(), { root });
+    const step = on.steps.find((x) => x.startsWith('ground:'))!;
+    expect(step).toMatch(/idle \+0\.000/);
+    expect(step).toMatch(/death \+0\.000/);
+    const names = on.steps.map((x) => x.split(':')[0]);
+    expect(names.indexOf('ground')).toBeGreaterThan(names.indexOf('simplify'));
+    expect(names.indexOf('ground')).toBeLessThan(names.indexOf('textures'));
+    const off = await buildUnit(entry({ ground: [] }), { root });
+    expect(off.steps.some((x) => x.startsWith('ground:'))).toBe(false);
+  });
+
+  it('lockDrift keeps the root joint over its tile in the listed clips only', async () => {
+    const r = await buildUnit(entry({ lockDrift: ['death'] }), { root });
+    expect(r.steps.find((x) => x.startsWith('lockDrift:'))).toMatch(/Hips.*death/);
+    const doc = await readOut('sample');
+    const hips = doc.getRoot().listNodes().find((n) => n.getName() === 'Hips')!;
+    const xs = (clip: string): number[] => {
+      const out = doc.getRoot().listAnimations().find((a) => a.getName() === clip)!.listChannels().find((c) => c.getTargetNode() === hips && c.getTargetPath() === 'translation')!.getSampler()!.getOutput()!;
+      return Array.from({ length: out.getCount() }, (_, i) => out.getElement(i, [0, 0, 0])[0]!);
+    };
+    expect(Math.max(...xs('death')) - Math.min(...xs('death'))).toBeLessThan(1e-4);
+    expect(Math.max(...xs('attack')) - Math.min(...xs('attack'))).toBeGreaterThan(0.1); // attack = Take 001 range, still travels
+  });
+});
+
 describe('createLibraryCache', () => {
   it('reads each library once per run and hands out the same document', async () => {
     const cache = createLibraryCache(root, [LIBRARY]);

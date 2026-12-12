@@ -116,6 +116,21 @@ describe('runCli', () => {
     expect(lib.err).toMatch(/"lib" is a clip library/);
   });
 
+  it('build --all builds a machine with its rider and does not write the rider as a unit', async () => {
+    const driver = { ...sampleEntry, id: 'driver', role: 'rider', clips: { idle: 'Take 001', death: 'Run' } };
+    const machine = { ...sampleEntry, id: 'machine', rider: { unit: 'driver', attach: 'Head', offset: [0, 0.5, 0], scale: 0.5 } };
+    manifest([driver, machine]);
+    const r = await run(['build', '--all']);
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+    expect(r.out.trim().split('\n')).toEqual([expect.stringMatching(/^machine: .*clips attack, death, idle, move$/)]);
+    expect(existsSync(join(root, 'assets/units/machine.glb'))).toBe(true);
+    expect(existsSync(join(root, 'assets/units/driver.glb'))).toBe(false);
+    const alone = await run(['build', 'driver']);
+    expect(alone.code).toBe(1);
+    expect(alone.err).toMatch(/"driver" is a rider.*machine/);
+  });
+
   it('build of an unknown id exits 1', async () => {
     manifest([sampleEntry]);
     const r = await run(['build', 'nope']);

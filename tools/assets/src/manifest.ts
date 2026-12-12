@@ -2,6 +2,7 @@
 import { ATTACK_DEFAULTS, ATTACK_NAME } from './attack.js';
 import { FAMILY_PRESETS, REQUIRED_BONES, RETARGET_MODES, RIG_FAMILIES, BODY_PARTS, isCanonicalBone } from './bones.js';
 import type { BodyPart, CanonicalBone, RetargetMode, RigFamily } from './bones.js';
+import { validateClipList, validateRecolour, validateRider, validateSpin } from './manifest-extras.js';
 
 export const LICENCES = [
   'CC0-1.0',
@@ -128,9 +129,61 @@ export type AssetSource = {
   retrieved: string;
 };
 
+export const UNIT_ROLES = ['unit', 'rider'] as const;
+/**
+ * What a unit entry is for. A 'unit' (default) is built into its own GLB. A 'rider' is only a part
+ * of another unit: a machine names it in `rider`, and `build --all` does not write it as a unit of
+ * its own. The entry stays in the manifest, so its source and credits are still listed. A rider
+ * is built through the read, hide, clips (take, range, retarget), lockRoot and recolour steps and
+ * is never normalised on its own, so its `heightClass` is ignored (give its natural class for the
+ * record), and it needs only the clips idle and death.
+ */
+export type UnitRole = (typeof UNIT_ROLES)[number];
+
+/** Recolours the base-colour texture of every material whose name contains `material` (case-insensitive); see recolour.ts. Colours are 0-1 RGB. */
+export type Recolour = { material: string; dark: [number, number, number]; light: [number, number, number] };
+
+/**
+ * A rider (a unit entry with role 'rider') carried by a machine. The rider's root is the origin of
+ * its own file (it is not centred, grounded or scaled first), the machine is fitted on its own and
+ * the rider is merged after that, so the rider never changes the machine's footprint.
+ * - All lengths are in the machine's own model units (the units of its file, before normalise
+ *   scales them), whatever scale the attach node's own transform has; the axes of `offset` and
+ *   `rotation` are those of the attach node, as it stands in the first frame of the machine's idle.
+ * - `scale` is machine units per rider unit: 1 keeps the rider at the size of its file.
+ * - Each standard clip becomes one animation: the machine's channels plus the rider's, the rider's
+ *   time-scaled to the machine clip's duration so loops stay seamless; a clip only one side has is kept as it is.
+ */
+export type RiderSpec = {
+  /** The id of the rider entry in the same manifest. */
+  unit: string;
+  /** Name of the node or bone of the machine (after `hide`) that carries the rider. */
+  attach: string;
+  /** The rider's root position in the attach node's frame. */
+  offset: [number, number, number];
+  /** The rider's [yaw, pitch, roll] in degrees (about the attach frame's Y, X and Z; yaw outermost: R = Ry * Rx * Rz). Default [0, 0, 0]. */
+  rotation?: [number, number, number];
+  scale: number;
+  /**
+   * Code-made forward bend of one rider bone during the machine's attack clips: `deg` at the lunge
+   * time, eased in and out, composed with the rider's own rotation of that bone. Forward is the
+   * rider's +Z after `rotation`. User-approved for gearworks riders.
+   */
+  lean?: { bone: string; deg: number };
+};
+
+/**
+ * A code-made spin of one machine part during the attack clips: `turns` full turns about the
+ * node's local `axis`, eased in and out over the clip, composed with its own rotation.
+ * User-approved for gearworks machines.
+ */
+export type SpinSpec = { node: string; axis: 'x' | 'y' | 'z'; turns: number };
+
 export type UnitEntry = {
   id: string;
   kind: 'unit';
+  /** Default 'unit'. */
+  role?: UnitRole;
   title: string;
   source: AssetSource;
   credits?: string[];
@@ -146,6 +199,19 @@ export type UnitEntry = {
   rootJoint?: string;
   /** Needed by retarget clips. */
   rig?: RigSpec;
+  /** Runs before the textures step (and on a rider before it is merged). */
+  recolour?: Recolour[];
+  /** A rider entry this machine carries; see RiderSpec. */
+  rider?: RiderSpec;
+  /** A machine part that spins during the attack; see SpinSpec. */
+  spin?: SpinSpec;
+  /**
+   * Clips whose lowest point is lifted to the floor wherever the model sinks below y = 0 (see
+   * ground.ts). Default: every clip of the unit; `[]` turns it off.
+   */
+  ground?: ClipName[];
+  /** Clips whose root joint loses its horizontal (x, z) travel, so the model stays over its tile; typically `['death']`. */
+  lockDrift?: ClipName[];
   changes?: string[];
   usedBy: string[];
 };
@@ -188,11 +254,14 @@ function nonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0;
 }
 
-type Err = (field: string, msg: string) => void;
+export type Err = (field: string, msg: string) => void;
 /** A retarget clip seen while validating a unit; its library is checked once every entry is known. */
 type LibraryRef = { err: Err; field: string; lib: string };
+/** A `rider.unit` seen while validating a unit; the rider entry is checked once every entry is known. */
+type RiderRef = { err: Err; unit: string; self: string };
+type Refs = { libraries: LibraryRef[]; riders: RiderRef[] };
 
-function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: string[], refs: LibraryRef[]): void {
+function validateEntry(raw: unknown, index: number, seen: Set<string>, errors: string[], refs: Refs): void {
   if (!isRecord(raw)) {
     errors.push(`assets[${index}]: must be an object`);
     return;
@@ -236,7 +305,16 @@ function validateSourceAndFile(raw: Record<string, unknown>, err: Err): void {
   }
 }
 
-function validateUnit(raw: Record<string, unknown>, err: Err, refs: LibraryRef[]): void {
+/** Fields that a rider entry, which is only a part of another unit, must not have. */
+const NOT_ON_A_RIDER = ['rider', 'spin', 'ground', 'lockDrift', 'face', 'fit'] as const;
+const RIDER_CLIPS: readonly string[] = ['idle', 'death'];
+
+function validateUnit(raw: Record<string, unknown>, err: Err, refs: Refs): void {
+  if (raw.role !== undefined && !(UNIT_ROLES as readonly unknown[]).includes(raw.role)) err('role', `must be one of ${UNIT_ROLES.join(', ')}`);
+  const isRider = raw.role === 'rider';
+  if (isRider) {
+    for (const key of NOT_ON_A_RIDER) if (raw[key] !== undefined) err(key, 'is not allowed on a rider (it is a part of another unit, not built on its own)');
+  }
   if (raw.credits !== undefined && !isStringArray(raw.credits)) err('credits', 'must be an array of strings');
   if (!(HEIGHT_CLASSES as readonly unknown[]).includes(raw.heightClass)) {
     err('heightClass', `must be one of ${HEIGHT_CLASSES.join(', ')}`);
@@ -261,13 +339,14 @@ function validateUnit(raw: Record<string, unknown>, err: Err, refs: LibraryRef[]
         continue;
       }
       validateClipSource(value, name, `clips.${name}`, err);
+      if (isRider && clipSourceKind(value) === 'synth') err(`clips.${name}`, 'is a synth clip, which a rider cannot have (synth moves the whole unit, so it belongs to the machine)');
       if (clipSourceKind(value) === 'retarget') {
         retargets++;
         const lib = (value as { retarget: Record<string, unknown> }).retarget.lib;
-        if (nonEmptyString(lib)) refs.push({ err, field: `clips.${name}`, lib });
+        if (nonEmptyString(lib)) refs.libraries.push({ err, field: `clips.${name}`, lib });
       }
     }
-    for (const req of REQUIRED_CLIPS) {
+    for (const req of isRider ? RIDER_CLIPS : REQUIRED_CLIPS) {
       if (!(req in raw.clips)) err(`clips.${req}`, 'is required');
     }
   }
@@ -286,6 +365,15 @@ function validateUnit(raw: Record<string, unknown>, err: Err, refs: LibraryRef[]
 
   if (raw.rig !== undefined) validateRig(raw.rig, err);
   else if (retargets > 0) err('rig', 'is required on a unit with retarget clips');
+
+  if (raw.recolour !== undefined) validateRecolour(raw.recolour, err);
+  if (raw.rider !== undefined) {
+    const unit = validateRider(raw.rider, err);
+    if (unit !== undefined && !isRider) refs.riders.push({ err, unit, self: typeof raw.id === 'string' ? raw.id : '' });
+  }
+  if (raw.spin !== undefined) validateSpin(raw.spin, err);
+  if (raw.ground !== undefined) validateClipList(raw.ground, 'ground', clipNames, err);
+  if (raw.lockDrift !== undefined) validateClipList(raw.lockDrift, 'lockDrift', clipNames, err);
 }
 
 const RIG_KEYS: ReadonlySet<string> = new Set(['family', 'bones', 'hips', 'rest', 'modes', 'attach', 'hipsRotation']);
@@ -448,13 +536,18 @@ export function validateManifest(json: unknown): Manifest {
   if (!Array.isArray(json.assets)) errors.push('manifest: assets must be an array');
   else {
     const seen = new Set<string>();
-    const refs: LibraryRef[] = [];
+    const refs: Refs = { libraries: [], riders: [] };
     json.assets.forEach((e, i) => validateEntry(e, i, seen, errors, refs));
-    const libraries = new Set(
-      json.assets.filter((e): e is Record<string, unknown> => isRecord(e) && e.kind === 'clipLibrary').map((e) => e.id),
-    );
-    for (const ref of refs) {
+    const records = json.assets.filter(isRecord);
+    const libraries = new Set(records.filter((e) => e.kind === 'clipLibrary').map((e) => e.id));
+    for (const ref of refs.libraries) {
       if (!libraries.has(ref.lib)) ref.err(ref.field, `retargets from "${ref.lib}", which is not a clipLibrary entry`);
+    }
+    for (const ref of refs.riders) {
+      const target = records.find((e) => e.id === ref.unit);
+      if (ref.unit === ref.self) ref.err('rider.unit', 'names the unit itself; a machine cannot carry itself');
+      else if (!target) ref.err('rider.unit', `names "${ref.unit}", which is not in the manifest`);
+      else if (target.kind !== 'unit' || target.role !== 'rider') ref.err('rider.unit', `names "${ref.unit}", which is not a unit entry with role "rider"`);
     }
   }
   if (errors.length > 0) throw new Error(`invalid manifest:\n${errors.map((e) => `  - ${e}`).join('\n')}`);

@@ -57,13 +57,17 @@ export async function runCli(argv: string[], env: CliEnv): Promise<number> {
     const named = manifest.assets.find((a) => a.id === target);
     if (target !== '--all' && !named) return fail(`no asset with id "${target}" in the manifest`);
     if (named && !isUnit(named)) return fail(`"${target}" is a clip library; only units are built`);
-    const entries = manifest.assets.filter(isUnit).filter((a) => target === '--all' || a.id === target);
+    if (named && isUnit(named) && named.role === 'rider') return fail(`"${target}" is a rider: it is built into the machine that carries it; build that machine`);
+    const units = manifest.assets.filter(isUnit);
+    // Riders are never written as units of their own; the machines that carry them get them by id.
+    const riders = new Map(units.filter((a) => a.role === 'rider').map((a) => [a.id, a] as const));
+    const entries = units.filter((a) => a.role !== 'rider').filter((a) => target === '--all' || a.id === target);
     // One cache per run: each clip library is read once.
     const libraries = createLibraryCache(env.root, manifest.assets.filter(isClipLibrary));
     let failed = 0;
     for (const entry of entries) {
       try {
-        const r = await buildUnit(entry, { root: env.root, libraries });
+        const r = await buildUnit(entry, { root: env.root, libraries, riders });
         line(`${r.id}: ${r.tris} tris, ${r.bytes} bytes, clips ${r.clips.map((c) => c.name).join(', ')}`);
       } catch (e) {
         failed++;

@@ -1,11 +1,10 @@
 import { buildContentDb } from '@big-tavern/sim';
 import type { ContentDb, EffectDef, SkillDef, Tri, UnitDef } from '@big-tavern/sim';
-import { baseContent } from '../index';
+import { baseContent } from '../base';
+import { FRONT_JOBS } from '../traits';
 import { plainStats } from '../summons';
 
 // Provisional guests for engine tests and balance work. Not the shipped roster.
-
-const FRONT_JOBS = new Set(['shieldbearer', 'duelist', 'berserker', 'blademaster', 'commander']);
 
 const t = (a: number, b: number, c: number): Tri => [a, b, c];
 const j = (x: Tri): string => x.join('/');

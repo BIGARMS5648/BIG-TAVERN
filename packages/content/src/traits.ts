@@ -139,3 +139,6 @@ export const traits: TraitDef[] = [
     { adBonusBp: [1500, 2500, 4000] },
   ),
 ];
+
+/** Jobs that stand in the front line. */
+export const FRONT_JOBS: ReadonlySet<string> = new Set(['shieldbearer', 'duelist', 'berserker', 'blademaster', 'commander']);

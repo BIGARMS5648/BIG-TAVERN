@@ -1,12 +1,11 @@
 import { buildContentDb } from '@big-tavern/sim';
 import type { ContentDb, EffectDef, SkillDef, Tri, UnitDef } from '@big-tavern/sim';
-import { baseContent } from './index';
+import { baseContent } from './base';
 import { plainStats } from './summons';
+import { FRONT_JOBS } from './traits';
 
 // The stage-1 guests: 24 of them, 6 per faction. Stats follow the test roster's curves
 // per cost and line, nudged by `hp`/`ad`/`as` percentages to fit each creature.
-
-const FRONT_JOBS = new Set(['shieldbearer', 'duelist', 'berserker', 'blademaster', 'commander']);
 
 const t = (a: number, b: number, c: number): Tri => [a, b, c];
 const j = (x: Tri): string => x.join('/');
@@ -38,8 +37,14 @@ type Row = {
   skill: SkillDef;
 };
 
+/** `{tN}` in the text becomes the tick duration of effect N, so text and data cannot drift. */
 function skill(name: string, target: SkillDef['target'], effects: EffectDef[], text: string): SkillDef {
-  return { name, target, effects, text };
+  const filled = text.replace(/\{t(\d)\}/g, (_, i: string) => {
+    const e = effects[Number(i)];
+    if (e === undefined || (e.kind !== 'shield' && e.kind !== 'buff')) throw new Error(`skill ${name}: no ticks on effect ${i}`);
+    return String(e.ticks);
+  });
+  return { name, target, effects, text: filled };
 }
 
 const rows: Row[] = [
@@ -48,7 +53,7 @@ const rows: Row[] = [
     id: 'gw-gnome-mechanic', name: '노움 정비공', faction: 'gearworks', jobs: ['shieldbearer'], cost: 1,
     hp: 105, range: 1, maxMana: 60, startMana: 0,
     skill: skill('수리 태세', 'self', [{ kind: 'shield', amount: { base: t(200, 300, 450), scale: 'flat' }, ticks: 100, area: { shape: 'self' } }],
-      `${j(t(200, 300, 450))}의 보호막을 100틱 동안 얻는다.`),
+      `${j(t(200, 300, 450))}의 보호막을 {t0}틱 동안 얻는다.`),
   },
   {
     // Throws bombs: range 3.
@@ -84,7 +89,7 @@ const rows: Row[] = [
     skill: skill('일제 사격', 'densest', [
       { kind: 'shield', amount: { base: t(200, 300, 450), scale: 'flat' }, ticks: 100, area: { shape: 'self' } },
       { kind: 'damage', dmg: 'magic', amount: { base: t(220, 330, 500), scale: 'ap' }, area: { shape: 'radius', center: 'target', r: 1 } },
-    ], `${j(t(200, 300, 450))}의 보호막을 100틱 동안 얻고, 가장 밀집한 곳 주변 적에게 마법 피해 ${j(t(220, 330, 500))}.`),
+    ], `${j(t(200, 300, 450))}의 보호막을 {t0}틱 동안 얻고, 가장 밀집한 곳 주변 적에게 마법 피해 ${j(t(220, 330, 500))}.`),
   },
   // elderwood
   {
@@ -97,7 +102,7 @@ const rows: Row[] = [
     id: 'ew-beetle-guard', name: '갑충 파수꾼', faction: 'elderwood', jobs: ['shieldbearer'], cost: 1,
     hp: 108, ad: 94, as: 94, range: 1, maxMana: 60, startMana: 10,
     skill: skill('껍질 굳히기', 'self', [{ kind: 'buff', stat: 'armor', amount: { base: t(25, 40, 60), scale: 'flat' }, ticks: 100, area: { shape: 'self' } }],
-      `방어력이 100틱 동안 ${j(t(25, 40, 60))} 오른다.`),
+      `방어력이 {t0}틱 동안 ${j(t(25, 40, 60))} 오른다.`),
   },
   {
     // Bites: reach 2.
@@ -121,7 +126,7 @@ const rows: Row[] = [
     skill: skill('숲의 포효', 'lowestHpAlly', [
       { kind: 'heal', amount: { base: t(200, 300, 450), scale: 'ap' }, area: { shape: 'target' } },
       { kind: 'buff', stat: 'ad', amount: { base: t(8, 12, 20), scale: 'flat' }, ticks: 100, area: { shape: 'allAllies' } },
-    ], `체력이 가장 낮은 아군을 ${j(t(200, 300, 450))}만큼 치유하고, 모든 아군의 공격력이 100틱 동안 ${j(t(8, 12, 20))} 오른다.`),
+    ], `체력이 가장 낮은 아군을 ${j(t(200, 300, 450))}만큼 치유하고, 모든 아군의 공격력이 {t1}틱 동안 ${j(t(8, 12, 20))} 오른다.`),
   },
   {
     id: 'ew-forest-wyvern', name: '숲 비룡', faction: 'elderwood', jobs: ['artillery'], cost: 4,
@@ -134,7 +139,7 @@ const rows: Row[] = [
     id: 'ff-horned-axe', name: '뿔투구 도끼전사', faction: 'frostfang', jobs: ['berserker'], cost: 1,
     ad: 106, range: 1, maxMana: 60, startMana: 0,
     skill: skill('도끼 광란', 'self', [{ kind: 'buff', stat: 'asBp', amount: { base: t(2500, 3800, 5500), scale: 'flat' }, ticks: 80, area: { shape: 'self' } }],
-      `80틱 동안 공격 속도가 ${j(t(2500, 3800, 5500))}bp 오른다.`),
+      `{t0}틱 동안 공격 속도가 ${j(t(2500, 3800, 5500))}bp 오른다.`),
   },
   {
     id: 'ff-north-brawler', name: '북방 맨주먹꾼', faction: 'frostfang', jobs: ['duelist'], cost: 1,
@@ -150,7 +155,7 @@ const rows: Row[] = [
     skill: skill('곰의 일격', 'self', [
       { kind: 'shield', amount: { base: t(250, 380, 560), scale: 'flat' }, ticks: 100, area: { shape: 'self' } },
       { kind: 'damage', dmg: 'physical', amount: { base: t(8000, 12000, 18000), scale: 'adBp' }, area: { shape: 'radius', center: 'self', r: 1 } },
-    ], `${j(t(250, 380, 560))}의 보호막을 100틱 동안 얻고, 주변 적에게 공격력의 ${j(pct(t(8000, 12000, 18000)))}%만큼 물리 피해.`),
+    ], `${j(t(250, 380, 560))}의 보호막을 {t0}틱 동안 얻고, 주변 적에게 공격력의 ${j(pct(t(8000, 12000, 18000)))}%만큼 물리 피해.`),
   },
   {
     // Bites: reach 2.
@@ -173,14 +178,14 @@ const rows: Row[] = [
     skill: skill('얼음 내려치기', 'self', [
       { kind: 'shield', amount: { base: t(300, 450, 680), scale: 'flat' }, ticks: 120, area: { shape: 'self' } },
       { kind: 'stun', ticks: t(20, 30, 40), area: { shape: 'radius', center: 'self', r: 1 } },
-    ], `${j(t(300, 450, 680))}의 보호막을 120틱 동안 얻고, 주변 적을 ${j(t(20, 30, 40))}틱 동안 기절시킨다.`),
+    ], `${j(t(300, 450, 680))}의 보호막을 {t0}틱 동안 얻고, 주변 적을 ${j(t(20, 30, 40))}틱 동안 기절시킨다.`),
   },
   // backalley
   {
     id: 'ba-bouncer', name: '늙은 문지기', faction: 'backalley', jobs: ['shieldbearer'], cost: 1,
     hp: 108, as: 92, range: 1, maxMana: 60, startMana: 0,
     skill: skill('문 걸어 잠그기', 'self', [{ kind: 'shield', amount: { base: t(220, 330, 500), scale: 'flat' }, ticks: 120, area: { shape: 'self' } }],
-      `${j(t(220, 330, 500))}의 보호막을 120틱 동안 얻는다.`),
+      `${j(t(220, 330, 500))}의 보호막을 {t0}틱 동안 얻는다.`),
   },
   {
     id: 'ba-sewer-rat', name: '하수구 큰쥐', faction: 'backalley', jobs: ['blademaster'], cost: 1,
@@ -208,8 +213,9 @@ const rows: Row[] = [
     hp: 98, ad: 106, as: 104, range: 1, maxMana: 90, startMana: 0,
     skill: skill('급강하', 'farthest', [
       { kind: 'leap', to: 'farthestEnemy' },
-      { kind: 'damage', dmg: 'physical', amount: { base: t(18000, 27000, 40000), scale: 'adBp' }, area: { shape: 'radius', center: 'self', r: 1 } },
-    ], `가장 먼 적에게 뛰어들어 주변 적에게 공격력의 ${j(pct(t(18000, 27000, 40000)))}%만큼 물리 피해.`),
+      { kind: 'damage', dmg: 'physical', amount: { base: t(26000, 39000, 58000), scale: 'adBp' }, area: { shape: 'target' } },
+      { kind: 'stun', ticks: t(10, 15, 20), area: { shape: 'target' } },
+    ], `가장 먼 적에게 내리꽂혀 공격력의 ${j(pct(t(26000, 39000, 58000)))}%만큼 물리 피해를 주고 ${j(t(10, 15, 20))}틱 동안 기절시킨다.`),
   },
   {
     id: 'ba-smuggler-boss', name: '밀수단 두목', faction: 'backalley', jobs: ['commander'], cost: 4,
@@ -217,7 +223,7 @@ const rows: Row[] = [
     skill: skill('약탈 명령', 'self', [
       { kind: 'buff', stat: 'ad', amount: { base: t(15, 22, 35), scale: 'flat' }, ticks: 100, area: { shape: 'allAllies' } },
       { kind: 'shield', amount: { base: t(200, 300, 450), scale: 'flat' }, ticks: 120, area: { shape: 'allAllies' } },
-    ], `모든 아군의 공격력이 100틱 동안 ${j(t(15, 22, 35))} 오르고, ${j(t(200, 300, 450))}의 보호막을 120틱 동안 얻는다.`),
+    ], `모든 아군의 공격력이 {t0}틱 동안 ${j(t(15, 22, 35))} 오르고, ${j(t(200, 300, 450))}의 보호막을 {t1}틱 동안 얻는다.`),
   },
 ];
 

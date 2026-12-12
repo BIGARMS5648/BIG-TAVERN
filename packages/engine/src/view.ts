@@ -6,7 +6,7 @@ export type PlayerView = GameState & { viewer: PlayerId };
 /**
  * What player `p` may know. The rng is zeroed, the opponent's hand and traps and both decks lose
  * their card ids (entity ids and counts stay). Decks are listed sorted by entity id: ids are
- * assigned in decklist order before the shuffle, so the array order would reveal the draw order.
+ * assigned in shuffled order (see createGame), so the array order would reveal the draw order.
  */
 export function viewFor(s: GameState, p: PlayerId): PlayerView {
   const v = structuredClone(s) as PlayerView;

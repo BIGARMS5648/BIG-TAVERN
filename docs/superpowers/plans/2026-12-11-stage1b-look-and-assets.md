@@ -68,12 +68,12 @@
 
 ### Task 5: `tools/assets` pipeline (in repo, TDD)
 
-- [ ] `tools/assets` package: `normalize` (height class small/normal/large/huge, feet at y = 0, facing +Z), `renameClips` (per-model map from the manifest), `prune`, texture resize ≤ 1024 + compression, mesh compression, `budget` check; CLI `pnpm assets build <id>`.
-- [ ] `assets/manifest.json` schema + validation test (required fields, licence whitelist, clip map covers the 4 required clips).
-- [ ] Tests on a small CC0 sample model checked into `tools/assets/test/fixtures/`.
-- [ ] Clip map entries can name a time range inside a take (`{ take, start, end }`), for models whose clips come as one long take.
-- [ ] 5b: a `retarget` step that ports the Task 4 Node + three.js retarget (bone maps for Rigify DEF-*, Unreal, HumanIK and Biped names; per-bone rest correction; two-bone foot IK; floor clamp) and applies the CC0 Universal Animation Library clips named in the manifest.
-- [ ] 5c: a `synthClips` step for models without an attack or death clip (user-approved 2026-12-12 for gearworks): whole-body keyframe tracks on the root node (attack: wind-up, lunge toward +Z and recoil; death: tilt and sink), parameters per model in the manifest, and a `synth` flag so the credits and the contact sheet can tell them apart.
+- [x] `tools/assets` package: `normalize` (height class small/normal/large/huge, feet at y = 0, facing +Z), `renameClips` (per-model map from the manifest), `prune`, texture resize ≤ 1024 + compression, mesh compression, `budget` check; CLI `pnpm assets build <id>`.
+- [x] `assets/manifest.json` schema + validation test (required fields, licence whitelist, clip map covers the 4 required clips).
+- [x] Tests on a small CC0 sample model checked into `tools/assets/test/fixtures/`.
+- [x] Clip map entries can name a time range inside a take (`{ take, start, end }`), for models whose clips come as one long take.
+- [x] 5b: a `retarget` step that ports the Task 4 Node + three.js retarget (bone maps for Rigify DEF-*, Unreal, HumanIK and Biped names; per-bone rest correction; two-bone foot IK; floor clamp) and applies the CC0 Universal Animation Library clips named in the manifest.
+- [x] 5c: a `synthClips` step for models without an attack or death clip (user-approved 2026-12-12 for gearworks): whole-body keyframe tracks on the root node (attack: wind-up, lunge toward +Z and recoil; death: roll about the bounds centre and come to rest on the floor, optional flip onto the back), parameters per model in the manifest, and a `synth` flag so the credits and the contact sheet can tell them apart.
 
 ### Task 6: Faction contact sheets (checkpoint C)
 

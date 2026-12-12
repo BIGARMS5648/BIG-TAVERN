@@ -1,6 +1,6 @@
 {
   "ba-bouncer": {
-    "bytes": 683464,
+    "bytes": 683468,
     "clips": [
       {
         "duration": 1.066667,
@@ -29,6 +29,7 @@
       "lockDrift: removed the X/Z travel of root joint \"SkeletonPelvis_01\" in death",
       "simplify: within budget at 4821 triangles, unchanged",
       "ground: largest lift per clip: move +0.013, attack +0.015, death +0.005, idle +0.005",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.004",
       "texture slots: dropped slots the toon treatment never reads (1 occlusion), 0 texture(s) removed",
       "textures: 3 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -53,7 +54,7 @@
     "tris": 4821
   },
   "ba-crow-fiend": {
-    "bytes": 1347244,
+    "bytes": 1490792,
     "clips": [
       {
         "duration": 1.666667,
@@ -79,12 +80,14 @@
       "hide: nothing to hide",
       "clips: built 3 clip(s) from 8 take(s): idle=rig|idle, move=rig|walking, attack=rig|attack light; other takes removed",
       "normalise: scaled by 0.1764 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
-      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): death (death, 0.9 s: roll 85 deg to the right, rests on the floor)",
+      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): death (death, 0.9 s: roll 85 deg to the right, rests on the floor); the 423 joints hold the idle pose (first frame) through them",
       "simplify: within budget at 9556 triangles, unchanged",
       "ground: largest lift per clip: idle +0.001, move +0.020, attack +0.000, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.024",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 4 re-encoded as WebP q85, 0 resized to fit 1024",
-      "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
+      "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
+      "fit bytes: normal, metal/spec and emissive textures to half size (1.57 MB -> 1.49 MB)"
     ],
     "textures": [
       {
@@ -93,14 +96,14 @@
         "w": 1024
       },
       {
-        "h": 1024,
+        "h": 512,
         "mime": "image/webp",
-        "w": 1024
+        "w": 512
       },
       {
-        "h": 1024,
+        "h": 512,
         "mime": "image/webp",
-        "w": 1024
+        "w": 512
       }
     ],
     "tris": 9556
@@ -135,6 +138,7 @@
       "lockDrift: removed the X/Z travel of root joint \"Bip001_01\" in death",
       "simplify: within budget at 9852 triangles, unchanged",
       "ground: largest lift per clip: move +0.022, attack +0.025, death +0.021, idle +0.006",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 4 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -159,7 +163,7 @@
     "tris": 9852
   },
   "ba-sewer-rat": {
-    "bytes": 518512,
+    "bytes": 518504,
     "clips": [
       {
         "duration": 0.875,
@@ -183,9 +187,10 @@
       "read: kept the default scene; dropped 0 other scene(s), 0 camera(s), 0 light(s)",
       "hide: removed 1 node(s) and 0 primitive(s) matching hair",
       "clips: built 4 clip(s) from 14 take(s): idle=Idle.001, move=Walk, attack=Attack.000, death=Die; other takes removed",
-      "normalise: scaled by 0.2235 to 1.15 (normal, fit max) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
+      "normalise: scaled by 0.2818 to 1.45 (large, fit max) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "simplify: within budget at 5930 triangles, unchanged",
-      "ground: largest lift per clip: idle +0.000, move +0.030, attack +0.003, death +0.031",
+      "ground: largest lift per clip: idle +0.000, move +0.038, attack +0.004, death +0.039",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 5 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -243,6 +248,7 @@
       "normalise: scaled by 0.6863 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "simplify: 27910 -> 14542 triangles (ratio 0.521)",
       "ground: largest lift per clip: idle +0.000, move +0.000, attack +0.000, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: dropped slots the toon treatment never reads (2 occlusion), 0 texture(s) removed",
       "textures: 6 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -295,6 +301,7 @@
       "normalise: scaled by 0.6630 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "simplify: 30020 -> 14545 triangles (ratio 0.485)",
       "ground: largest lift per clip: move +0.019, attack +0.001, death +0.002, idle +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: dropped slots the toon treatment never reads (1 occlusion), 0 texture(s) removed",
       "textures: 4 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -324,7 +331,7 @@
     "tris": 14545
   },
   "ew-bear-forester": {
-    "bytes": 377944,
+    "bytes": 378556,
     "clips": [
       {
         "duration": 1.066667,
@@ -352,7 +359,9 @@
       "normalise: scaled by 0.9475 to 1.45 (large, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "lockDrift: removed the X/Z travel of root joint \"b_plateau_01\" in death",
       "simplify: within budget at 7851 triangles, unchanged",
+      "recentre: horizontal shift per clip, eased in from the clip start, so the last frame is centred on the tile: death x -0.240 z +0.642",
       "ground: largest lift per clip: move +0.003, attack +0.009, death +0.000, idle +0.017",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 3 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -377,7 +386,7 @@
     "tris": 7851
   },
   "ew-beetle-guard": {
-    "bytes": 1149080,
+    "bytes": 1148796,
     "clips": [
       {
         "duration": 1.541667,
@@ -403,8 +412,10 @@
       "retarget: 1 clip(s), 22 bones mapped, ual1 k=1.329 (leg 2.108) H=1.329; death=ual1:Death01 (73 keys, hips dropped 5, body raised 73)",
       "clips: built 3 clip(s) from 6 take(s): idle=Idle, move=Walk, attack=Headbutt; kept 1 retargeted clip(s); other takes removed",
       "normalise: scaled by 0.2323 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
+      "lockDrift: removed the X/Z travel of root joint \"spine_01\" in death",
       "simplify: within budget at 11118 triangles, unchanged",
       "ground: largest lift per clip: death +0.109, idle +0.003, move +0.029, attack +0.005",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: dropped slots the toon treatment never reads (7 occlusion), 0 texture(s) removed",
       "textures: 21 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
@@ -505,7 +516,7 @@
     "tris": 11118
   },
   "ew-flytrap": {
-    "bytes": 416176,
+    "bytes": 467108,
     "clips": [
       {
         "duration": 4.125,
@@ -531,9 +542,10 @@
       "hide: nothing to hide",
       "clips: built 3 clip(s) from 4 take(s): idle=metarig.001|idle, move=metarig.001|walk, attack=metarig.001|attack; other takes removed",
       "normalise: scaled by 0.5001 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
-      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): death (death, 0.9 s: roll 85 deg to the right, rests on the floor)",
+      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): death (death, 0.9 s: roll 85 deg to the right, rests on the floor); the 79 joints hold the idle pose (first frame) through them",
       "simplify: within budget at 4448 triangles, unchanged",
-      "ground: largest lift per clip: idle +0.001, move +0.000, attack +0.000, death +0.077",
+      "ground: largest lift per clip: idle +0.001, move +0.000, attack +0.000, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.039",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 2 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -553,7 +565,7 @@
     "tris": 4448
   },
   "ew-forest-wyvern": {
-    "bytes": 1272488,
+    "bytes": 1272524,
     "clips": [
       {
         "duration": 2,
@@ -578,8 +590,11 @@
       "hide: nothing to hide",
       "clips: built 4 clip(s) from 25 take(s): idle=idle, move=travelmove[0-2.7], attack=attack_1[0-2], death=dead[0-4.1]; other takes removed",
       "normalise: scaled by 0.7843 to 1.85 (huge, fit max) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
+      "lockDrift: removed the X/Z travel of root joint \"Bip001_01\" in death",
       "simplify: within budget at 8040 triangles, unchanged",
+      "recentre: horizontal shift per clip, eased in from the clip start, so the last frame is centred on the tile: death x +0.410 z -0.078",
       "ground: largest lift per clip: idle +0.034, move +0.082, attack +0.080, death +0.276",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: dropped slots the toon treatment never reads (1 specular), 1 texture(s) removed",
       "textures: 4 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -609,7 +624,7 @@
     "tris": 8040
   },
   "ew-moss-witch": {
-    "bytes": 929804,
+    "bytes": 929896,
     "clips": [
       {
         "duration": 1.133333,
@@ -636,7 +651,9 @@
       "normalise: scaled by 0.6136 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "lockDrift: removed the X/Z travel of root joint \"root_01\" in death",
       "simplify: 42758 -> 14546 triangles (ratio 0.340)",
+      "recentre: horizontal shift per clip, eased in from the clip start, so the last frame is centred on the tile: death x -0.293 z -0.336",
       "ground: largest lift per clip: idle +0.000, move +0.032, attack +0.014, death +0.082",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: dropped slots the toon treatment never reads (1 occlusion), 0 texture(s) removed",
       "textures: 4 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -666,7 +683,7 @@
     "tris": 14546
   },
   "ew-toad-warrior": {
-    "bytes": 502072,
+    "bytes": 502052,
     "clips": [
       {
         "duration": 1.633333,
@@ -692,8 +709,10 @@
       "retarget: 1 clip(s), 22 bones mapped, ual1 k=1.196 (leg 1.109) H=1.196; death=ual1:Death01 (73 keys, hips dropped 3, body raised 45)",
       "clips: built 3 clip(s) from 5 take(s): idle=idle, move=run, attack=attack; kept 1 retargeted clip(s); other takes removed",
       "normalise: scaled by 0.4804 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
+      "lockDrift: removed the X/Z travel of root joint \"root.x_02\" in death",
       "simplify: within budget at 6040 triangles, unchanged",
       "ground: largest lift per clip: death +0.012, idle +0.001, move +0.071, attack +0.017",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 1 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -708,7 +727,7 @@
     "tris": 6040
   },
   "ff-crystal-wolf": {
-    "bytes": 1045876,
+    "bytes": 1082240,
     "clips": [
       {
         "duration": 1.166667,
@@ -734,9 +753,10 @@
       "hide: nothing to hide",
       "clips: built 3 clip(s) from 15 take(s): idle=magic_wolf|Idle, move=magic_wolf|walk, attack=magic_wolf|claw attack; other takes removed",
       "normalise: scaled by 0.0021 to 1.45 (large, fit max) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
-      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): death (death, 0.9 s: roll 85 deg to the right, rests on the floor)",
+      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): death (death, 0.9 s: roll 85 deg to the right, rests on the floor); the 64 joints hold the idle pose (first frame) through them",
       "simplify: 24059 -> 14538 triangles (ratio 0.604)",
-      "ground: largest lift per clip: idle +0.000, move +0.047, attack +0.048, death +0.015",
+      "ground: largest lift per clip: idle +0.000, move +0.047, attack +0.048, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.001",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 8 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -786,7 +806,7 @@
     "tris": 14538
   },
   "ff-frost-troll": {
-    "bytes": 890300,
+    "bytes": 890428,
     "clips": [
       {
         "duration": 1.066667,
@@ -814,7 +834,8 @@
       "normalise: scaled by 0.5102 to 1.45 (large, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "lockDrift: removed the X/Z travel of root joint \"Mutant:Hips_01\" in death",
       "simplify: within budget at 11271 triangles, unchanged",
-      "ground: largest lift per clip: idle +0.000, move +0.022, attack +0.024, death +0.020",
+      "ground: largest lift per clip: idle +0.000, move +0.022, attack +0.024, death +0.019",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 2 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -834,7 +855,7 @@
     "tris": 11271
   },
   "ff-horned-axe": {
-    "bytes": 1413840,
+    "bytes": 1414228,
     "clips": [
       {
         "duration": 1.533333,
@@ -862,7 +883,8 @@
       "normalise: scaled by 0.0063 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "lockDrift: removed the X/Z travel of root joint \"Bip001_00\" in death",
       "simplify: 22450 -> 14524 triangles (ratio 0.647)",
-      "ground: largest lift per clip: idle +0.000, move +0.016, attack +0.000, death +0.010",
+      "ground: largest lift per clip: idle +0.000, move +0.016, attack +0.000, death +0.010 (lowest point without \"weapom_1_LP_Material #25_0\")",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.577 (lowest point without \"weapom_1_LP_Material #25_0\")",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 15 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
@@ -963,6 +985,7 @@
       "lockDrift: removed the X/Z travel of root joint \"spine_151\" in death",
       "simplify: 45888 -> 14531 triangles (ratio 0.317)",
       "ground: largest lift per clip: death +0.145, idle +0.001, move +0.010, attack +0.009",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 20 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
@@ -1102,6 +1125,7 @@
       "normalise: scaled by 0.6740 to 1.45 (large, fit max) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "simplify: within budget at 7508 triangles, unchanged",
       "ground: largest lift per clip: idle +0.010, move +0.021, attack +0.031, death +0.096",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 3 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -1126,7 +1150,7 @@
     "tris": 7508
   },
   "ff-werewolf": {
-    "bytes": 583836,
+    "bytes": 584872,
     "clips": [
       {
         "duration": 1.4,
@@ -1155,7 +1179,9 @@
       "normalise: scaled by 0.2589 to 1.45 (large, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "lockDrift: removed the X/Z travel of root joint \"Root_39\" in death",
       "simplify: within budget at 8328 triangles, unchanged",
+      "recentre: horizontal shift per clip, eased in from the clip start, so the last frame is centred on the tile: death x -0.081 z +0.499",
       "ground: largest lift per clip: death +0.000, idle +0.000, move +0.000, attack +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.086",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 6 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -1195,7 +1221,7 @@
     "tris": 8328
   },
   "gw-brass-inventor": {
-    "bytes": 1199220,
+    "bytes": 1199224,
     "clips": [
       {
         "duration": 1.466667,
@@ -1224,6 +1250,7 @@
       "lockDrift: removed the X/Z travel of root joint \"Character1_Hips_01\" in death",
       "simplify: within budget at 10739 triangles, unchanged",
       "ground: largest lift per clip: idle +0.000, move +0.018, attack +0.000, death +0.015",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: dropped slots the toon treatment never reads (1 occlusion), 1 texture(s) removed",
       "textures: 3 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -1248,7 +1275,7 @@
     "tris": 10739
   },
   "gw-drill-rider": {
-    "bytes": 1384476,
+    "bytes": 1439432,
     "clips": [
       {
         "duration": 0.7,
@@ -1281,14 +1308,15 @@
       "rider gw-goblin-driver: recolour: 8 texture(s) mapped by luminance onto dark -> light ramps for m_Boots.017, m_Legs.017, m_Belt.017, m_Shirt.017, m_Gloves.017, m_clawStrap.017, m_Mask.017, m_Hair",
       "rider gw-goblin-driver: source sha256 5699352dd0f31819ccbf424be552e573d59a5b164f9f3d2bc014259185b492b4",
       "normalise: scaled by 0.0005 to 1.15 (normal, fit max) from the idle pose (first frame), grounded at y=0, centred on x/z, face -90 deg",
-      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): attack (attack, 0.7 s: back 0.08 at 0.22 s, forward 0.3 at 0.38 s, pitch -6/10 deg); death (death, 0.9 s: roll 85 deg to the right, rests on the floor)",
+      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): attack (attack, 0.7 s: back 0.08 at 0.22 s, forward 0.3 at 0.38 s, pitch -6/10 deg); death (death, 0.9 s: roll 85 deg to the right, rests on the floor); the 60 joints hold the idle pose (first frame) through them",
       "rider: \"gw-goblin-driver\" on \"Root_01\" (offset -156.38, 1411.33, -24.35, rotation 92.5, 40, -5, scale 2290.5) merged into the machine; clips merged: idle, move, attack, death (rider channels time-scaled to the machine clip); lean of \"mixamorig:Spine_02\" 28 deg forward at the lunge of attack (code-made, not part of the source); spin of \"Drill_08\" 3 turn(s) about y during attack (code-made, not part of the source)",
       "simplify: within budget at 11330 triangles, unchanged",
       "ground: largest lift per clip: idle +0.000, move +0.000, attack +0.025, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.022",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 36 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
-      "fit bytes: normal, metal/spec and emissive textures to half size (1.95 MB -> 1.38 MB)"
+      "fit bytes: normal, metal/spec and emissive textures to half size (2.01 MB -> 1.44 MB)"
     ],
     "textures": [
       {
@@ -1494,6 +1522,7 @@
       "lockDrift: removed the X/Z travel of root joint \"root_71\" in death",
       "simplify: within budget at 10544 triangles, unchanged",
       "ground: largest lift per clip: death +0.015, idle +0.001, move +0.002, attack +0.025",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: dropped slots the toon treatment never reads (1 specular), 1 texture(s) removed",
       "textures: 3 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -1513,7 +1542,7 @@
     "tris": 10544
   },
   "gw-gnome-bomber": {
-    "bytes": 363340,
+    "bytes": 358604,
     "clips": [
       {
         "duration": 1.333333,
@@ -1538,10 +1567,11 @@
       "hide: nothing to hide",
       "retarget: 4 clip(s), 21 bones mapped, ual1 k=0.572 (leg 0.491) H=0.533; ual2 k=0.572 (leg 0.491) H=0.572; idle=ual1:Idle_Loop (76 keys, hips dropped 76, body raised 0), move=ual1:Walk_Loop (41 keys, hips dropped 16, body raised 6), attack=ual2:OverhandThrow (41 keys, hips dropped 17, body raised 16), death=ual1:Death01 (73 keys, hips dropped 3, body raised 47)",
       "clips: built 0 clip(s) from 2 take(s): ; kept 4 retargeted clip(s); other takes removed",
-      "recolour: 1 texture(s) mapped by luminance onto dark -> light ramps for Material_Pbr",
+      "recolour: 1 texture(s) hue-turned: texture of Material_Pbr: hue 62-145 deg turned by 120 deg where saturation >= 0.25 (211817 of 1048576 pixels)",
       "normalise: scaled by 0.5128 to 0.85 (small, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "simplify: within budget at 4580 triangles, unchanged",
       "ground: largest lift per clip: idle +0.000, move +0.008, attack +0.008, death +0.004",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 3 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -1566,7 +1596,7 @@
     "tris": 4580
   },
   "gw-gnome-mechanic": {
-    "bytes": 332448,
+    "bytes": 332468,
     "clips": [
       {
         "duration": 1.533333,
@@ -1594,6 +1624,7 @@
       "normalise: scaled by 0.5128 to 0.85 (small, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
       "simplify: within budget at 3396 triangles, unchanged",
       "ground: largest lift per clip: idle +0.000, move +0.008, attack +0.000, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.000",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 3 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)"
@@ -1618,7 +1649,7 @@
     "tris": 3396
   },
   "gw-walker-gunner": {
-    "bytes": 1217492,
+    "bytes": 1247124,
     "clips": [
       {
         "duration": 0.7,
@@ -1652,15 +1683,16 @@
       "rider gw-goblin-driver: recolour: 8 texture(s) mapped by luminance onto dark -> light ramps for m_Boots.017, m_Legs.017, m_Belt.017, m_Shirt.017, m_Gloves.017, m_clawStrap.017, m_Mask.017, m_Hair",
       "rider gw-goblin-driver: source sha256 5699352dd0f31819ccbf424be552e573d59a5b164f9f3d2bc014259185b492b4",
       "normalise: scaled by 0.2532 to 1.15 (normal, fit height) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
-      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): attack (attack, 0.7 s: back 0.08 at 0.22 s, forward 0.3 at 0.38 s, pitch -6/10 deg); death (death, 0.9 s: roll 85 deg to the right, rests on the floor)",
+      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): attack (attack, 0.7 s: back 0.08 at 0.22 s, forward 0.3 at 0.38 s, pitch -6/10 deg); death (death, 0.9 s: roll 85 deg to the right, rests on the floor); the 32 joints hold the idle pose (first frame) through them",
       "simplify: machine 13770 -> 10310 triangles (shared budget: the rider keeps its 4376; the larger part is simplified first)",
       "rider: \"gw-goblin-driver\" on \"Hull_01\" (offset 0.293, 3.095, -0.05, rotation -105, 12.5, -5, scale 4.188) merged into the machine; clips merged: idle, move, attack, death (rider channels time-scaled to the machine clip); lean of \"mixamorig:Spine_02\" 28 deg forward at the lunge of attack (code-made, not part of the source)",
       "simplify: within budget at 14686 triangles, unchanged",
       "ground: largest lift per clip: idle +0.000, move +0.010, attack +0.029, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.002",
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 35 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
-      "fit bytes: normal, metal/spec and emissive textures to half size (1.91 MB -> 1.22 MB)"
+      "fit bytes: normal, metal/spec and emissive textures to half size (1.94 MB -> 1.25 MB)"
     ],
     "textures": [
       {
@@ -1832,7 +1864,7 @@
     "tris": 14686
   },
   "masterwork": {
-    "bytes": 1191104,
+    "bytes": 1225372,
     "clips": [
       {
         "duration": 0.7,
@@ -1860,13 +1892,14 @@
       "retarget: 2 clip(s), 7 bones mapped, ual1 k=0.968 (leg 2.382) H=1.825; idle=ual1:Idle_Loop (76 keys, hips dropped 0, body raised 0), move=ual1:Walk_Loop (41 keys, hips dropped 0, body raised 0)",
       "clips: built 0 clip(s) from 0 take(s): ; kept 2 retargeted clip(s); other takes removed",
       "normalise: scaled by 0.2996 to 1.85 (huge, fit max) from the idle pose (first frame), grounded at y=0, centred on x/z, face 0 deg",
-      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): attack (attack, 0.7 s: back 0.08 at 0.22 s, forward 0.3 at 0.38 s, pitch -6/10 deg); death (death, 0.9 s: roll 85 deg to the right, rests on the floor)",
+      "synth: code-made clips (whole-body motion of the \"motion\" node, no bone animation): attack (attack, 0.7 s: back 0.08 at 0.22 s, forward 0.3 at 0.38 s, pitch -6/10 deg); death (death, 0.9 s: roll 85 deg to the right, rests on the floor); the 38 joints hold the idle pose (first frame) through them",
       "simplify: 46261 -> 14539 triangles (ratio 0.314)",
-      "ground: largest lift per clip: idle +0.000, move +0.007, attack +0.040, death +0.000",
+      "ground: largest lift per clip: idle +0.000, move +0.007, attack +0.053, death +0.000",
+      "settle: lowered onto the floor by the last frame, eased in over the second half; drop per clip: death 0.019",
       "texture slots: dropped slots the toon treatment never reads (4 occlusion), 0 texture(s) removed",
       "textures: 12 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
-      "fit bytes: normal, metal/spec and emissive textures to half size (1.91 MB -> 1.19 MB)"
+      "fit bytes: normal, metal/spec and emissive textures to half size (1.95 MB -> 1.23 MB)"
     ],
     "textures": [
       {

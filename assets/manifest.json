@@ -203,13 +203,14 @@
       "recolour": [
         {
           "material": "Material_Pbr",
-          "dark": [0.08, 0.03, 0.06],
-          "light": [0.8, 0.5, 0.42]
+          "hue": [62, 145],
+          "minSaturation": 0.25,
+          "shift": 120
         }
       ],
       "changes": [
         "Scaled, grounded and centred to the unit size",
-        "Recoloured: its single texture (hat, clothes, skin and hair share one atlas) is remapped by luminance onto a crimson ramp, so it reads apart from the gnome mechanic",
+        "Recoloured by hue: only the green of the hat and coat (hue 62-145 deg, saturation at least 0.25) is turned 120 deg to blue, so it reads apart from the gnome mechanic; skin, hair, beard and leather keep their colours",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, death Death01",
         "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack OverhandThrow"
       ],
@@ -347,9 +348,10 @@
       },
       "changes": [
         "Scaled, grounded and centred to the unit size",
-        "Attack and death are code-made whole-body motion (no bone animation)",
+        "Attack and death are code-made whole-body motion (the bones hold the idle pose of its first frame)",
         "The rider lean (forward bend of the spine on attack) and the drill spin are code-made",
-        "The rider (the recoloured goblin, gw-goblin-driver) is merged in and follows the Root_01 node"
+        "The rider (the recoloured goblin, gw-goblin-driver) is merged in and follows the Root_01 node",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor"
       ],
       "usedBy": ["gw-drill-rider"]
     },
@@ -492,9 +494,10 @@
       "changes": [
         "Scaled, grounded and centred to the unit size",
         "Idle and move retargeted onto the legs from a shared library",
-        "Attack and death are code-made whole-body motion (no bone animation)",
+        "Attack and death are code-made whole-body motion (the bones hold the idle pose of its first frame)",
         "The rider lean (forward bend of the spine on attack) is code-made",
         "The rider (the recoloured goblin, gw-goblin-driver) is merged in and follows the Hull_01 node",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop"
       ],
       "usedBy": ["gw-walker-gunner"]
@@ -552,7 +555,12 @@
         "rest": "nodes",
         "hips": "root.x_02"
       },
-      "changes": ["Scaled, grounded and centred to the unit size", "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"],
+      "lockDrift": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"
+      ],
       "usedBy": ["ew-toad-warrior"]
     },
     {
@@ -581,6 +589,7 @@
           }
         }
       },
+      "rootJoint": "spine_01",
       "rig": {
         "bones": {
           "hips": "spine_01",
@@ -608,9 +617,11 @@
         },
         "rest": "nodes"
       },
+      "lockDrift": ["death"],
       "changes": [
         "Scaled, grounded and centred to the unit size",
         "Hidden parts: Eyes",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"
       ],
       "usedBy": ["ew-beetle-guard"]
@@ -646,7 +657,8 @@
       },
       "changes": [
         "Scaled, grounded and centred to the unit size",
-        "Death is code-made whole-body motion (no bone animation); the model has no death clip"
+        "Death is code-made whole-body motion (the bones hold the idle pose of its first frame); the model has no death clip",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor"
       ],
       "usedBy": ["ew-flytrap"]
     },
@@ -675,9 +687,11 @@
         }
       },
       "lockDrift": ["death"],
+      "recentre": ["death"],
       "changes": [
         "Scaled, grounded and centred to the unit size",
-        "Death: the root's horizontal travel is removed so the body falls over its own tile"
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Death re-centred on the tile (code-made correction): the whole unit slides, eased in, so the last frame's bounds are centred on the tile"
       ],
       "usedBy": ["ew-moss-witch"]
     },
@@ -746,10 +760,12 @@
         "hips": "b_plateau_01"
       },
       "lockDrift": ["death"],
+      "recentre": ["death"],
       "changes": [
         "Scaled, grounded and centred to the unit size",
         "Hidden parts: soil, Material #15",
         "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Death re-centred on the tile (code-made correction): the whole unit slides, eased in, so the last frame's bounds are centred on the tile",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): move Walk_Loop, death Death01",
         "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack Melee_Hook + Melee_Hook_Rec"
       ],
@@ -788,7 +804,14 @@
           "end": 4.1
         }
       },
-      "changes": ["Scaled, grounded and centred to the unit size"],
+      "rootJoint": "Bip001_01",
+      "lockDrift": ["death"],
+      "recentre": ["death"],
+      "changes": [
+        "Scaled, grounded and centred to the unit size",
+        "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Death re-centred on the tile (code-made correction): the whole unit slides, eased in, so the last frame's bounds are centred on the tile"
+      ],
       "usedBy": ["ew-forest-wyvern"]
     },
     {
@@ -846,11 +869,14 @@
         "hips": "Bip001_00"
       },
       "lockDrift": ["death"],
+      "groundIgnore": ["weapom_1_LP_Material #25_0"],
       "changes": [
         "Scaled, grounded and centred to the unit size",
         "Hidden parts: lambert2, Skeleton_BB, Sword",
         "Death: the root's horizontal travel is removed so the body falls over its own tile",
         "Death: the retargeted fall is mirrored left to right",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor",
+        "The held axe is left out of the floor contact (ground and settle), so the body lies on the floor at the end of the death and the axe head may dip below the floor",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop, attack Sword_Attack, death Death01"
       ],
       "usedBy": ["ff-horned-axe"]
@@ -980,7 +1006,8 @@
       },
       "changes": [
         "Scaled, grounded and centred to the unit size",
-        "Death is code-made whole-body motion (no bone animation); the model has no death clip"
+        "Death is code-made whole-body motion (the bones hold the idle pose of its first frame); the model has no death clip",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor"
       ],
       "usedBy": ["ff-crystal-wolf"]
     },
@@ -1041,9 +1068,12 @@
         "hips": "Root_39"
       },
       "lockDrift": ["death"],
+      "recentre": ["death"],
       "changes": [
         "Scaled, grounded and centred to the unit size",
         "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Death re-centred on the tile (code-made correction): the whole unit slides, eased in, so the last frame's bounds are centred on the tile",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): death Death01"
       ],
       "usedBy": ["ff-werewolf"]
@@ -1192,6 +1222,7 @@
       "changes": [
         "Scaled, grounded and centred to the unit size",
         "Death: the root's horizontal travel is removed so the body falls over its own tile",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): move Walk_Loop, death Death01",
         "Retargeted from the CC0 Universal Animation Library 2 (Quaternius): attack Melee_Hook + Melee_Hook_Rec"
       ],
@@ -1210,7 +1241,7 @@
       },
       "credits": ["Model: Cestmir Dammer (CDmir), CC0", "Concept: Alan Perreira", "Project: www.kelgar.org"],
       "file": "assets/source/ba-sewer-rat.glb",
-      "heightClass": "normal",
+      "heightClass": "large",
       "fit": "max",
       "hide": ["Hair"],
       "clips": {
@@ -1383,7 +1414,8 @@
       },
       "changes": [
         "Scaled, grounded and centred to the unit size",
-        "Death is code-made whole-body motion (no bone animation); the model has no death clip"
+        "Death is code-made whole-body motion (the bones hold the idle pose of its first frame); the model has no death clip",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor"
       ],
       "usedBy": ["ba-crow-fiend"]
     },
@@ -1523,7 +1555,8 @@
       },
       "changes": [
         "Scaled, grounded and centred to the unit size",
-        "Attack and death are code-made whole-body motion (no bone animation)",
+        "Attack and death are code-made whole-body motion (the bones hold the idle pose of its first frame)",
+        "Death settled on the floor (code-made correction): the whole unit is lowered, eased in over the second half, so the last frame rests on the floor",
         "Retargeted from the CC0 Universal Animation Library (Quaternius): idle Idle_Loop, move Walk_Loop"
       ],
       "usedBy": ["masterwork"]

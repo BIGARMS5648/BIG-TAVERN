@@ -1275,7 +1275,7 @@
     "tris": 10739
   },
   "gw-drill-rider": {
-    "bytes": 1439432,
+    "bytes": 1421052,
     "clips": [
       {
         "duration": 0.7,
@@ -1303,7 +1303,7 @@
       "clips: built 2 clip(s) from 3 take(s): idle=Machine|Idle, move=Machine|Walk; other takes removed",
       "rider gw-goblin-driver: read: kept the default scene; dropped 0 other scene(s), 0 camera(s), 0 light(s)",
       "rider gw-goblin-driver: hide: removed 2 node(s) and 1 primitive(s) matching weapon_claw",
-      "rider gw-goblin-driver: retarget: 4 clip(s), 22 bones mapped, ual1 k=0.212 (leg 0.163) H=0.211; idle=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), move=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), attack=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), death=ual1:Death01 (73 keys, hips dropped 1, body raised 46); warning: rest 'bind' makes the model 1.10 x its node-pose height, so retargeted clips differ in size from the model's own; if the own clips look right, set rig.rest to 'nodes'",
+      "rider gw-goblin-driver: retarget: 4 clip(s), 22 bones mapped, ual1 k=0.212 (leg 0.163) H=0.211; idle=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), move=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), attack=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), death=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0); warning: rest 'bind' makes the model 1.10 x its node-pose height, so retargeted clips differ in size from the model's own; if the own clips look right, set rig.rest to 'nodes'",
       "rider gw-goblin-driver: clips: built 0 clip(s) from 17 take(s): ; kept 4 retargeted clip(s); other takes removed",
       "rider gw-goblin-driver: recolour: 8 texture(s) mapped by luminance onto dark -> light ramps for m_Boots.017, m_Legs.017, m_Belt.017, m_Shirt.017, m_Gloves.017, m_clawStrap.017, m_Mask.017, m_Hair",
       "rider gw-goblin-driver: source sha256 5699352dd0f31819ccbf424be552e573d59a5b164f9f3d2bc014259185b492b4",
@@ -1316,7 +1316,7 @@
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 36 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
-      "fit bytes: normal, metal/spec and emissive textures to half size (2.01 MB -> 1.44 MB)"
+      "fit bytes: normal, metal/spec and emissive textures to half size (1.99 MB -> 1.42 MB)"
     ],
     "textures": [
       {
@@ -1649,7 +1649,7 @@
     "tris": 3396
   },
   "gw-walker-gunner": {
-    "bytes": 1247124,
+    "bytes": 1228772,
     "clips": [
       {
         "duration": 0.7,
@@ -1678,7 +1678,7 @@
       "clips: built 0 clip(s) from 1 take(s): ; kept 2 retargeted clip(s); other takes removed",
       "rider gw-goblin-driver: read: kept the default scene; dropped 0 other scene(s), 0 camera(s), 0 light(s)",
       "rider gw-goblin-driver: hide: removed 2 node(s) and 1 primitive(s) matching weapon_claw",
-      "rider gw-goblin-driver: retarget: 4 clip(s), 22 bones mapped, ual1 k=0.212 (leg 0.163) H=0.211; idle=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), move=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), attack=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), death=ual1:Death01 (73 keys, hips dropped 1, body raised 46); warning: rest 'bind' makes the model 1.10 x its node-pose height, so retargeted clips differ in size from the model's own; if the own clips look right, set rig.rest to 'nodes'",
+      "rider gw-goblin-driver: retarget: 4 clip(s), 22 bones mapped, ual1 k=0.212 (leg 0.163) H=0.211; idle=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), move=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), attack=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0), death=ual1:Driving_Loop (51 keys, hips dropped 0, body raised 0); warning: rest 'bind' makes the model 1.10 x its node-pose height, so retargeted clips differ in size from the model's own; if the own clips look right, set rig.rest to 'nodes'",
       "rider gw-goblin-driver: clips: built 0 clip(s) from 17 take(s): ; kept 4 retargeted clip(s); other takes removed",
       "rider gw-goblin-driver: recolour: 8 texture(s) mapped by luminance onto dark -> light ramps for m_Boots.017, m_Legs.017, m_Belt.017, m_Shirt.017, m_Gloves.017, m_clawStrap.017, m_Mask.017, m_Hair",
       "rider gw-goblin-driver: source sha256 5699352dd0f31819ccbf424be552e573d59a5b164f9f3d2bc014259185b492b4",
@@ -1692,7 +1692,7 @@
       "texture slots: nothing to drop, every texture slot is read by the toon treatment",
       "textures: 35 re-encoded as WebP q85, 0 resized to fit 1024",
       "compress: pruned unused data, deduplicated, resampled animation keys, applied EXT_meshopt_compression (medium)",
-      "fit bytes: normal, metal/spec and emissive textures to half size (1.94 MB -> 1.25 MB)"
+      "fit bytes: normal, metal/spec and emissive textures to half size (1.92 MB -> 1.23 MB)"
     ],
     "textures": [
       {
